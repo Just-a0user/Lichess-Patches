@@ -32,7 +32,8 @@ jobs:
             $src/test/java/app/noam/extension/chesscom/patternmemory/PatternMemoryCheck.java
           java -cp /tmp/check app.noam.extension.chesscom.patternmemory.PatternMemoryCheck
 
-      - uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
 
