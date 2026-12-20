@@ -1,75 +1,40 @@
-# ChessCoach Patches
+# Pattern Memory Coach
 
-Morphe-Patch-Bundle für die Chess.com-Android-App (`com.chess`): **Pattern Memory Coach**, eine Analyse nach der Partie, direkt in der App.
+Analyse **nach** der Partie. Keine Hilfe in laufenden Partien, kein Eingriff in die Zugauswahl.
 
-> **Status: Gerüst, nicht lauffähig.** Fingerprints, Layout-Namen und Versionsstrings sind noch Platzhalter (`FILL`). Siehe [TODO.md](TODO.md).
+## Stand
 
-## Was es macht
+Der Coach ist jetzt in die übernommenen Patches eingebaut und nutzt deren Game Review. Das alte Gerüst in diesem Ordner (`patches/`, `extension/`) ist überholt und bleibt nur als Notiz. Es braucht keine eigenen Fingerprints und keinen eigenen Stockfish, weil die gespeicherten Reviews schon alles enthalten.
 
-Nach Spielende:
+Code: `extensions/chesscom/src/main/java/app/noam/extension/chesscom/patternmemory/`
 
-- Stockfish bewertet jeden Zug
-- Jeder Zug wird nach Centipawn-Loss (CPL) klassifiziert
-- Taktische Motive werden erkannt (hängende Figur, Gabel, Fesselung, Spieß)
-- Wiederkehrende Fehler werden über viele Partien gezählt (**Pattern Memory**)
-
-## Was es NICHT macht
-
-- Keine Hilfe während einer laufenden Partie
-- Kein Eingriff in die Zugauswahl
-- Der einzige Hook ist **nach** Spielende (`gameOverFingerprint`)
-
-Funktional vergleichbar mit Chess.coms eigener Spielanalyse.
-
-## Architektur
-
-| Teil | Datei | Aufgabe |
-|---|---|---|
-| Patch | `patches/.../coach/CoachPatch.kt` | Bytecode-Hook per Fingerprint am Spielende |
-| Resource-Patch | `patches/.../coach/CoachResourcePatch.kt` | Coach-Button, Manifest-Eintrag der Activity |
-| Extension | `extensions/.../CoachExtension.kt` | Einstieg `onGameEnd` / `openCoachTab` |
-| Extension | `StockfishAnalyzer.kt` | UCI-Logik (noch offen) |
-| Extension | `PatternMemoryDb.kt` | SQLite (noch offen) |
-| Extension | `CoachReportActivity.kt` | Report-UI (noch offen) |
-
-## Datenmodell
-
-- `games(game_id, user_id, pgn, date, time_control, result, platform)`
-- `moves(move_id, game_id, move_number, fen_before, move_san, eval_before, eval_after, cpl, classification, detected_motif, phase)`
-- `user_patterns(user_id, motif_type, phase, occurrence_count, first_seen_date, last_seen_date, trend, example_game_ids)`
-
-## Klassifikation (CPL)
-
-| CPL | Klasse |
+| Datei | Aufgabe |
 |---|---|
-| < 10 | Best / Excellent |
-| 10–50 | Good |
-| 50–100 | Inaccuracy |
-| 100–300 | Mistake |
-| > 300 | Blunder |
+| `Motifs.java` | Warum war der Zug schlecht? Matt verpasst/zugelassen, Figur eingestellt, Drohung ignoriert, Gewinn verpasst, Gabel, Fesselung, Spieß, sonst Phase |
+| `PatternMiner.java` | Muster über alle Partien (Motiv × Phase, Trend letzte 10 Partien), Eröffnungsstatistik, Puzzles |
+| `FenReplay.java` | Stellung vor jedem Zug aus der Zugliste |
+| `Texts.java` | Erklärtexte (Deutsch), gefüllt aus den gefundenen Fakten |
+| `PatternMemoryScreen.java` | Dialog: Report und Puzzles |
+| `gamereview/CoachBridge.java` | liest gespeicherte Reviews als einfache Daten |
 
-Ein Zug, der in ein Matt führt, ist immer ein Blunder. Stockfish-Evals sind aus Sicht der Seite am Zug und müssen vor der CPL-Berechnung auf Weiß umgerechnet werden.
+Aufruf: Einstellungen → Game Review → **Pattern Memory Coach**.
 
-## Motiv-Erkennung
+## So funktioniert es
 
-Hybrid: deterministische Geometrie- und Engine-Checks liefern die gespeicherten Zähler. Ein LLM formuliert höchstens Texte aus strukturierten Daten, nie auf dem rohen Brett.
+1. Du lässt Partien im Game Review mit Stockfish analysieren (Handy oder Computer). Die Reviews werden gespeichert.
+2. Der Coach liest alle gespeicherten Reviews. Dein Name ist der, der in den meisten Partien vorkommt.
+3. Jeder Fehler (Ungenauigkeit, Fehler, Patzer laut Review) wird mit Brettgeometrie und statischem Abtausch einem Motiv zugeordnet. Kein Sprachmodell, nur Regeln.
+4. Aus Fehlern und Patzern mit bekanntem besten Zug werden Puzzles: Stellung vor dem Fehler, Lösung ist der Engine-Zug, dazu eine Erklärung.
 
-## Technische Hinweise
+## Getestet / nicht getestet
 
-- Stockfish als `libstockfish.so` in `lib/arm64-v8a`, Start aus `nativeLibraryDir`. Nicht aus `filesDir` (dort ist Ausführen auf modernem Android blockiert). Prüfen, ob das Manifest `extractNativeLibs=false` setzt.
-- `CoachReportActivity` muss im Manifest registriert werden (Resource-Patch).
-- Die Extension hat keinen `Context`: über `ActivityThread.currentApplication()` holen oder vom Hook übergeben.
-- Morphe-API-Namen im Gerüst sind ungeprüft, gegen das aktuelle `morphe-patches-template` abgleichen.
-- Stack: `chesslib` (`com.github.bhlangonijr`) für SAN/FEN, `SQLiteOpenHelper` statt Room.
+- Getestet (reines Java, `extensions/chesscom/src/test/.../PatternMemoryCheck.java`): Motiv-Erkennung auf Teststellungen, FEN-Nachspielen, Muster, Puzzles, Eröffnungsstatistik.
+- **Nicht getestet:** Android-Teile (`PatternMemoryScreen`, `CoachBridge`, Einbau in `SettingsScreen`), weil hier kein Android SDK zum Kompilieren da war. Noch nicht auf einem Gerät gelaufen.
+- Annahmen: Partien starten aus der Standardstellung; die gespeicherten Züge (`sans`) sind Koordinaten-Züge wie `e2e4`.
 
-## Build
+## Offen
 
-Noch nicht lauffähig. Geplant: Template-Setup wie bei Morphe-Patches, `./gradlew build`, danach Patchen der selbst beschafften APK.
-
-## Rechtliches
-
-- Chess.coms Nutzungsbedingungen verbieten die Modifikation des Clients. Das Konto kann eingeschränkt oder gesperrt werden. Eine lokale Engine in einem modifizierten Client kann zusätzlich Fair-Play-Prüfungen auslösen.
-- Fingerprints brechen mit jedem App-Update.
-- Gepatchte APKs nicht verteilen.
-- Der Bundle-Name enthält bewusst nicht "Morphe" (GPLv3 §7c).
-- Nutzung auf eigene Verantwortung. Lizenz: noch offen.
+- Kompilieren und auf dem Gerät ausprobieren.
+- Alte Partien per Chess.com-PubAPI laden und analysieren lassen (heute zählen nur Partien mit gespeichertem Review).
+- Puzzles auf einem echten Brett lösen statt Text-Brett.
+- Motiv-Regeln gegen echte Partien feintunen.

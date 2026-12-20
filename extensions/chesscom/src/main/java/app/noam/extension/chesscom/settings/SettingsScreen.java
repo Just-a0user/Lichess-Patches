@@ -579,6 +579,14 @@ public final class SettingsScreen extends ContextWrapper {
         }
 
         list.addView(caption("Reviews are saved on this phone and open straight away next time."));
+
+        // Pattern Memory Coach: reads the saved reviews, nothing runs during a game.
+        list.addView(header("Pattern Memory Coach"));
+        LinearLayout coach = card();
+        list.addView(coach, cardParams());
+        coach.addView(actionRow("Meine Fehlermuster und Puzzles", saved == 1 ? "1 Partie" : saved + " Partien",
+            () -> app.noam.extension.chesscom.patternmemory.PatternMemoryScreen.show(Utils.resumedActivity())));
+        list.addView(caption("Findet wiederkehrende Fehler in deinen gespeicherten Partien und macht Puzzles daraus."));
     }
 
     /** Great and Brilliant marks: the switch that asks for Great, and the brilliant moves reviews found. */

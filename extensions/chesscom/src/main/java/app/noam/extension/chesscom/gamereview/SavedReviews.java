@@ -188,6 +188,28 @@ final class SavedReviews {
         return metas;
     }
 
+    /** Every saved review that can be read, newest first. Used by the Pattern Memory Coach. */
+    static java.util.List<ReviewData> loadAll(Context context) {
+        java.util.List<ReviewData> all = new java.util.ArrayList<>();
+        File[] files = directory(context).listFiles((dir, name) ->
+            name.endsWith(".json") && !name.endsWith(".meta.json"));
+        if (files == null) return all;
+        java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (File file : files) {
+            try (InputStream in = new FileInputStream(file)) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[16384];
+                int n;
+                while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+                JSONObject json = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+                all.add(ReviewData.fromJson(json.getJSONObject("review")));
+            } catch (Exception e) {
+                Utils.logError("A saved review could not be read", e);
+            }
+        }
+        return all;
+    }
+
     static int count(Context context) {
         File[] files = directory(context).listFiles((dir, name) ->
             name.endsWith(".json") && !name.endsWith(".meta.json"));
