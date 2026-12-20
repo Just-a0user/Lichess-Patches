@@ -684,6 +684,14 @@ public final class SettingsScreen extends ContextWrapper {
             + "Fehler: alles danach. Das gilt für den Bericht und für die Puzzles im Puzzle-Tab."));
 
         list.addView(header("Taktikaufgaben und Stimme"));
+        if (Features.coachVoicePatched()) {
+            list.addView(caption("Stimme: Piper (läuft auf dem Handy, ohne Internet) oder die Sprachausgabe deines Handys"));
+            list.addView(segments(new String[]{"Piper", "Handy"}, CoachSettings.voiceEngine(),
+                CoachSettings::setVoiceEngine), cardParams());
+            list.addView(caption("Sprechtempo"));
+            list.addView(segments(new String[]{"Langsam", "Normal", "Schnell"}, CoachSettings.voiceSpeedIndex(),
+                CoachSettings::setVoiceSpeedIndex), cardParams());
+        }
         LinearLayout voice = card();
         list.addView(voice, cardParams());
         voice.addView(switchRow("Coach erklärt mit Stimme",

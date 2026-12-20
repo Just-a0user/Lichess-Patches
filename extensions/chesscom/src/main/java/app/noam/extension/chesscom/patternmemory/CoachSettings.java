@@ -264,6 +264,31 @@ public final class CoachSettings {
         if (preferences != null) preferences.edit().remove(DONE).apply();
     }
 
+    /** 0: the Piper voice (when the patch is in), 1: the phone's own speech engine. */
+    public static int voiceEngine() {
+        return clamp(integer("pm_voice_engine", 0), 2);
+    }
+
+    public static void setVoiceEngine(int engine) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putInt("pm_voice_engine", clamp(engine, 2)).apply();
+    }
+
+    public static final float[] VOICE_SPEEDS = {0.85f, 1.0f, 1.2f};
+
+    public static int voiceSpeedIndex() {
+        return clamp(integer("pm_voice_speed", 1), VOICE_SPEEDS.length);
+    }
+
+    public static float voiceSpeed() {
+        return VOICE_SPEEDS[voiceSpeedIndex()];
+    }
+
+    public static void setVoiceSpeedIndex(int index) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putInt("pm_voice_speed", clamp(index, VOICE_SPEEDS.length)).apply();
+    }
+
     /** Which trainer the puzzles come from: 0 all, 1 openings, 2 mistakes after the opening. */
     public static int trainer() {
         return clamp(integer("pm_trainer", 0), 3);

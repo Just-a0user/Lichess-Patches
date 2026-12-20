@@ -1,0 +1,35 @@
+name: Voice package
+
+# Builds coach-voice.zip (sherpa-onnx + the German Piper voice) and publishes it as the release
+# "voice-assets". The patch "Coach voice (Piper)" downloads it while patching and checks its SHA-256,
+# so run this once (and again only when tools/build_voice_zip.py changes).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the package
+        run: python3 tools/build_voice_zip.py coach-voice.zip cache
+
+      - name: Check it is the file the patch expects
+        run: |
+          expected=952ca81299fd32ad4bf09e845a34772ea3202c08a62b7a3de3bd00aa567efa3a
+          actual=$(sha256sum coach-voice.zip | cut -d' ' -f1)
+          echo "sha256 $actual"
+          test "$actual" = "$expected"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view voice-assets >/dev/null 2>&1 || gh release create voice-assets \
+            --title "Voice package" --notes "sherpa-onnx v2.0.4 Android libraries and the German Piper voice Thorsten (medium), for the patch Coach voice (Piper). Built by tools/build_voice_zip.py."
+          gh release upload voice-assets coach-voice.zip --clobber

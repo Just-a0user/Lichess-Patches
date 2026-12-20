@@ -9,7 +9,10 @@ import java.util.Locale;
 
 import app.noam.extension.chesscom.Utils;
 
-/** The coach's voice: the phone's own speech engine, in German. Main thread only, so calls hop there. */
+/**
+ * The coach's voice: the Piper voice when the "Coach voice" patch is in, otherwise (or when it fails) the
+ * phone's own speech engine, in German. The phone's engine needs the main thread, so calls hop there.
+ */
 public final class CoachVoice {
     private static TextToSpeech engine;
     private static boolean ready;
@@ -21,10 +24,16 @@ public final class CoachVoice {
     public static void say(Context context, String text) {
         if (context == null || text == null || text.trim().isEmpty()) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        if (CoachSettings.voiceEngine() == 0 && PiperVoice.usable(app)) {
+            PiperVoice.say(app, text, CoachSettings.voiceSpeed(),
+                () -> new Handler(Looper.getMainLooper()).post(() -> speak(app, text)));
+            return;
+        }
         new Handler(Looper.getMainLooper()).post(() -> speak(app, text));
     }
 
     public static void stop() {
+        PiperVoice.stop();
         new Handler(Looper.getMainLooper()).post(() -> {
             if (engine != null) engine.stop();
         });

@@ -191,6 +191,7 @@ public final class Features {
     public static boolean discordPatched() { return false; }
     public static boolean crashPatched() { return false; }
     public static boolean logsPatched() { return false; }
+    public static boolean coachVoicePatched() { return false; }
 
     public static List<Feature> patched() {
         List<Feature> list = new ArrayList<>();
