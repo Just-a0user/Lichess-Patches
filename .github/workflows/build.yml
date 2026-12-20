@@ -46,7 +46,9 @@ jobs:
       - name: Name the bundle
         run: |
           mkdir -p dist
-          cp patches/build/libs/patches-*.mpp dist/ChessCoach-Patches.mpp
+          ls -l patches/build/libs
+          bundle=$(ls patches/build/libs/*.mpp | grep -v -e sources -e javadoc | head -n 1)
+          cp "$bundle" dist/ChessCoach-Patches.mpp
           ls -l dist
 
       - uses: actions/upload-artifact@v4
