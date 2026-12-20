@@ -1,0 +1,19 @@
+# Build output
+.gradle/
+.kotlin/
+**/build/
+local.properties
+*.mpp
+*.mpe
+*.log
+
+# Unpacked jars (checking a bundle's manifest)
+META-INF/
+
+.idea/
+.vscode/
+
+# Local agent instructions - never commit or publish
+AGENTS.md
+CEE-NOTES.md
+HANDOFF.md
