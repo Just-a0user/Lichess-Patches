@@ -1,0 +1,63 @@
+name: Build patches
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Pattern Memory self-check
+        run: |
+          src=extensions/chesscom/src
+          mkdir -p /tmp/check
+          javac -d /tmp/check \
+            $(find $src/main/java/app/noam/extension/chesscom/patternmemory -name '*.java' \
+              ! -name PatternMemoryScreen.java ! -name CoachStore.java ! -name CoachSettings.java ! -name GameFetcher.java) \
+            $src/main/java/app/noam/extension/chesscom/gamereview/BoardUtil.java \
+            $src/main/java/app/noam/extension/chesscom/lichesspuzzle/San.java \
+            $src/test/java/app/noam/extension/chesscom/patternmemory/PatternMemoryCheck.java
+          java -cp /tmp/check app.noam.extension.chesscom.patternmemory.PatternMemoryCheck
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the bundle
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew :patches:generatePatchesList :patches:buildAndroid --stacktrace
+
+      - name: Name the bundle
+        run: |
+          mkdir -p dist
+          cp patches/build/libs/patches-*.mpp dist/ChessCoach-Patches.mpp
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChessCoach-Patches
+          path: dist/ChessCoach-Patches.mpp
+
+      - name: Publish the latest build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest-build >/dev/null 2>&1 || gh release create latest-build \
+            --prerelease --title "Latest build" \
+            --notes "Built from main by GitHub Actions. Import ChessCoach-Patches.mpp into Morphe Manager."
+          gh release upload latest-build dist/ChessCoach-Patches.mpp --clobber

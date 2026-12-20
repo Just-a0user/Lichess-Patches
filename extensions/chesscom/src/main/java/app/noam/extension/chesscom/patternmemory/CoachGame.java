@@ -2,11 +2,30 @@ package app.noam.extension.chesscom.patternmemory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** A reviewed game. Plain data, no Android types. */
 public final class CoachGame {
+    private static final Pattern GAME_ID = Pattern.compile("(live|daily)/(\\d+)");
+
     public String id;
     public String white, black, date, result, link;
     public String startFen;
     public List<CoachPly> plies = new ArrayList<>();
+
+    /** The same game under the same key whoever saved it: chess.com's own game number, else its moves. */
+    public static String key(CoachGame game) {
+        StringBuilder moves = new StringBuilder();
+        for (CoachPly ply : game.plies) moves.append(ply.uci).append(' ');
+        return key(game.link, moves.toString());
+    }
+
+    public static String key(String link, String moves) {
+        if (link != null) {
+            Matcher m = GAME_ID.matcher(link);
+            if (m.find()) return m.group(1) + "/" + m.group(2);
+        }
+        return "moves:" + moves.trim();
+    }
 }

@@ -16,21 +16,17 @@
   <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-lightgrey"></a>
 </p>
 
-<p align="center"><sub>Copy of <a href="https://github.com/quwi26/Quwis-Patches">quwi26/Quwis-Patches</a> (GPL-3.0, itself a fork of <a href="https://github.com/ImNoammm/Noams-Morphe-Patches">Noam's Morphe Patches</a>). Original authors: ImNoammm, quwi26. No releases exist in this repo yet, so the install links below only work after a release is published here.</sub></p>
+<p align="center"><sub>Copy of <a href="https://github.com/quwi26/Quwis-Patches">quwi26/Quwis-Patches</a> (GPL-3.0, itself a fork of <a href="https://github.com/ImNoammm/Noams-Morphe-Patches">Noam's Morphe Patches</a>). Original authors: ImNoammm, quwi26.</sub></p>
 
-> Work in progress in this repo: [pattern-memory-coach/](pattern-memory-coach/), a post-game Pattern Memory scaffold (not runnable yet).
+> New in this repo: the **Pattern Memory Coach**, a seventh patch that finds the mistakes you keep making in your own finished games. See [Pattern Memory Coach](#pattern-memory-coach).
 
 <p align="center"><sub>If you found this project helpful, please consider giving it a ⭐ on GitHub!</sub></p>
 
 ## Install
 
-1. Add this source to [Morphe](https://morphe.software) Manager once -
-   [Add to Morphe](https://morphe.software/add-source?github=Just-a0user/Lichess-Patches) - or paste the URL into
-   **Sources**:
-
-   ```
-   https://raw.githubusercontent.com/Just-a0user/Lichess-Patches/main/patches-bundle.json
-   ```
+1. Download `ChessCoach-Patches.mpp` from the
+   [latest build](https://github.com/Just-a0user/Lichess-Patches/releases/tag/latest-build) (GitHub Actions builds it
+   from `main`) and import it into [Morphe](https://morphe.software) Manager as a local patch bundle.
 
 2. Patch chess.com **4.10.33**, **4.10.31**, **4.10.29**, **4.10.28** or **4.10.27**. **Unlimited Game Review** and its
    two add-ons are selected by default; uncheck the add-ons for a plain Unlimited Game Review.
@@ -45,7 +41,7 @@ installed patched app.
 
 ## What this fork adds
 
-Six patches, all for chess.com:
+Seven patches, all for chess.com:
 
 - **Great and Brilliant moves analysis** - marks chess.com's “!” and “!!” in a review by Local Stockfish or by
   Stockfish on your computer. Great is the engine's own best move when it was also the only one that kept the
@@ -69,6 +65,10 @@ Six patches, all for chess.com:
   computer over the local network, with the same Stockfish 19 and the same Lichess-style marks. A review that
   took a minute on the phone takes seconds. It has its own depth (Fast 100k, Standard 300k, Deep 1M, Maximum
   5M nodes a move) and thread count, and a benchmark in the settings.
+
+- **Pattern Memory Coach** - loads your recent games, analyses the ones chess.com has no review for with Stockfish
+  on your phone or computer, and shows which mistakes you keep making, with puzzles from them
+  ([details](#pattern-memory-coach)).
 
 - **Arrows in reviews** - Arrows and Clear in Game Review's own bottom bar and on the Analysis boards, so arrows
   and marked squares can be drawn while analysing a game. Noam's **Arrows in games** stays separate.
@@ -103,6 +103,30 @@ The rest of the patches are Noam's work, kept here and brought up to chess.com 4
 
 All of it is switched on and off under **More → Quwi's Patches**.
 
+## Pattern Memory Coach
+
+Der Coach sucht die Fehler, die du immer wieder machst. Er arbeitet nur mit **fertigen** Partien.
+
+1. Du öffnest **More → Quwi's Patches → Pattern Memory Coach → Fehlermuster und Puzzles öffnen**. Beim ersten Mal
+   fragt er nach deinem Chess.com-Namen.
+2. Er lädt deine letzten Partien von Chess.com (die öffentliche Schnittstelle, gesendet wird nur dein Name) und
+   analysiert die neuen, die noch keine Analyse haben, selbst mit Stockfish auf dem Handy oder deinem Computer. Jede
+   Partie wird nur einmal analysiert und auf dem Handy gespeichert. Partien aus dem Game Review zählen auch.
+3. Jeder Fehler wird einem Motiv zugeordnet (Figur eingestellt, Gabel, Fesselung, Spieß, Matt verpasst oder
+   zugelassen, Gewinn verpasst, sonst Eröffnung, Mittelspiel oder Endspiel). Die Regeln stehen im Code, es ist kein
+   Sprachmodell beteiligt. Der Bericht zählt sie über alle Partien, zeigt den Trend (die letzten Partien gegen die
+   davor), die Eröffnungen, in denen du oft patzt, und macht Puzzles aus deinen größten Fehlern.
+
+Alles ist auf der Einstellungsseite des Coaches einstellbar: Name, automatische Analyse, wie viele Partien und welche
+Zeitkontrollen, nur gewertete Partien, Engine (Auto, Handy oder Computer), Tiefe, Threads, Hash, wie streng Fehler
+gezählt werden, wie viele Muster und Puzzles der Bericht zeigt, Trendfenster, und ob die Analyse nur im WLAN oder nur
+beim Laden läuft. Die gespeicherten Partien lassen sich dort löschen.
+
+Der Coach braucht **Stockfish analysis** aus diesem Bundle (kommt automatisch mit) oder den Computer-Bridge. Er läuft
+nie während einer Partie gegen einen Menschen. Die Kernlogik (Motive, Muster, Puzzles, PGN lesen) hat einen
+Selbsttest, der bei jedem Build läuft; die Android-Oberfläche ist nur im Build kompiliert, nicht auf jedem Gerät
+geprüft.
+
 ## Fair play
 
 This bundle is for analysing games that are already over: Game Review, the analysis boards, the game explorer and
@@ -114,6 +138,10 @@ The GPL-3.0 licence lets anyone fork this code. That does not mean I support wha
 support, endorse or help with forks and derivatives that add in-game engine hints, best-move arrows during live
 games, or any other form of engine assistance, whether on chess.com or anywhere else. A fork like that is its
 author's work, not this project, and I will not merge such changes here.
+
+**Risk of patching at all:** chess.com's terms forbid modifying its app, so an account that uses a patched app can be
+restricted or closed, whatever the patch does. Everything in this bundle is used at your own risk, and patched APKs
+should not be shared.
 
 A reminder for anyone tempted: chess.com's fair-play detection is well trained against cheaters. It does not look
 for a patched APK - it looks at the moves, the timing and the history of an account, and it has years of data on
@@ -219,3 +247,6 @@ patches for other apps too, use Noam's own source.
 The bundle lands in `patches/build/libs/patches-<version>.mpp`. Building needs JDK 21+, the Android SDK
 (`ANDROID_HOME`), and GitHub Packages credentials for the Morphe plugin (`gpr.user` / `gpr.key` in
 `~/.gradle/gradle.properties`).
+
+Without a local setup, the **Build patches** workflow (`.github/workflows/build.yml`) does all of it on every push to
+`main` and publishes `ChessCoach-Patches.mpp` under the `latest-build` release.

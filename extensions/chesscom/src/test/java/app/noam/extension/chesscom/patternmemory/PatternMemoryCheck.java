@@ -21,7 +21,9 @@ public final class PatternMemoryCheck {
         motif("allowed mate", "4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1a2", null, 2f, -96f, Motif.ALLOWED_MATE);
 
         replay();
+        pgn();
         mining();
+        options();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
@@ -92,6 +94,67 @@ public final class PatternMemoryCheck {
             + " x" + report.patterns.get(0).count + " trend=" + report.patterns.get(0).trend);
         System.out.println("opening: " + report.openings.get(0).moves);
         System.out.println("puzzle: " + report.puzzles.get(0).explanation);
+    }
+
+    private static void pgn() {
+        String pgn = "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[White \"me\"]\n"
+            + "[Black \"x\"]\n[Result \"1-0\"]\n[Link \"https://www.chess.com/game/live/123456789\"]\n\n"
+            + "1. e4 {[%clk 0:09:58.6]} 1... e5 {[%clk 0:09:56.2]} 2. Nf3 {[%clk 0:09:55]} 2... Nc6 {[%clk 0:09:50]} "
+            + "3. Bc4 {[%clk 0:09:40]} 3... Bc5 {[%clk 0:09:30]} 4. O-O {[%clk 0:09:20]} 4... Nf6 {[%clk 0:09:10]} "
+            + "5. d3 {[%clk 0:09:00]} 5... O-O {[%clk 0:08:50]} 6. Bg5 {[%clk 0:08:40]} 6... h6 {[%clk 0:08:30]} "
+            + "7. Bh4 {[%clk 0:08:20]} 7... d6 {[%clk 0:08:10]} 8. Nc3 {[%clk 0:08:00]} 8... Bg4 {[%clk 0:07:50]} 1-0";
+        List<String> sans = PgnMoves.sans(pgn);
+        check("pgn san count", sans != null && sans.size() == 16);
+        check("pgn header", "https://www.chess.com/game/live/123456789".equals(PgnMoves.header(pgn, "Link")));
+        List<String> uci = app.noam.extension.chesscom.lichesspuzzle.San.uci(FenReplay.START, sans);
+        check("pgn to uci", uci.size() == 16 && uci.get(6).equals("e1g1") && uci.get(9).equals("e8g8"));
+        List<String> padded = new ArrayList<>(uci);
+        padded.add(null);
+        List<String> fens = FenReplay.fens(null, padded);
+        check("final position is kept", fens.size() == 17);
+        check("castled", fens.get(7).startsWith("r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq"));
+        check("key from link", "live/123456789".equals(CoachGame.key("https://www.chess.com/game/live/123456789", "")));
+        check("custom start is refused", PgnMoves.sans("[FEN \"8/8/8/8/8/8/8/K6k w - - 0 1\"]\n\n1. Kb1 Kg2") == null);
+        List<String> promo = app.noam.extension.chesscom.lichesspuzzle.San.uci("8/P6k/8/8/8/8/8/K7 w - - 0 1",
+            Arrays.asList("a8=Q+"));
+        check("promotion", promo.size() == 1 && promo.get(0).equals("a7a8q"));
+    }
+
+    private static void options() {
+        List<CoachGame> games = new ArrayList<>();
+        for (int g = 0; g < 3; g++) {
+            CoachGame game = new CoachGame();
+            game.id = "g" + g;
+            game.white = "me";
+            game.black = "x";
+            game.date = "2026.12.0" + (g + 1);
+            game.startFen = FenReplay.START;
+            List<String> moves = Arrays.asList("e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6");
+            List<String> fens = FenReplay.fens(null, moves);
+            for (int i = 0; i < moves.size(); i++) {
+                CoachPly p = new CoachPly();
+                p.index = i;
+                p.uci = moves.get(i);
+                p.white = i % 2 == 0;
+                p.fenBefore = fens.get(i);
+                game.plies.add(p);
+            }
+            CoachPly inaccurate = game.plies.get(2);
+            inaccurate.judgment = "inaccuracy";
+            inaccurate.scoreBefore = 0.3f;
+            inaccurate.scoreAfter = -0.4f;
+            inaccurate.bestMove = "d2d4";
+            games.add(game);
+        }
+        PatternMiner.Options strict = new PatternMiner.Options();
+        check("inaccuracies are no puzzles by default", PatternMiner.mine(games, "me", strict).puzzles.isEmpty());
+        strict.inaccuracyPuzzles = true;
+        check("inaccuracy puzzles on request", PatternMiner.mine(games, "me", strict).puzzles.size() == 1);
+        strict.recentGames = 1;
+        PatternMiner.Report report = PatternMiner.mine(games, "me", strict);
+        check("trend window", report.patterns.get(0).recent == 1 && report.patterns.get(0).earlier == 2);
+        strict.puzzleLimit = 0;
+        check("puzzle limit", PatternMiner.mine(games, "me", strict).puzzles.isEmpty());
     }
 
     private static void check(String name, boolean ok) {

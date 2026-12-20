@@ -54,6 +54,9 @@ import app.noam.extension.chesscom.discord.DiscordAuth;
 import app.noam.extension.chesscom.discord.DiscordPresence;
 import app.noam.extension.chesscom.discord.DiscordSettings;
 import app.noam.extension.chesscom.gamereview.GameReview;
+import app.noam.extension.chesscom.patternmemory.CoachSettings;
+import app.noam.extension.chesscom.patternmemory.CoachStore;
+import app.noam.extension.chesscom.patternmemory.PatternMemoryScreen;
 import app.noam.extension.chesscom.home.HomeLayout;
 import app.noam.extension.chesscom.home.HomeTabs;
 import app.noam.extension.chesscom.lichesspuzzle.LichessPuzzles;
@@ -220,6 +223,7 @@ public final class SettingsScreen extends ContextWrapper {
         if (Features.PAGE_COMPUTER_REVIEW.equals(page)) return "Game Review on your computer";
         if (Features.PAGE_NETWORK_SCAN.equals(page)) return "Find the computer";
         if (Features.PAGE_GREAT_MOVES.equals(page)) return "Great and Brilliant moves";
+        if (Features.PAGE_PATTERN_MEMORY.equals(page)) return "Pattern Memory Coach";
         if (Features.PAGE_DISCORD.equals(page)) return "Discord Rich Presence";
         if (Features.PAGE_LOGS.equals(page)) return "App logs";
         if (Features.PAGE_WELCOME.equals(page)) return "Welcome";
@@ -267,6 +271,7 @@ public final class SettingsScreen extends ContextWrapper {
         else if (Features.PAGE_COMPUTER_REVIEW.equals(page)) renderComputerReview();
         else if (Features.PAGE_NETWORK_SCAN.equals(page)) renderNetworkScan();
         else if (Features.PAGE_GREAT_MOVES.equals(page)) renderGreatMoves();
+        else if (Features.PAGE_PATTERN_MEMORY.equals(page)) renderPatternMemory();
         else if (Features.PAGE_DISCORD.equals(page)) renderDiscord();
         else if (Features.PAGE_LOGS.equals(page)) renderLogs();
         else if (Features.PAGE_WELCOME.equals(page)) renderWelcome();
@@ -579,14 +584,127 @@ public final class SettingsScreen extends ContextWrapper {
         }
 
         list.addView(caption("Reviews are saved on this phone and open straight away next time."));
+    }
 
-        // Pattern Memory Coach: reads the saved reviews, nothing runs during a game.
-        list.addView(header("Pattern Memory Coach"));
-        LinearLayout coach = card();
-        list.addView(coach, cardParams());
-        coach.addView(actionRow("Meine Fehlermuster und Puzzles", saved == 1 ? "1 Partie" : saved + " Partien",
-            () -> app.noam.extension.chesscom.patternmemory.PatternMemoryScreen.show(Utils.resumedActivity())));
-        list.addView(caption("Findet wiederkehrende Fehler in deinen gespeicherten Partien und macht Puzzles daraus."));
+    /**
+     * Pattern Memory Coach: your name, which games and how they are analysed, how strict the marks are
+     * and what the report shows. Opening the report analyses new games on its own, after a game is over.
+     */
+    private void renderPatternMemory() {
+        String user = CoachSettings.username();
+        int stored = CoachSettings.storedGames();
+
+        list.addView(header("Coach"));
+        LinearLayout main = card();
+        list.addView(main, cardParams());
+        main.addView(actionRow("Fehlermuster und Puzzles öffnen",
+            stored == 1 ? "1 Partie analysiert" : stored + " Partien analysiert",
+            () -> PatternMemoryScreen.show(Utils.resumedActivity())));
+        main.addView(divider(16));
+        main.addView(actionRow("Dein Chess.com-Name", user.isEmpty() ? "Nicht gesetzt" : user, this::askCoachName));
+        main.addView(divider(16));
+        main.addView(switchRow("Automatisch analysieren",
+            "Beim Öffnen werden neue Partien geladen und mit Stockfish analysiert.",
+            CoachSettings.autoAnalyze(), CoachSettings::setAutoAnalyze));
+        list.addView(caption("Nur fertige Partien. Während einer Partie gegen einen Menschen passiert nichts."));
+
+        list.addView(header("Welche Partien"));
+        list.addView(segments(new String[]{"10", "20", "50", "100"}, CoachSettings.gameCountIndex(),
+            CoachSettings::setGameCountIndex), cardParams());
+        list.addView(caption("So viele neue Partien holt der Coach pro Analyse, die neuesten zuerst."));
+        LinearLayout classes = card();
+        list.addView(classes, cardParams(8));
+        int[] bits = {CoachSettings.BULLET, CoachSettings.BLITZ, CoachSettings.RAPID, CoachSettings.DAILY};
+        String[] names = {"Bullet", "Blitz", "Rapid", "Tägliche Partien"};
+        for (int i = 0; i < bits.length; i++) {
+            int bit = bits[i];
+            if (i > 0) classes.addView(divider(16));
+            classes.addView(switchRow(names[i], null, (CoachSettings.timeClasses() & bit) != 0,
+                checked -> CoachSettings.setTimeClass(bit, checked)));
+        }
+        classes.addView(divider(16));
+        classes.addView(switchRow("Nur gewertete Partien", null, CoachSettings.ratedOnly(),
+            CoachSettings::setRatedOnly));
+
+        list.addView(header("Engine"));
+        list.addView(segments(new String[]{"Auto", "Handy", "Computer"}, CoachSettings.engine(),
+            CoachSettings::setEngine), cardParams());
+        list.addView(caption("Auto nimmt deinen Computer, wenn er eingerichtet ist und antwortet, sonst das Handy."));
+
+        list.addView(header("Tiefe"));
+        String[] depths = new String[CoachSettings.DEPTHS.length];
+        for (int i = 0; i < depths.length; i++) depths[i] = String.valueOf(CoachSettings.DEPTHS[i]);
+        list.addView(segments(depths, CoachSettings.depthIndex(), CoachSettings::setDepthIndex), cardParams());
+        list.addView(caption("Tiefer ist genauer, aber langsamer. 12 reicht für die Muster; auf dem Handy dauert "
+            + "eine Partie dann etwa eine halbe Minute."));
+
+        list.addView(header("Threads (Handy)"));
+        String[] threads = new String[CoachSettings.THREADS.length];
+        for (int i = 0; i < threads.length; i++) {
+            threads[i] = CoachSettings.THREADS[i] == 0 ? "Auto" : String.valueOf(CoachSettings.THREADS[i]);
+        }
+        list.addView(segments(threads, CoachSettings.threadsIndex(), CoachSettings::setThreadsIndex), cardParams());
+        list.addView(header("Hash in MB (Handy)"));
+        String[] hashes = new String[CoachSettings.HASHES.length];
+        for (int i = 0; i < hashes.length; i++) {
+            hashes[i] = CoachSettings.HASHES[i] == 0 ? "Auto" : String.valueOf(CoachSettings.HASHES[i]);
+        }
+        list.addView(segments(hashes, CoachSettings.hashIndex(), CoachSettings::setHashIndex), cardParams());
+        list.addView(caption("Auto richtet beides nach dem Handy aus. Für den Computer gelten die Werte unter "
+            + "Game Review on your computer."));
+
+        list.addView(header("Wie streng"));
+        list.addView(segments(new String[]{"Streng", "Normal", "Locker"}, CoachSettings.sensitivityIndex(),
+            CoachSettings::setSensitivityIndex), cardParams());
+        list.addView(caption("Normal ist die Grenze, die Lichess für Ungenauigkeit, Fehler und Patzer benutzt. "
+            + "Streng zählt mehr Züge, Locker weniger. Gilt für neu analysierte Partien."));
+
+        list.addView(header("Bericht"));
+        list.addView(segments(new String[]{"5", "8", "12"}, CoachSettings.patternCountIndex(),
+            CoachSettings::setPatternCountIndex), cardParams());
+        list.addView(caption("So viele Fehlermuster stehen oben im Bericht."));
+        list.addView(segments(new String[]{"10", "25", "50", "100"}, CoachSettings.puzzleCountIndex(),
+            CoachSettings::setPuzzleCountIndex), cardParams(8));
+        list.addView(caption("So viele Puzzles aus deinen Fehlern, die teuersten zuerst."));
+        list.addView(segments(new String[]{"5", "10", "20"}, CoachSettings.trendWindowIndex(),
+            CoachSettings::setTrendWindowIndex), cardParams(8));
+        list.addView(caption("Der Trend vergleicht diese letzten Partien mit den davor."));
+        LinearLayout puzzles = card();
+        list.addView(puzzles, cardParams(8));
+        puzzles.addView(switchRow("Auch Ungenauigkeiten als Puzzle", null, CoachSettings.inaccuracyPuzzles(),
+            CoachSettings::setInaccuracyPuzzles));
+
+        list.addView(header("Akku und Daten"));
+        LinearLayout saving = card();
+        list.addView(saving, cardParams());
+        saving.addView(switchRow("Nur im WLAN", "Die automatische Analyse wartet im Mobilfunknetz.",
+            CoachSettings.wifiOnly(), CoachSettings::setWifiOnly));
+        saving.addView(divider(16));
+        saving.addView(switchRow("Nur beim Laden", "Die automatische Analyse wartet, bis das Handy lädt.",
+            CoachSettings.chargingOnly(), CoachSettings::setChargingOnly));
+        if (stored > 0) {
+            saving.addView(divider(16));
+            saving.addView(actionRow("Analysierte Partien löschen", stored == 1 ? "1 Partie" : stored + " Partien", () -> {
+                CoachStore.clear(this);
+                render();
+            }));
+        }
+        list.addView(caption("Die Partien kommen von der öffentlichen Chess.com-Schnittstelle, nur dein Name wird "
+            + "gesendet. Die Analyse läuft auf dem Handy oder deinem Computer."));
+    }
+
+    private void askCoachName() {
+        EditText field = dialogField(CoachSettings.username());
+        field.setHint("Dein Chess.com-Name");
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Chess.com-Name")
+            .setView(inset(field))
+            .setPositiveButton("Speichern", (dialog, which) -> {
+                CoachSettings.setUsername(field.getText().toString());
+                render();
+            })
+            .setNegativeButton("Abbrechen", null)
+            .show();
     }
 
     /** Great and Brilliant marks: the switch that asks for Great, and the brilliant moves reviews found. */

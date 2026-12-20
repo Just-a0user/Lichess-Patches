@@ -1,0 +1,266 @@
+package app.noam.extension.chesscom.patternmemory;
+
+import android.content.SharedPreferences;
+
+import app.noam.extension.chesscom.Features;
+
+/** Every option of the Pattern Memory Coach, kept in the bundle's own preferences. */
+public final class CoachSettings {
+    public static final int ENGINE_AUTO = 0, ENGINE_PHONE = 1, ENGINE_COMPUTER = 2;
+
+    public static final int[] GAME_COUNTS = {10, 20, 50, 100};
+    public static final int[] DEPTHS = {10, 12, 14, 16, 18};
+    public static final int[] THREADS = {0, 1, 2, 3, 4};
+    public static final int[] HASHES = {0, 32, 64, 128, 256};
+    public static final int[] PATTERN_COUNTS = {5, 8, 12};
+    public static final int[] PUZZLE_COUNTS = {10, 25, 50, 100};
+    public static final int[] TREND_WINDOWS = {5, 10, 20};
+    /** How far a drop in winning chances has to go before a move counts: strict, normal, loose. */
+    public static final double[] SENSITIVITY = {0.8, 1.0, 1.4};
+
+    /** Time classes as bits. */
+    public static final int BULLET = 1, BLITZ = 2, RAPID = 4, DAILY = 8;
+
+    private static final String USER = "coach_user";
+    private static final String AUTO = "coach_auto";
+    private static final String GAMES = "coach_games";
+    private static final String CLASSES = "coach_classes";
+    private static final String RATED = "coach_rated";
+    private static final String ENGINE = "coach_engine";
+    private static final String DEPTH = "coach_depth";
+    private static final String THREAD = "coach_threads";
+    private static final String HASH = "coach_hash";
+    private static final String SENS = "coach_sensitivity";
+    private static final String PATTERNS = "coach_patterns";
+    private static final String PUZZLES = "coach_puzzles";
+    private static final String TREND = "coach_trend";
+    private static final String INACCURACY_PUZZLES = "coach_inaccuracy_puzzles";
+    private static final String WIFI = "coach_wifi_only";
+    private static final String CHARGING = "coach_charging_only";
+    private static final String STORED = "coach_stored";
+
+    private CoachSettings() {}
+
+    public static String username() {
+        return string(USER, "").trim();
+    }
+
+    public static void setUsername(String name) {
+        putString(USER, name == null ? "" : name.trim());
+    }
+
+    public static boolean autoAnalyze() {
+        return bool(AUTO, true);
+    }
+
+    public static void setAutoAnalyze(boolean on) {
+        putBool(AUTO, on);
+    }
+
+    public static int gameCountIndex() {
+        return indexOf(GAME_COUNTS, integer(GAMES, 20), 1);
+    }
+
+    public static int gameCount() {
+        return GAME_COUNTS[gameCountIndex()];
+    }
+
+    public static void setGameCountIndex(int index) {
+        putInt(GAMES, GAME_COUNTS[clamp(index, GAME_COUNTS.length)]);
+    }
+
+    /** Bullet, blitz and rapid by default; daily games are slow and rarely what people want to study. */
+    public static int timeClasses() {
+        return integer(CLASSES, BULLET | BLITZ | RAPID);
+    }
+
+    public static void setTimeClass(int bit, boolean on) {
+        int now = timeClasses();
+        putInt(CLASSES, on ? now | bit : now & ~bit);
+    }
+
+    public static boolean ratedOnly() {
+        return bool(RATED, false);
+    }
+
+    public static void setRatedOnly(boolean on) {
+        putBool(RATED, on);
+    }
+
+    public static int engine() {
+        int value = integer(ENGINE, ENGINE_AUTO);
+        return value >= ENGINE_AUTO && value <= ENGINE_COMPUTER ? value : ENGINE_AUTO;
+    }
+
+    public static void setEngine(int engine) {
+        putInt(ENGINE, engine);
+    }
+
+    public static int depthIndex() {
+        return indexOf(DEPTHS, integer(DEPTH, 12), 1);
+    }
+
+    public static int depth() {
+        return DEPTHS[depthIndex()];
+    }
+
+    public static void setDepthIndex(int index) {
+        putInt(DEPTH, DEPTHS[clamp(index, DEPTHS.length)]);
+    }
+
+    /** Threads for the phone's engine; 0 sizes them for the phone. */
+    public static int threadsIndex() {
+        return indexOf(THREADS, integer(THREAD, 0), 0);
+    }
+
+    public static int threads() {
+        return THREADS[threadsIndex()];
+    }
+
+    public static void setThreadsIndex(int index) {
+        putInt(THREAD, THREADS[clamp(index, THREADS.length)]);
+    }
+
+    /** Hash in MB for the phone's engine; 0 sizes it from the phone's memory. */
+    public static int hashIndex() {
+        return indexOf(HASHES, integer(HASH, 0), 0);
+    }
+
+    public static int hashMb() {
+        return HASHES[hashIndex()];
+    }
+
+    public static void setHashIndex(int index) {
+        putInt(HASH, HASHES[clamp(index, HASHES.length)]);
+    }
+
+    public static int sensitivityIndex() {
+        return clamp(integer(SENS, 1), SENSITIVITY.length);
+    }
+
+    public static double sensitivity() {
+        return SENSITIVITY[sensitivityIndex()];
+    }
+
+    public static void setSensitivityIndex(int index) {
+        putInt(SENS, clamp(index, SENSITIVITY.length));
+    }
+
+    public static int patternCountIndex() {
+        return indexOf(PATTERN_COUNTS, integer(PATTERNS, 8), 1);
+    }
+
+    public static int patternCount() {
+        return PATTERN_COUNTS[patternCountIndex()];
+    }
+
+    public static void setPatternCountIndex(int index) {
+        putInt(PATTERNS, PATTERN_COUNTS[clamp(index, PATTERN_COUNTS.length)]);
+    }
+
+    public static int puzzleCountIndex() {
+        return indexOf(PUZZLE_COUNTS, integer(PUZZLES, 50), 2);
+    }
+
+    public static int puzzleCount() {
+        return PUZZLE_COUNTS[puzzleCountIndex()];
+    }
+
+    public static void setPuzzleCountIndex(int index) {
+        putInt(PUZZLES, PUZZLE_COUNTS[clamp(index, PUZZLE_COUNTS.length)]);
+    }
+
+    public static int trendWindowIndex() {
+        return indexOf(TREND_WINDOWS, integer(TREND, 10), 1);
+    }
+
+    public static int trendWindow() {
+        return TREND_WINDOWS[trendWindowIndex()];
+    }
+
+    public static void setTrendWindowIndex(int index) {
+        putInt(TREND, TREND_WINDOWS[clamp(index, TREND_WINDOWS.length)]);
+    }
+
+    public static boolean inaccuracyPuzzles() {
+        return bool(INACCURACY_PUZZLES, false);
+    }
+
+    public static void setInaccuracyPuzzles(boolean on) {
+        putBool(INACCURACY_PUZZLES, on);
+    }
+
+    public static boolean wifiOnly() {
+        return bool(WIFI, true);
+    }
+
+    public static void setWifiOnly(boolean on) {
+        putBool(WIFI, on);
+    }
+
+    public static boolean chargingOnly() {
+        return bool(CHARGING, false);
+    }
+
+    public static void setChargingOnly(boolean on) {
+        putBool(CHARGING, on);
+    }
+
+    /** How many analysed games the coach holds on this phone, for the settings page. */
+    public static int storedGames() {
+        return integer(STORED, 0);
+    }
+
+    static void setStoredGames(int count) {
+        putInt(STORED, count);
+    }
+
+    /** The report's options, from these settings. */
+    public static PatternMiner.Options options() {
+        PatternMiner.Options options = new PatternMiner.Options();
+        options.recentGames = trendWindow();
+        options.puzzleLimit = puzzleCount();
+        options.inaccuracyPuzzles = inaccuracyPuzzles();
+        return options;
+    }
+
+    private static int indexOf(int[] values, int value, int fallback) {
+        for (int i = 0; i < values.length; i++) if (values[i] == value) return i;
+        return fallback;
+    }
+
+    private static int clamp(int index, int length) {
+        return Math.max(0, Math.min(length - 1, index));
+    }
+
+    private static String string(String key, String fallback) {
+        SharedPreferences preferences = Features.preferences();
+        String value = preferences == null ? null : preferences.getString(key, fallback);
+        return value == null ? fallback : value;
+    }
+
+    private static int integer(String key, int fallback) {
+        SharedPreferences preferences = Features.preferences();
+        return preferences == null ? fallback : preferences.getInt(key, fallback);
+    }
+
+    private static boolean bool(String key, boolean fallback) {
+        SharedPreferences preferences = Features.preferences();
+        return preferences == null ? fallback : preferences.getBoolean(key, fallback);
+    }
+
+    private static void putString(String key, String value) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putString(key, value).apply();
+    }
+
+    private static void putInt(String key, int value) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putInt(key, value).apply();
+    }
+
+    private static void putBool(String key, boolean value) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putBoolean(key, value).apply();
+    }
+}

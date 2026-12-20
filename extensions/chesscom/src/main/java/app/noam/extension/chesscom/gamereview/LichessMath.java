@@ -54,13 +54,22 @@ final class LichessMath {
      * drop in winning chances, or from a mate created or lost. Null when Lichess says nothing.
      */
     static String judgment(float before, int beforeMate, float after, int afterMate, boolean moverWhite) {
+        return judgment(before, beforeMate, after, afterMate, moverWhite, 1.0);
+    }
+
+    /**
+     * The same, with the three thresholds on the drop in winning chances (.1, .2, .3) scaled: below 1
+     * marks more moves, above 1 fewer. Mates are judged as Lichess does whatever the scale.
+     */
+    static String judgment(float before, int beforeMate, float after, int afterMate, boolean moverWhite,
+                           double scale) {
         int mBefore = mate(before, beforeMate), mAfter = mate(after, afterMate);
         if (mBefore == 0 && mAfter == 0) {
             double d = winningChances(after * 100.0) - winningChances(before * 100.0);
             double delta = moverWhite ? -d : d;
-            if (delta >= .3) return BLUNDER;
-            if (delta >= .2) return MISTAKE;
-            if (delta >= .1) return INACCURACY;
+            if (delta >= .3 * scale) return BLUNDER;
+            if (delta >= .2 * scale) return MISTAKE;
+            if (delta >= .1 * scale) return INACCURACY;
             return null;
         }
         // MateAdvice, from the mover's point of view.

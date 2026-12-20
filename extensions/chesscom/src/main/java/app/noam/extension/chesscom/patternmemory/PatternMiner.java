@@ -24,6 +24,14 @@ public final class PatternMiner {
     public static final int PUZZLE_LIMIT = 50;
     private static final int RECENT_GAMES = 10;
 
+    /** What a report counts as recent, how many puzzles it keeps and which moves become puzzles. */
+    public static final class Options {
+        public int recentGames = RECENT_GAMES;
+        public int puzzleLimit = PUZZLE_LIMIT;
+        /** Inaccuracies become puzzles too, not only mistakes and blunders. */
+        public boolean inaccuracyPuzzles;
+    }
+
     public static final class Pattern {
         public Motif motif;
         public Phase phase;
@@ -74,6 +82,10 @@ public final class PatternMiner {
     }
 
     public static Report mine(List<CoachGame> input, String user) {
+        return mine(input, user, new Options());
+    }
+
+    public static Report mine(List<CoachGame> input, String user, Options options) {
         Report report = new Report();
         report.user = user;
         List<CoachGame> games = new ArrayList<>(input);
@@ -92,7 +104,7 @@ public final class PatternMiner {
             Boolean userIsWhite = sideOf(game, user);
             if (userIsWhite == null) continue;
             report.games++;
-            boolean recent = gameIndex >= total - RECENT_GAMES;
+            boolean recent = gameIndex >= total - options.recentGames;
             gameIndex++;
 
             // Opening line you chose in this game.
@@ -131,7 +143,8 @@ public final class PatternMiner {
                 if (recent) p.recent++; else p.earlier++;
                 patternGames.computeIfAbsent(pKey, k -> new HashSet<>()).add(game.id);
 
-                boolean big = "mistake".equals(ply.judgment) || "blunder".equals(ply.judgment);
+                boolean big = options.inaccuracyPuzzles
+                    || "mistake".equals(ply.judgment) || "blunder".equals(ply.judgment);
                 if (big && ply.bestMove != null && seenFens.add(ply.fenBefore)) {
                     Puzzle puzzle = puzzle(game, ply, why);
                     puzzles.add(puzzle);
@@ -159,7 +172,7 @@ public final class PatternMiner {
             ? Integer.compare(b.mistakes, a.mistakes) : Integer.compare(b.games, a.games));
 
         Collections.sort(puzzles, (a, b) -> Float.compare(b.loss, a.loss));
-        report.puzzles.addAll(puzzles.subList(0, Math.min(PUZZLE_LIMIT, puzzles.size())));
+        report.puzzles.addAll(puzzles.subList(0, Math.min(options.puzzleLimit, puzzles.size())));
         return report;
     }
 

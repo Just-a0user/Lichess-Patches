@@ -1,0 +1,155 @@
+package app.noam.extension.chesscom.patternmemory;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TimeZone;
+
+import app.noam.extension.chesscom.lichesspuzzle.San;
+
+/**
+ * Your finished games from chess.com's public data (api.chess.com): the same games chess.com's own
+ * archive shows, newest first. Only a user name is sent; nothing about the phone or the account.
+ */
+public final class GameFetcher {
+    private static final String API = "https://api.chess.com/pub/player/";
+    private static final int CONNECT_MS = 10_000, READ_MS = 25_000;
+    /** The months looked at, newest first, before giving up on finding more games. */
+    private static final int MAX_MONTHS = 12;
+    /** A game this short was aborted or abandoned: nothing to learn from it. */
+    private static final int MIN_PLIES = 8;
+
+    private GameFetcher() {}
+
+    /** One finished game, its moves already in UCI. */
+    public static final class Raw {
+        public String link, white, black, date, result, timeClass;
+        public boolean rated;
+        public List<String> uci = new ArrayList<>();
+    }
+
+    public interface Cancel {
+        boolean cancelled();
+    }
+
+    /**
+     * Up to {@code max} games the coach has not kept yet, newest first.
+     *
+     * @param classes  the time classes wanted, as CoachSettings bits
+     * @param known    the keys (CoachStore.key) of games that need no analysis
+     */
+    public static List<Raw> fetch(String user, int max, int classes, boolean ratedOnly, Set<String> known,
+                                  Cancel cancel) throws IOException {
+        List<Raw> found = new ArrayList<>();
+        String name = URLEncoder.encode(user.toLowerCase(Locale.ROOT), "UTF-8");
+        JSONArray archives;
+        try {
+            archives = new JSONObject(get(API + name + "/games/archives")).getJSONArray("archives");
+        } catch (JSONException e) {
+            throw new IOException("Chess.com hat keine Partien für diesen Namen geliefert.", e);
+        }
+        SimpleDateFormat pgnDate = new SimpleDateFormat("yyyy.MM.dd", Locale.ROOT);
+        pgnDate.setTimeZone(TimeZone.getTimeZone("UTC"));
+
+        for (int a = archives.length() - 1, months = 0; a >= 0 && months < MAX_MONTHS && found.size() < max; a--, months++) {
+            if (cancel != null && cancel.cancelled()) break;
+            JSONArray games;
+            try {
+                games = new JSONObject(get(archives.getString(a))).getJSONArray("games");
+            } catch (JSONException e) {
+                continue;
+            }
+            // A month lists its games oldest first.
+            for (int g = games.length() - 1; g >= 0 && found.size() < max; g--) {
+                try {
+                    Raw raw = convert(games.getJSONObject(g), user, classes, ratedOnly, pgnDate);
+                    if (raw == null) continue;
+                    if (known.contains(CoachStore.key(raw.link, String.join(" ", raw.uci)))) continue;
+                    found.add(raw);
+                } catch (JSONException | RuntimeException ignored) {
+                    // One odd game is no reason to lose the others.
+                }
+            }
+        }
+        return found;
+    }
+
+    private static Raw convert(JSONObject game, String user, int classes, boolean ratedOnly, SimpleDateFormat pgnDate)
+            throws JSONException {
+        if (!"chess".equals(game.optString("rules", "chess"))) return null;
+        String timeClass = game.optString("time_class", "");
+        if ((classes & bit(timeClass)) == 0) return null;
+        boolean rated = game.optBoolean("rated", true);
+        if (ratedOnly && !rated) return null;
+        JSONObject white = game.getJSONObject("white"), black = game.getJSONObject("black");
+        String whiteName = white.getString("username"), blackName = black.getString("username");
+        if (!whiteName.equalsIgnoreCase(user) && !blackName.equalsIgnoreCase(user)) return null;
+
+        String pgn = game.optString("pgn", "");
+        List<String> sans = PgnMoves.sans(pgn);
+        if (sans == null || sans.size() < MIN_PLIES) return null;
+        List<String> uci = San.uci(FenReplay.START, sans);
+        if (uci.size() != sans.size()) return null;
+
+        Raw raw = new Raw();
+        raw.link = game.optString("url", null);
+        raw.white = whiteName;
+        raw.black = blackName;
+        raw.timeClass = timeClass;
+        raw.rated = rated;
+        raw.uci = uci;
+        long end = game.optLong("end_time", 0);
+        raw.date = end > 0 ? pgnDate.format(new Date(end * 1000)) : PgnMoves.header(pgn, "Date");
+        if ("win".equals(white.optString("result"))) raw.result = "1-0";
+        else if ("win".equals(black.optString("result"))) raw.result = "0-1";
+        else raw.result = "1/2-1/2";
+        return raw;
+    }
+
+    private static int bit(String timeClass) {
+        switch (timeClass) {
+            case "bullet": return CoachSettings.BULLET;
+            case "blitz": return CoachSettings.BLITZ;
+            case "rapid": return CoachSettings.RAPID;
+            case "daily": return CoachSettings.DAILY;
+            default: return 0;
+        }
+    }
+
+    private static String get(String address) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        try {
+            connection.setConnectTimeout(CONNECT_MS);
+            connection.setReadTimeout(READ_MS);
+            connection.setRequestProperty("User-Agent", "PatternMemoryCoach/1.0 (Android patch; post-game analysis only)");
+            connection.setRequestProperty("Accept", "application/json");
+            int code = connection.getResponseCode();
+            if (code == 404) throw new IOException("Diesen Chess.com-Namen gibt es nicht. Prüf ihn in den Einstellungen.");
+            if (code == 429) throw new IOException("Chess.com bremst gerade. Versuch es in ein paar Minuten noch mal.");
+            if (code != 200) throw new IOException("Chess.com antwortet mit Fehler " + code + ".");
+            try (InputStream in = connection.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[1 << 15];
+                int read;
+                while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+                return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+}
