@@ -169,12 +169,17 @@ public final class PatternMemoryScreen {
                 p.count, p.games, p.trend.isEmpty() ? "" : ", " + p.trend));
         }
         if (!report.openings.isEmpty()) {
-            text.append("\nEröffnungen, die dich Punkte kosten\n");
+            text.append("\nDein Eröffnungs-Repertoire\n");
             int n = 0;
             for (PatternMiner.OpeningStat o : report.openings) {
                 if (n++ >= 5) break;
-                text.append(String.format(Locale.GERMAN, "• %s mit %s: %d Partien, %d Fehler in den ersten 10 Zügen\n",
-                    o.white ? "Weiß" : "Schwarz", o.moves, o.games, o.mistakes));
+                text.append(String.format(Locale.GERMAN, "• %s: %s\n  %d Partien (%d Siege, %d Remis, %d Niederlagen), %d Fehler in den ersten 10 Zügen\n",
+                    o.white ? "Weiß" : "Schwarz", o.moves, o.games, o.wins, o.draws, o.losses, o.mistakes));
+                if (!o.deviations.isEmpty()) {
+                    PatternMiner.Deviation d = o.deviations.get(0);
+                    text.append(String.format(Locale.GERMAN, "  Hier weichst du ab: Zug %d, du spielst %s, besser ist %s (%d×)\n",
+                        d.moveNumber, d.playedSan, d.bestSan, d.count));
+                }
             }
         }
         TextView view = new TextView(activity);

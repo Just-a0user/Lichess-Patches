@@ -63,6 +63,7 @@ public final class PatternMemoryCheck {
             game.black = g % 2 == 0 ? "Opp" : "Other";
             game.date = "2026.12.0" + (g + 1);
             game.link = "https://www.chess.com/game/live/" + g;
+            game.result = g < 2 ? "1-0" : g == 2 ? "0-1" : "1/2-1/2";
             List<String> moves = Arrays.asList("e2e4", "e7e5", "g1f3", "b8c6");
             List<String> fens = FenReplay.fens(null, moves);
             for (int i = 0; i < moves.size(); i++) {
@@ -90,6 +91,16 @@ public final class PatternMemoryCheck {
         check("puzzle solution san", "d4".equals(report.puzzles.get(0).solutionSan));
         check("opening stat", report.openings.size() == 1 && report.openings.get(0).games == 4
             && report.openings.get(0).mistakes == 4);
+        PatternMiner.OpeningStat opening = report.openings.get(0);
+        check("repertoire results", opening.wins == 2 && opening.losses == 1 && opening.draws == 1);
+        check("deviation found", opening.deviations.size() == 1 && opening.deviations.get(0).count == 4
+            && opening.deviations.get(0).moveNumber == 2 && "Nf3".equals(opening.deviations.get(0).playedSan)
+            && "d4".equals(opening.deviations.get(0).bestSan));
+        PatternMiner.Options trainer = new PatternMiner.Options();
+        trainer.trainer = PatternMiner.TRAINER_OPENINGS;
+        check("opening trainer keeps the opening puzzle", PatternMiner.mine(games, "me", trainer).puzzles.size() == 1);
+        trainer.trainer = PatternMiner.TRAINER_MISTAKES;
+        check("mistake trainer drops it", PatternMiner.mine(games, "me", trainer).puzzles.isEmpty());
         System.out.println("pattern: " + report.patterns.get(0).motif + " / " + report.patterns.get(0).phase
             + " x" + report.patterns.get(0).count + " trend=" + report.patterns.get(0).trend);
         System.out.println("opening: " + report.openings.get(0).moves);

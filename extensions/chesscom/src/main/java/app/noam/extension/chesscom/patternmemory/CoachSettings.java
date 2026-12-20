@@ -264,12 +264,23 @@ public final class CoachSettings {
         if (preferences != null) preferences.edit().remove(DONE).apply();
     }
 
+    /** Which trainer the puzzles come from: 0 all, 1 openings, 2 mistakes after the opening. */
+    public static int trainer() {
+        return clamp(integer("pm_trainer", 0), 3);
+    }
+
+    public static void setTrainer(int trainer) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putInt("pm_trainer", clamp(trainer, 3)).apply();
+    }
+
     /** The report's options, from these settings. */
     public static PatternMiner.Options options() {
         PatternMiner.Options options = new PatternMiner.Options();
         options.recentGames = trendWindow();
         options.puzzleLimit = puzzleCount();
         options.inaccuracyPuzzles = inaccuracyPuzzles();
+        options.trainer = trainer();
         return options;
     }
 

@@ -30,7 +30,13 @@ public final class PatternMiner {
         public int puzzleLimit = PUZZLE_LIMIT;
         /** Inaccuracies become puzzles too, not only mistakes and blunders. */
         public boolean inaccuracyPuzzles;
+        /** Which trainer the puzzles come from: all of them, the openings, or the mistakes after the opening. */
+        public int trainer = TRAINER_ALL;
     }
+
+    public static final int TRAINER_ALL = 0, TRAINER_OPENINGS = 1, TRAINER_MISTAKES = 2;
+    /** Half-moves that still count as the opening. */
+    public static final int OPENING_PLIES = 20;
 
     public static final class Pattern {
         public Motif motif;
@@ -50,6 +56,19 @@ public final class PatternMiner {
         public int games;
         public int mistakes;
         public float averageLoss;
+        public int wins, draws, losses;
+        /** Where you leave the best line, the most frequent first. */
+        public final List<Deviation> deviations = new ArrayList<>();
+    }
+
+    /** The first move of a game in this opening where you went wrong. */
+    public static final class Deviation {
+        public String fen;
+        /** Your move number, e.g. 7. */
+        public int moveNumber;
+        public String playedSan, bestSan;
+        public int count;
+        public Puzzle puzzle;
     }
 
     public static final class Report {
@@ -118,17 +137,29 @@ public final class PatternMiner {
                 opening.moves = san(game.startFen, firstMoves);
                 openings.put(key, opening);
             }
-            if (opening != null) opening.games++;
+            if (opening != null) {
+                opening.games++;
+                String outcome = game.result == null ? "" : game.result;
+                if (outcome.equals("1/2-1/2")) opening.draws++;
+                else if (outcome.equals("1-0")) { if (userIsWhite) opening.wins++; else opening.losses++; }
+                else if (outcome.equals("0-1")) { if (userIsWhite) opening.losses++; else opening.wins++; }
+            }
+            boolean deviated = false;
 
             for (CoachPly ply : game.plies) {
                 if (ply.white != userIsWhite) continue;
                 report.moves++;
-                if (ply.index < 20 && opening != null) openingLoss.merge(key, ply.loss(), Float::sum);
+                if (ply.index < OPENING_PLIES && opening != null) openingLoss.merge(key, ply.loss(), Float::sum);
                 if (!ply.isMistake()) continue;
                 report.mistakes++;
-                if (ply.index < 20 && opening != null) opening.mistakes++;
+                if (ply.index < OPENING_PLIES && opening != null) opening.mistakes++;
 
                 Motifs.Result why = Motifs.classify(ply);
+                if (!deviated && opening != null && ply.index < OPENING_PLIES && ply.bestMove != null
+                    && !ply.bestMove.equals(ply.uci)) {
+                    deviated = true;
+                    addDeviation(opening, game, ply, why);
+                }
                 Phase phase = Motifs.phase(app.noam.extension.chesscom.gamereview.BoardUtil.parseBoard(ply.fenBefore), ply.index);
                 String pKey = why.motif + "/" + phase;
                 Pattern p = patterns.get(pKey);
@@ -166,14 +197,40 @@ public final class PatternMiner {
             if (o.games < 2) continue;
             Float loss = openingLoss.get(e.getKey());
             o.averageLoss = loss == null ? 0f : loss / o.games;
+            Collections.sort(o.deviations, (a, b) -> Integer.compare(b.count, a.count));
             report.openings.add(o);
         }
         Collections.sort(report.openings, (a, b) -> a.mistakes != b.mistakes
             ? Integer.compare(b.mistakes, a.mistakes) : Integer.compare(b.games, a.games));
 
+        if (options.trainer != TRAINER_ALL) {
+            List<Puzzle> kept = new ArrayList<>();
+            for (Puzzle p : puzzles) {
+                boolean opening = p.ply < OPENING_PLIES;
+                if (options.trainer == TRAINER_OPENINGS ? opening : !opening) kept.add(p);
+            }
+            puzzles = kept;
+        }
         Collections.sort(puzzles, (a, b) -> Float.compare(b.loss, a.loss));
         report.puzzles.addAll(puzzles.subList(0, Math.min(options.puzzleLimit, puzzles.size())));
         return report;
+    }
+
+    private static void addDeviation(OpeningStat opening, CoachGame game, CoachPly ply, Motifs.Result why) {
+        for (Deviation d : opening.deviations) {
+            if (d.fen.equals(ply.fenBefore) && d.playedSan.equals(san(ply.fenBefore, ply.uci))) {
+                d.count++;
+                return;
+            }
+        }
+        Deviation d = new Deviation();
+        d.fen = ply.fenBefore;
+        d.moveNumber = ply.index / 2 + 1;
+        d.playedSan = san(ply.fenBefore, ply.uci);
+        d.bestSan = san(ply.fenBefore, ply.bestMove);
+        d.count = 1;
+        d.puzzle = puzzle(game, ply, why);
+        opening.deviations.add(d);
     }
 
     private static Puzzle puzzle(CoachGame game, CoachPly ply, Motifs.Result why) {

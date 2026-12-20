@@ -677,6 +677,12 @@ public final class SettingsScreen extends ContextWrapper {
         puzzles.addView(switchRow("Auch Ungenauigkeiten als Puzzle", null, CoachSettings.inaccuracyPuzzles(),
             CoachSettings::setInaccuracyPuzzles));
 
+        list.addView(header("Trainer"));
+        list.addView(segments(new String[]{"Alles", "Eröffnungen", "Fehler"}, CoachSettings.trainer(),
+            CoachSettings::setTrainer), cardParams());
+        list.addView(caption("Eröffnungen: nur Fehler aus den ersten 10 Zügen, also dein Repertoire. "
+            + "Fehler: alles danach. Das gilt für den Bericht und für die Puzzles im Puzzle-Tab."));
+
         list.addView(header("Taktikaufgaben und Stimme"));
         LinearLayout voice = card();
         list.addView(voice, cardParams());
