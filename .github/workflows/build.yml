@@ -26,7 +26,7 @@ jobs:
           mkdir -p /tmp/check
           javac -d /tmp/check \
             $(find $src/main/java/app/noam/extension/chesscom/patternmemory -name '*.java' \
-              ! -name PatternMemoryScreen.java ! -name CoachStore.java ! -name CoachSettings.java ! -name GameFetcher.java) \
+              ! -name PatternMemoryScreen.java ! -name CoachStore.java ! -name CoachSettings.java ! -name GameFetcher.java ! -name CoachVoice.java) \
             $src/main/java/app/noam/extension/chesscom/gamereview/BoardUtil.java \
             $src/main/java/app/noam/extension/chesscom/lichesspuzzle/San.java \
             $src/test/java/app/noam/extension/chesscom/patternmemory/PatternMemoryCheck.java

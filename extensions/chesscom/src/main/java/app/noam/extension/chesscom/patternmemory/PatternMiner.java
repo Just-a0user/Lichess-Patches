@@ -190,6 +190,13 @@ public final class PatternMiner {
         puzzle.gameDate = game.date;
         puzzle.opponent = ply.white ? game.black : game.white;
         puzzle.ply = ply.index;
+        puzzle.judgment = ply.judgment;
+        puzzle.key = CoachGame.key(game) + "#" + ply.index;
+        if (ply.index > 0 && ply.index <= game.plies.size()) {
+            CoachPly before = game.plies.get(ply.index - 1);
+            puzzle.setupFen = before.fenBefore;
+            puzzle.setupUci = before.uci;
+        }
         return puzzle;
     }
 

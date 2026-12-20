@@ -28,8 +28,8 @@ import app.noam.extension.chesscom.lichesspuzzle.San;
 public final class GameFetcher {
     private static final String API = "https://api.chess.com/pub/player/";
     private static final int CONNECT_MS = 10_000, READ_MS = 25_000;
-    /** The months looked at, newest first, before giving up on finding more games. */
-    private static final int MAX_MONTHS = 12;
+    /** The most months looked at, newest first, before giving up on finding more games. */
+    private static final int MAX_MONTHS = 60;
     /** A game this short was aborted or abandoned: nothing to learn from it. */
     private static final int MIN_PLIES = 8;
 
@@ -65,7 +65,8 @@ public final class GameFetcher {
         SimpleDateFormat pgnDate = new SimpleDateFormat("yyyy.MM.dd", Locale.ROOT);
         pgnDate.setTimeZone(TimeZone.getTimeZone("UTC"));
 
-        for (int a = archives.length() - 1, months = 0; a >= 0 && months < MAX_MONTHS && found.size() < max; a--, months++) {
+        int monthLimit = Math.min(MAX_MONTHS, Math.max(12, max / 8));
+        for (int a = archives.length() - 1, months = 0; a >= 0 && months < monthLimit && found.size() < max; a--, months++) {
             if (cancel != null && cancel.cancelled()) break;
             JSONArray games;
             try {

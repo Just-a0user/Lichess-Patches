@@ -143,13 +143,8 @@ public final class PatternMemoryScreen {
         return null;
     }
 
-    /** The games the coach analysed itself, then the saved Game Review ones it did not already have. */
     private static List<CoachGame> all(Activity activity) {
-        List<CoachGame> games = new ArrayList<>(CoachStore.load(activity));
-        Set<String> keys = new HashSet<>();
-        for (CoachGame game : games) keys.add(CoachStore.key(game));
-        for (CoachGame game : CoachBridge.games(activity)) if (keys.add(CoachStore.key(game))) games.add(game);
-        return games;
+        return CoachBridge.allGames(activity);
     }
 
     private static void showEmpty(Activity activity, String note) {

@@ -609,9 +609,12 @@ public final class SettingsScreen extends ContextWrapper {
         list.addView(caption("Nur fertige Partien. Während einer Partie gegen einen Menschen passiert nichts."));
 
         list.addView(header("Welche Partien"));
-        list.addView(segments(new String[]{"10", "20", "50", "100"}, CoachSettings.gameCountIndex(),
-            CoachSettings::setGameCountIndex), cardParams());
-        list.addView(caption("So viele neue Partien holt der Coach pro Analyse, die neuesten zuerst."));
+        LinearLayout count = card();
+        list.addView(count, cardParams());
+        count.addView(actionRow("Partien pro Analyse", CoachSettings.gameCount() + " neue Partien, die neuesten zuerst",
+            this::askGameCount));
+        list.addView(caption("Du tippst die Zahl selbst ein, von 1 bis 500. Auf dem Handy dauert eine Partie etwa "
+            + "eine halbe Minute, der Computer ist viel schneller."));
         LinearLayout classes = card();
         list.addView(classes, cardParams(8));
         int[] bits = {CoachSettings.BULLET, CoachSettings.BLITZ, CoachSettings.RAPID, CoachSettings.DAILY};
@@ -674,6 +677,30 @@ public final class SettingsScreen extends ContextWrapper {
         puzzles.addView(switchRow("Auch Ungenauigkeiten als Puzzle", null, CoachSettings.inaccuracyPuzzles(),
             CoachSettings::setInaccuracyPuzzles));
 
+        list.addView(header("Taktikaufgaben und Stimme"));
+        LinearLayout voice = card();
+        list.addView(voice, cardParams());
+        voice.addView(switchRow("Coach erklärt mit Stimme",
+            "Nach jedem Fehler-Puzzle sagt er, was in deiner Partie schiefging und was der beste Zug war.",
+            CoachSettings.voice(), CoachSettings::setVoice));
+        int[] kindBits = {CoachSettings.INACCURACY, CoachSettings.MISTAKE, CoachSettings.BLUNDER};
+        String[] kindNames = {"Ungenauigkeiten erklären", "Fehler erklären", "Patzer erklären"};
+        for (int i = 0; i < kindBits.length; i++) {
+            int bit = kindBits[i];
+            voice.addView(divider(16));
+            voice.addView(switchRow(kindNames[i], null, (CoachSettings.voiceKinds() & bit) != 0,
+                checked -> CoachSettings.setVoiceKind(bit, checked)));
+        }
+        voice.addView(divider(16));
+        voice.addView(actionRow("Gelöste Fehler-Puzzles zurücksetzen",
+            CoachSettings.donePuzzles().size() + " gelöst", () -> {
+                CoachSettings.resetDonePuzzles();
+                render();
+            }));
+        list.addView(caption("Deine Fehler-Puzzles findest du unter Taktikaufgaben als Kachel \"Meine Fehler-Puzzles\" "
+            + "und löst sie auf Chess.coms Brett. Ob Ungenauigkeiten als Puzzle dabei sind, stellst du bei Bericht ein. "
+            + "Die Stimme braucht die Sprachausgabe deines Handys auf Deutsch."));
+
         list.addView(header("Akku und Daten"));
         LinearLayout saving = card();
         list.addView(saving, cardParams());
@@ -691,6 +718,25 @@ public final class SettingsScreen extends ContextWrapper {
         }
         list.addView(caption("Die Partien kommen von der öffentlichen Chess.com-Schnittstelle, nur dein Name wird "
             + "gesendet. Die Analyse läuft auf dem Handy oder deinem Computer."));
+    }
+
+    private void askGameCount() {
+        EditText field = dialogField(String.valueOf(CoachSettings.gameCount()));
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        field.setHint("1 bis " + CoachSettings.MAX_GAMES);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Wie viele Partien pro Analyse?")
+            .setView(inset(field))
+            .setPositiveButton("Speichern", (dialog, which) -> {
+                try {
+                    CoachSettings.setGameCount(Integer.parseInt(field.getText().toString().trim()));
+                } catch (NumberFormatException ignored) {
+                    Utils.toast("Bitte eine Zahl eintippen");
+                }
+                render();
+            })
+            .setNegativeButton("Abbrechen", null)
+            .show();
     }
 
     private void askCoachName() {

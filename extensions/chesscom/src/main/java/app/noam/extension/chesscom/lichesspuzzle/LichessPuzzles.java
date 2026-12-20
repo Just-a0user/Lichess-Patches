@@ -21,6 +21,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import app.noam.extension.chesscom.Features;
+import app.noam.extension.chesscom.patternmemory.CoachSettings;
+import app.noam.extension.chesscom.patternmemory.CoachVoice;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.settings.MorpheSettingsActivity;
 import kotlin.jvm.functions.Function0;
@@ -50,6 +52,9 @@ public final class LichessPuzzles {
 
     private static WeakReference<Object> listener = new WeakReference<>(null);
     private static boolean solving;
+    /** The coach's own puzzles are being opened, and then played, instead of Lichess's. */
+    private static volatile boolean coachRequested;
+    private static volatile boolean coachSession;
     /** Between Puzzles from Lichess and Solve Puzzles, guest puzzles are Lichess's. */
     private static volatile boolean active;
     private static volatile boolean freshQueue = true;
@@ -89,6 +94,12 @@ public final class LichessPuzzles {
 
     private static final Function0<Object> SOLVE = () -> {
         solve();
+        return null;
+    };
+
+    /** The Puzzles tab's tile with the puzzles from your own mistakes. */
+    private static final Function0<Object> COACH = () -> {
+        openCoachPuzzles();
         return null;
     };
 
@@ -141,7 +152,19 @@ public final class LichessPuzzles {
 
     /** Opens Lichess puzzles, or the settings page when no pack is downloaded. */
     public static int onBigButton() {
-        if (solving || !enabled()) return SOLVE_PUZZLES;
+        if (solving) return SOLVE_PUZZLES;
+        if (coachRequested) {
+            // The coach's tile asked for its own puzzles; the screen opens the same way.
+            coachRequested = false;
+            coachSession = true;
+            frozenPath = lastPath;
+            frozenUser = lastUser;
+            freezeActive = frozenPath != null || frozenUser != null;
+            unfreezeAt = Long.MAX_VALUE;
+            return LICHESS_PUZZLES;
+        }
+        coachSession = false;
+        if (!enabled()) return SOLVE_PUZZLES;
         Context app = Utils.context();
         if (app == null || !PuzzleStore.get(app).any()) {
             Context context = Utils.topActivity();
@@ -494,6 +517,7 @@ public final class LichessPuzzles {
         Object target = listener.get();
         if (target == null) return;
         active = false;
+        coachSession = false;
         solving = true;
         try {
             target.getClass().getMethod(solveMethod()).invoke(target);
@@ -516,40 +540,80 @@ public final class LichessPuzzles {
     /** The spot above the big button: Solve Puzzles, unless Next Lesson has it. */
     public static Object secondary(int solvePuzzles, Object secondary, List<Object> buttons) {
         if (secondary != null || !enabled()) return secondary;
-        return button(buttons.isEmpty() ? null : buttons.get(0), solvePuzzles);
+        return button(buttons.isEmpty() ? null : buttons.get(0), solvePuzzles, SOLVE);
     }
 
-    /** The menu's list: Solve Puzzles goes first when Next Lesson has the spot above the big button. */
+    /**
+     * The menu's list: Solve Puzzles goes first when Next Lesson has the spot above the big button,
+     * and the coach's tile comes last.
+     */
     public static List<Object> buttons(int solvePuzzles, Object secondary, List<Object> buttons) {
-        if (secondary == null || !enabled()) return buttons;
-        Object button = button(secondary, solvePuzzles);
-        if (button == null) return buttons;
-        List<Object> list = new ArrayList<>(buttons.size() + 1);
-        list.add(button);
-        list.addAll(buttons);
-        return list;
+        List<Object> result = buttons;
+        if (secondary != null && enabled()) {
+            Object button = button(secondary, solvePuzzles, SOLVE);
+            if (button != null) {
+                result = new ArrayList<>(buttons.size() + 1);
+                result.add(button);
+                result.addAll(buttons);
+            }
+        }
+        if (coachTile()) {
+            Object tile = button(result.isEmpty() ? secondary : result.get(0),
+                Utils.resourceId("morphe_coach_puzzles", "string"), COACH);
+            if (tile != null) {
+                List<Object> list = new ArrayList<>(result.size() + 1);
+                list.addAll(result);
+                list.add(tile);
+                result = list;
+            }
+        }
+        return result;
+    }
+
+    private static boolean coachTile() {
+        return Features.lichessPuzzlesPatched() && Features.patternMemoryPatched()
+            && Features.isEnabled(Features.PATTERN_MEMORY);
     }
 
     /** A menu button (image, text, onClick) of the same class as one of chess.com's own. */
-    private static Object button(Object like, int text) {
+    private static Object button(Object like, int text, Function0<Object> click) {
         if (like == null || text == 0) return null;
         try {
             for (Constructor<?> constructor : like.getClass().getDeclaredConstructors()) {
                 Class<?>[] types = constructor.getParameterTypes();
                 if (types.length == 3 && types[1] == int.class && types[2] == Function0.class) {
                     constructor.setAccessible(true);
-                    return constructor.newInstance(null, text, SOLVE);
+                    return constructor.newInstance(null, text, click);
                 }
                 // 4.10.28 added a trailing boolean, true on every button the app builds itself.
                 if (types.length == 4 && types[1] == int.class && types[2] == Function0.class &&
                         types[3] == boolean.class) {
                     constructor.setAccessible(true);
-                    return constructor.newInstance(null, text, SOLVE, true);
+                    return constructor.newInstance(null, text, click, true);
                 }
             }
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /** The coach's tile: builds the puzzles from your mistakes and opens them on chess.com's board. */
+    private static void openCoachPuzzles() {
+        Object target = listener.get();
+        Context app = Utils.context();
+        if (target == null || app == null) return;
+        if (!CoachPuzzleQueue.prepare(app)) {
+            Utils.toast("Noch keine Fehler-Puzzles. Öffne den Coach in Quwi's Patches, er analysiert deine Partien.");
+            return;
+        }
+        coachRequested = true;
+        try {
+            target.getClass().getMethod(solveMethod()).invoke(target);
+        } catch (Throwable throwable) {
+            Utils.logError("Coach puzzles failed", throwable);
+        } finally {
+            coachRequested = false;
+        }
     }
 
     // The puzzle repository.
@@ -718,14 +782,23 @@ public final class LichessPuzzles {
             if (context == null) return null;
             PuzzleStore store = PuzzleStore.get(context);
             long number = id - ID_BASE;
-            int puzzleRating = store.rating(number);
+            boolean coach = CoachPuzzleQueue.isCoach(number);
+            int puzzleRating = coach ? 0 : store.rating(number);
             boolean correct = "CORRECT".equals(String.valueOf(fieldOfType(solution, "Outcome")));
 
             // Lichess rates a puzzle's first attempt only. Retry scores the same puzzle again,
             // and the rating must not move for that; the replay still gets a result to show.
             Glicko before = glicko();
             Glicko after = before;
-            if (store.claim(number)) {
+            if (coach) {
+                // Your own mistakes do not move the Lichess rating; the first try decides if it stays in the queue.
+                if (CoachPuzzleQueue.claim(number)) {
+                    app.noam.extension.chesscom.patternmemory.Puzzle mine = CoachPuzzleQueue.puzzle(number);
+                    if (correct && mine != null) CoachSettings.addDonePuzzle(mine.key);
+                    give(repository, store, 1);
+                }
+                speakCoach(context, number, correct);
+            } else if (store.claim(number)) {
                 after = before.after(puzzleRating > 0 ? puzzleRating : before.rating, correct ? 1 : 0);
                 record(before.rating);
                 record(after.rating);
@@ -782,6 +855,48 @@ public final class LichessPuzzles {
         return null;
     }
 
+    /** What the coach says after a puzzle: what went wrong in your game and what the best move was. */
+    private static void speakCoach(Context context, long number, boolean correct) {
+        if (!CoachSettings.voice()) return;
+        app.noam.extension.chesscom.patternmemory.Puzzle puzzle = CoachPuzzleQueue.puzzle(number);
+        if (puzzle == null || !CoachSettings.voiceExplains(puzzle.judgment)) return;
+        StringBuilder text = new StringBuilder();
+        if (correct) text.append("Richtig. ");
+        else text.append("Das war es nicht. Der beste Zug war ").append(spoken(puzzle.solutionSan)).append(". ");
+        String kind = "blunder".equals(puzzle.judgment) ? "ein Patzer"
+            : "mistake".equals(puzzle.judgment) ? "ein Fehler" : "eine Ungenauigkeit";
+        text.append("In deiner Partie hast du hier ").append(spoken(puzzle.playedSan)).append(" gespielt. Das war ")
+            .append(kind).append(". ");
+        if (puzzle.explanation != null) text.append(puzzle.explanation);
+        CoachVoice.say(context, text.toString());
+    }
+
+    /** A move as it is said: pieces by their German names, captures and checks in words. */
+    private static String spoken(String san) {
+        if (san == null) return "";
+        if (san.startsWith("O-O-O")) return "lange Rochade";
+        if (san.startsWith("O-O")) return "kurze Rochade";
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < san.length(); i++) {
+            char c = san.charAt(i);
+            if (i == 0 && "KQRBN".indexOf(c) >= 0) {
+                out.append(c == 'K' ? "König " : c == 'Q' ? "Dame " : c == 'R' ? "Turm "
+                    : c == 'B' ? "Läufer " : "Springer ");
+            } else if (c == 'x') {
+                out.append(" schlägt ");
+            } else if (c == '+') {
+                out.append(" Schach");
+            } else if (c == '#') {
+                out.append(" Matt");
+            } else if (c == '=') {
+                out.append(" wird ");
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString().trim();
+    }
+
     /** A default instance of one of the app's empty Wire messages, or null if it is gone. */
     private static Object emptyMessage(String name) {
         try {
@@ -816,9 +931,12 @@ public final class LichessPuzzles {
     /** Hands Lichess puzzles near the rating to chess.com's puzzle database as guest puzzles. */
     private static boolean give(Object repository, PuzzleStore store, int count) {
         try {
-            List<PuzzleStore.Puzzle> puzzles = store.take(puzzleRating(), count);
+            List<PuzzleStore.Puzzle> puzzles = coachSession
+                ? CoachPuzzleQueue.take(count) : store.take(puzzleRating(), count);
             if (puzzles.isEmpty()) {
-                Utils.toast("You've played all your downloaded Lichess puzzles. Download more in settings.");
+                Utils.toast(coachSession
+                    ? "Das waren alle deine Fehler-Puzzles. Lass den Coach mehr Partien analysieren."
+                    : "You've played all your downloaded Lichess puzzles. Download more in settings.");
                 return false;
             }
             Class<?> sourceClass = Class.forName("com.chess.features.puzzles.db.model.ProblemSource");

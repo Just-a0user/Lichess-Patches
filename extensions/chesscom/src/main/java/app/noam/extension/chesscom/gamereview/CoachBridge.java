@@ -18,6 +18,15 @@ import app.noam.extension.chesscom.patternmemory.FenReplay;
 public final class CoachBridge {
     private CoachBridge() {}
 
+    /** The games the coach analysed itself, then the saved Game Review ones it did not already have. */
+    public static List<CoachGame> allGames(Context context) {
+        List<CoachGame> games = new ArrayList<>(app.noam.extension.chesscom.patternmemory.CoachStore.load(context));
+        Set<String> keys = new HashSet<>();
+        for (CoachGame game : games) keys.add(CoachGame.key(game));
+        for (CoachGame game : games(context)) if (keys.add(CoachGame.key(game))) games.add(game);
+        return games;
+    }
+
     public static List<CoachGame> games(Context context) {
         List<CoachGame> games = new ArrayList<>();
         Set<String> seen = new HashSet<>();

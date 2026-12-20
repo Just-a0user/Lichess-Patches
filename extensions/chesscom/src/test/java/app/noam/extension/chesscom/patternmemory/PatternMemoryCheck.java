@@ -150,6 +150,10 @@ public final class PatternMemoryCheck {
         check("inaccuracies are no puzzles by default", PatternMiner.mine(games, "me", strict).puzzles.isEmpty());
         strict.inaccuracyPuzzles = true;
         check("inaccuracy puzzles on request", PatternMiner.mine(games, "me", strict).puzzles.size() == 1);
+        Puzzle first = PatternMiner.mine(games, "me", strict).puzzles.get(0);
+        check("puzzle starts one move earlier", "e7e5".equals(first.setupUci) && first.setupFen != null
+            && first.setupFen.startsWith("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b"));
+        check("puzzle key and kind", first.key.endsWith("#2") && "inaccuracy".equals(first.judgment));
         strict.recentGames = 1;
         PatternMiner.Report report = PatternMiner.mine(games, "me", strict);
         check("trend window", report.patterns.get(0).recent == 1 && report.patterns.get(0).earlier == 2);

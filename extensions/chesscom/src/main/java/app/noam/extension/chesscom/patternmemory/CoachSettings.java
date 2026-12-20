@@ -8,7 +8,7 @@ import app.noam.extension.chesscom.Features;
 public final class CoachSettings {
     public static final int ENGINE_AUTO = 0, ENGINE_PHONE = 1, ENGINE_COMPUTER = 2;
 
-    public static final int[] GAME_COUNTS = {10, 20, 50, 100};
+    public static final int MIN_GAMES = 1, MAX_GAMES = 500;
     public static final int[] DEPTHS = {10, 12, 14, 16, 18};
     public static final int[] THREADS = {0, 1, 2, 3, 4};
     public static final int[] HASHES = {0, 32, 64, 128, 256};
@@ -38,6 +38,12 @@ public final class CoachSettings {
     private static final String WIFI = "coach_wifi_only";
     private static final String CHARGING = "coach_charging_only";
     private static final String STORED = "coach_stored";
+    private static final String VOICE = "coach_voice";
+    private static final String VOICE_KINDS = "coach_voice_kinds";
+    private static final String DONE = "coach_puzzles_done";
+
+    /** The kinds of move the voice explains, as bits. */
+    public static final int INACCURACY = 1, MISTAKE = 2, BLUNDER = 4;
 
     private CoachSettings() {}
 
@@ -57,16 +63,13 @@ public final class CoachSettings {
         putBool(AUTO, on);
     }
 
-    public static int gameCountIndex() {
-        return indexOf(GAME_COUNTS, integer(GAMES, 20), 1);
-    }
-
+    /** How many new games one analysis takes, typed in; the newest first. */
     public static int gameCount() {
-        return GAME_COUNTS[gameCountIndex()];
+        return Math.max(MIN_GAMES, Math.min(MAX_GAMES, integer(GAMES, 20)));
     }
 
-    public static void setGameCountIndex(int index) {
-        putInt(GAMES, GAME_COUNTS[clamp(index, GAME_COUNTS.length)]);
+    public static void setGameCount(int count) {
+        putInt(GAMES, Math.max(MIN_GAMES, Math.min(MAX_GAMES, count)));
     }
 
     /** Bullet, blitz and rapid by default; daily games are slow and rarely what people want to study. */
@@ -213,6 +216,52 @@ public final class CoachSettings {
 
     static void setStoredGames(int count) {
         putInt(STORED, count);
+    }
+
+    /** The coach explains a mistake out loud when you play its puzzle. */
+    public static boolean voice() {
+        return bool(VOICE, true);
+    }
+
+    public static void setVoice(boolean on) {
+        putBool(VOICE, on);
+    }
+
+    public static int voiceKinds() {
+        return integer(VOICE_KINDS, INACCURACY | MISTAKE | BLUNDER);
+    }
+
+    public static void setVoiceKind(int bit, boolean on) {
+        int now = voiceKinds();
+        putInt(VOICE_KINDS, on ? now | bit : now & ~bit);
+    }
+
+    /** Whether the voice explains a move of this judgment ("inaccuracy", "mistake", "blunder"). */
+    public static boolean voiceExplains(String judgment) {
+        if ("inaccuracy".equals(judgment)) return (voiceKinds() & INACCURACY) != 0;
+        if ("mistake".equals(judgment)) return (voiceKinds() & MISTAKE) != 0;
+        if ("blunder".equals(judgment)) return (voiceKinds() & BLUNDER) != 0;
+        return false;
+    }
+
+    /** Puzzle keys solved on the first try; they stay out of the next session. */
+    public static java.util.Set<String> donePuzzles() {
+        SharedPreferences preferences = Features.preferences();
+        java.util.Set<String> done = preferences == null ? null : preferences.getStringSet(DONE, null);
+        return done == null ? new java.util.HashSet<>() : new java.util.HashSet<>(done);
+    }
+
+    public static void addDonePuzzle(String key) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences == null || key == null) return;
+        java.util.Set<String> done = donePuzzles();
+        done.add(key);
+        preferences.edit().putStringSet(DONE, done).apply();
+    }
+
+    public static void resetDonePuzzles() {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().remove(DONE).apply();
     }
 
     /** The report's options, from these settings. */

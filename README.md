@@ -110,22 +110,28 @@ Der Coach sucht die Fehler, die du immer wieder machst. Er arbeitet nur mit **fe
 1. Du öffnest **More → Quwi's Patches → Pattern Memory Coach → Fehlermuster und Puzzles öffnen**. Beim ersten Mal
    fragt er nach deinem Chess.com-Namen.
 2. Er lädt deine letzten Partien von Chess.com (die öffentliche Schnittstelle, gesendet wird nur dein Name) und
-   analysiert die neuen, die noch keine Analyse haben, selbst mit Stockfish auf dem Handy oder deinem Computer. Jede
-   Partie wird nur einmal analysiert und auf dem Handy gespeichert. Partien aus dem Game Review zählen auch.
+   analysiert die neuen, die noch keine Analyse haben, selbst mit Stockfish auf dem Handy oder deinem Computer. Wie
+   viele Partien das sind, tippst du selbst ein (1 bis 500). Jede Partie wird nur einmal analysiert und auf dem Handy
+   gespeichert. Partien aus dem Game Review zählen auch.
 3. Jeder Fehler wird einem Motiv zugeordnet (Figur eingestellt, Gabel, Fesselung, Spieß, Matt verpasst oder
    zugelassen, Gewinn verpasst, sonst Eröffnung, Mittelspiel oder Endspiel). Die Regeln stehen im Code, es ist kein
    Sprachmodell beteiligt. Der Bericht zählt sie über alle Partien, zeigt den Trend (die letzten Partien gegen die
-   davor), die Eröffnungen, in denen du oft patzt, und macht Puzzles aus deinen größten Fehlern.
+   davor) und die Eröffnungen, in denen du oft patzt.
+4. Aus deinen größten Fehlern entstehen Puzzles. Sie liegen als Kachel **Meine Fehler-Puzzles** im Tab
+   **Taktikaufgaben** und werden auf Chess.coms echtem Puzzle-Brett gespielt, mit dem Zug des Gegners davor wie bei
+   jedem Puzzle. Dein Lichess-Rating ändert sich dadurch nicht. Gelöste Puzzles kommen nicht wieder.
+5. Nach jedem Puzzle kann der Coach mit Stimme erklären, was in deiner Partie schiefging und was der beste Zug war.
+   Du wählst, ob er Ungenauigkeiten, Fehler und Patzer erklärt. Das nutzt die deutsche Sprachausgabe deines Handys.
 
-Alles ist auf der Einstellungsseite des Coaches einstellbar: Name, automatische Analyse, wie viele Partien und welche
-Zeitkontrollen, nur gewertete Partien, Engine (Auto, Handy oder Computer), Tiefe, Threads, Hash, wie streng Fehler
-gezählt werden, wie viele Muster und Puzzles der Bericht zeigt, Trendfenster, und ob die Analyse nur im WLAN oder nur
-beim Laden läuft. Die gespeicherten Partien lassen sich dort löschen.
+Alles ist auf der Einstellungsseite des Coaches einstellbar: Name, automatische Analyse, Anzahl Partien, Zeitkontrollen,
+nur gewertete Partien, Engine (Auto, Handy oder Computer), Tiefe, Threads, Hash, wie streng Fehler gezählt werden, wie
+viele Muster und Puzzles der Bericht zeigt, Trendfenster, Stimme und welche Zugarten sie erklärt, und ob die Analyse nur
+im WLAN oder nur beim Laden läuft. Die gespeicherten Partien lassen sich dort löschen.
 
-Der Coach braucht **Stockfish analysis** aus diesem Bundle (kommt automatisch mit) oder den Computer-Bridge. Er läuft
-nie während einer Partie gegen einen Menschen. Die Kernlogik (Motive, Muster, Puzzles, PGN lesen) hat einen
-Selbsttest, der bei jedem Build läuft; die Android-Oberfläche ist nur im Build kompiliert, nicht auf jedem Gerät
-geprüft.
+Der Coach braucht **Stockfish analysis** und **Lichess Puzzles** aus diesem Bundle (beide kommen automatisch mit). Er
+läuft nie während einer Partie gegen einen Menschen. Die Kernlogik (Motive, Muster, Puzzles, PGN lesen) hat einen
+Selbsttest, der bei jedem Build läuft; die Android-Oberfläche ist im Build kompiliert, aber nicht auf jedem Gerät
+geprüft. Die Stimme im Game Review selbst gibt es noch nicht, dafür fehlt ein Einstieg in Chess.coms Review-Bildschirm.
 
 ## Fair play
 
