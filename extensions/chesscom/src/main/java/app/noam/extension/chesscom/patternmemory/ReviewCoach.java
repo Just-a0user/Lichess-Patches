@@ -93,7 +93,7 @@ public final class ReviewCoach {
         if (activity == null) return;
         CoachPly ply = current(game);
         if (ply == null) {
-            Utils.toast(game == null ? "Das geht nur bei Analysen mit Stockfish." : "Tipp zuerst auf einen Zug der Partie.");
+            Utils.toast("Tipp zuerst auf einen Zug. Bei Analysen von Chess.com selbst geht es nicht.");
             return;
         }
         ExplainScreen.show(activity, game, ply.index);

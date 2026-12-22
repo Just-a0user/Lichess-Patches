@@ -50,8 +50,8 @@ public final class ArrowsChip {
 
     /**
      * Adds Arrows and Clear, and the coach's button, to the action list the review's own bottom bar
-     * draws, so they look like the app's buttons. Clear only joins the list while drawing is on, so the bar saves its space
-     * the rest of the time. The patch sets the action class name in actionType().
+     * draws, so they look like the app's buttons. Clear only joins the list while drawing is on, so the
+     * bar saves its space the rest of the time. The patch sets the action class name in actionType().
      */
     @SuppressWarnings("unchecked")
     public static void addActions(Object actions) {
