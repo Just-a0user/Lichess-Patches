@@ -31,7 +31,7 @@ abstract class CoachUi extends OverlayDialog {
     private TextView titleView;
 
     CoachUi(Activity activity) {
-        super(activity);
+        super(activity, android.R.style.Theme_Material_NoActionBar);
         this.activity = activity;
     }
 

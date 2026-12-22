@@ -26,6 +26,12 @@ public abstract class OverlayDialog extends Dialog {
         this.owner = owner;
     }
 
+    /** With a theme of its own, such as one that is not a floating dialog and so reaches under the bars. */
+    protected OverlayDialog(Activity owner, int theme) {
+        super(owner, theme);
+        this.owner = owner;
+    }
+
     /** Fills the screen with the view and shows the dialog. */
     protected void showFullScreen(View content) {
         Window window = getWindow();

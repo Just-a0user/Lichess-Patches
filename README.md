@@ -258,7 +258,8 @@ in reviews, Discord Rich Presence and the chess.com 4.10.33, 4.10.31, 4.10.29, 4
 updates. The chess.com 4.10.27 support follows
 [hyzor's port](https://github.com/hyzor/hyzor-morphe-patches) (GPL-3.0) of the same patches. The crash screen
 is [PrathxmOp's crash handler](https://github.com/PrathxmOp/Prathxm-Patches) (GPL-3.0), renamed so Morphe sees
-it as the same patch when both bundles are added. Discord Rich Presence follows the OAuth2 and gateway recipe of
+it as the same patch when both bundles are added. The pieces on the coach's board are the cburnett set by Colin M.L.
+Burnett (GPLv2+), taken from [chessground](https://github.com/lichess-org/chessground). Discord Rich Presence follows the OAuth2 and gateway recipe of
 [ArchiveTune](https://github.com/rukamori/ArchiveTune) (GPL-3.0), rewritten for this extension. If you want the
 patches for other apps too, use Noam's own source.
 

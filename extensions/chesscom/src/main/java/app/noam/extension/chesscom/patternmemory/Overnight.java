@@ -36,7 +36,7 @@ public final class Overnight {
     private static final String LIVE_PAUSE = "Pause: Eine Live-Partie läuft";
 
     /** What the screen and the notification show. Written by the worker, read from anywhere. */
-    static volatile boolean running, stopping, finished;
+    static volatile boolean running, stopping;
     static volatile int game, games, analysed;
     static volatile String status = "", result = "";
     static volatile float celsius = Float.NaN;
@@ -61,7 +61,7 @@ public final class Overnight {
         }
         Context app = context.getApplicationContext();
         running = true;
-        stopping = finished = false;
+        stopping = false;
         game = games = analysed = percent = 0;
         workedMs = lastSearchAt = 0;
         startedAt = SystemClock.elapsedRealtime();
@@ -100,7 +100,6 @@ public final class Overnight {
             if (lock != null && lock.isHeld()) lock.release();
             result = summary(context, note);
             status = "Fertig";
-            finished = true;
             running = false;
             OvernightService.finished(context, result);
         }
@@ -111,7 +110,7 @@ public final class Overnight {
         String note = null;
         int limit = CoachSettings.nightGames(), depth = CoachSettings.nightDepth();
         Set<String> known = new HashSet<>();
-        for (CoachGame known1 : CoachBridge.allGames(context)) known.add(CoachStore.key(known1));
+        for (CoachGame g : CoachBridge.allGames(context)) known.add(CoachStore.key(g));
         Map<String, GameFetcher.Raw> seen = new HashMap<>();
         List<GameFetcher.Raw> jobs = new ArrayList<>();
         try {
