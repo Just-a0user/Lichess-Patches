@@ -75,7 +75,8 @@ final class PiperVoice {
             } catch (Throwable t) {
                 broken = true;
                 Utils.logError("The Piper voice failed; using the phone's voice from now on", t);
-                failure.onFailure();
+                // Not for a text that was stopped or replaced in the meantime.
+                if (mine == generation) failure.onFailure();
             }
         });
     }
@@ -129,7 +130,7 @@ final class PiperVoice {
     private static synchronized OfflineTts engine(Context context) throws IOException {
         if (tts != null) return tts;
         File directory = new File(context.getFilesDir(), ASSETS);
-        copyAssets(context.getAssets(), ASSETS, directory);
+        copyAssets(context, directory);
         OfflineTtsVitsModelConfig vits = OfflineTtsVitsModelConfig.builder()
             .setModel(new File(directory, MODEL).getPath())
             .setTokens(new File(directory, "tokens.txt").getPath())
@@ -144,11 +145,20 @@ final class PiperVoice {
         return tts;
     }
 
-    /** Copies the voice out of the APK once; the marker file says the copy is complete. */
-    private static void copyAssets(AssetManager assets, String from, File to) throws IOException {
-        File marker = new File(to, ".complete");
+    /**
+     * Copies the voice out of the APK once per install; the marker file says the copy is complete.
+     * The marker carries the install time, so an updated app brings its updated voice along.
+     */
+    private static void copyAssets(Context context, File to) throws IOException {
+        File marker = new File(to, ".complete-" + new File(context.getPackageCodePath()).lastModified());
         if (marker.isFile()) return;
-        copyTree(assets, from, to);
+        File[] old = to.listFiles((dir, name) -> name.startsWith(".complete"));
+        if (old != null) {
+            for (File file : old) {
+                if (!file.delete()) throw new IOException("could not delete " + file);
+            }
+        }
+        copyTree(context.getAssets(), ASSETS, to);
         if (!marker.createNewFile() && !marker.isFile()) throw new IOException("could not mark the voice as copied");
     }
 
