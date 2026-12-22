@@ -169,7 +169,7 @@ public final class DiscordPresence {
     /** What friends read, from the name of the screen that is open. */
     private static String detailsFor(String className) {
         String name = className == null ? "" : className.toLowerCase(Locale.ROOT);
-        if (name.contains("noam.extension.chesscom")) return "Setting up Quwi's Patches";
+        if (name.contains("noam.extension.chesscom")) return "Setting up Sigma Patches";
         if (name.contains("review") || name.contains("analysis")) return "Analyzing a game";
         if (name.contains("puzzle")) return "Solving puzzles";
         if (name.contains("lesson") || name.contains("course")) return "In a lesson";

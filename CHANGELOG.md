@@ -1,3 +1,9 @@
+# [1.20.1](https://github.com/Just-a0user/Lichess-Patches/compare/v1.20.0...v1.20.1) (2026-12-22)
+
+### Bug Fixes
+
+* The bundle and its settings are now called **Sigma Patches**; bug reports go to this repository
+
 # [1.20.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.19.0...v1.20.0) (2026-12-22)
 
 ### Features

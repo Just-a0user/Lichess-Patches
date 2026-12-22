@@ -8,7 +8,7 @@ import app.noam.extension.chesscom.OverlayDialog;
 import app.noam.extension.chesscom.Utils;
 
 /**
- * The Quwi's Patches screen in a dialog, for a root mount, where the activity the patch declares
+ * The Sigma Patches screen in a dialog, for a root mount, where the activity the patch declares
  * in the manifest does not exist.
  */
 final class SettingsDialog extends OverlayDialog {

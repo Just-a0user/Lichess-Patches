@@ -77,16 +77,16 @@ import app.noam.extension.chesscom.theme.Accent;
 import app.noam.extension.chesscom.theme.Amoled;
 
 /**
- * The Quwi's Patches screens, built in code in chess.com's dark settings style. Features with
+ * The Sigma Patches screens, built in code in chess.com's dark settings style. Features with
  * options open their own page. The screen is a plain view tree, so a host can be either a window
  * of its own ({@link MorpheSettingsActivity}) or a dialog ({@link SettingsDialog}): a root mount
  * only gets the stock app's manifest, and a new activity cannot be started from there.
  */
 public final class SettingsScreen extends ContextWrapper {
-    private static final String TITLE = "Quwi's Patches";
+    private static final String TITLE = "Sigma Patches";
     /** Where a wrong Brilliant mark is reported: the game, the move, and what chess.com says. */
     private static final String REPORT_BRILLIANT =
-        "https://github.com/quwi26/Quwis-Patches/issues/new"
+        "https://github.com/Just-a0user/Lichess-Patches/issues/new"
             + "?title=Wrong%20Brilliant%20mark&body=Game%3A%20%0AMove%3A%20%0AWhat%20chess.com%20says%3A%20%0A";
     private static final int TEXT = 0xFFFFFFFF;
     private static final int TEXT_SECONDARY = 0xFFB4B2B0;
@@ -1490,7 +1490,7 @@ public final class SettingsScreen extends ContextWrapper {
                 // No icon to show.
             }
             list.addView(headline("Thanks for patching!"));
-            list.addView(lead("Quwi's Patches is ready. Everything it adds is in More → Quwi's Patches, "
+            list.addView(lead("Sigma Patches is ready. Everything it adds is in More → Sigma Patches, "
                 + "where each part can be turned on or off and set up."));
             if (steps.size() > 1) list.addView(lead("First, a couple of quick choices."));
         } else if (WELCOME_REVIEWS.equals(step)) {
@@ -1510,14 +1510,14 @@ public final class SettingsScreen extends ContextWrapper {
                     + "reviews show in chess.com's own screen, with Lichess's marks."));
             }
             lichessMethodChoice();
-            list.addView(caption("You can change these any time in More → Quwi's Patches → Game Review."));
+            list.addView(caption("You can change these any time in More → Sigma Patches → Game Review."));
         } else {
             list.addView(headline("Lichess puzzles"));
             list.addView(lead("Puzzles from Lichess are solved offline in chess.com's own puzzle screen, with "
                 + "a rating worked out on this phone. Download some now? You can also skip this."));
             list.addView(header("Offline puzzles"));
             list.addView(offlinePuzzles(), cardParams());
-            list.addView(caption("You can download more or delete them any time in More → Quwi's "
+            list.addView(caption("You can download more or delete them any time in More → Sigma "
                 + "Patches → Lichess Puzzles."));
         }
         boolean last = welcomeStep == steps.size() - 1;

@@ -136,7 +136,7 @@ val patternMemoryPatch = bytecodePatch(
         "out loud. Mistakes you repeat come back after 1, 3 and 7 days, on a board of its own that takes every " +
         "equally good move. An overnight analysis goes deeper with all of the phone's power, watches the " +
         "temperature and runs in the background. A button in Game Review's bottom bar explains the move on " +
-        "the board, and games without a review by chess.com show their accuracy from Stockfish. Settings: More → Quwi's Patches → Pattern Memory Coach. " +
+        "the board, and games without a review by chess.com show their accuracy from Stockfish. Settings: More → Sigma Patches → Pattern Memory Coach. " +
         "Finished games only: nothing runs during a game, and a game against a person on screen stops it. Needs the Stockfish analysis, " +
         "Lichess Puzzles and Arrows in reviews patches, which come with it.",
     default = true,

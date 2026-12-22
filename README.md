@@ -1,4 +1,4 @@
-<h1 align="center">Quwi's Chess Patches</h1>
+<h1 align="center">Sigma Patches</h1>
 
 <p align="center">
   A fork of <a href="https://github.com/ImNoammm/Noams-Morphe-Patches">Noam's Morphe Patches</a> for chess.com only,<br>
@@ -88,7 +88,7 @@ Seven patches, all for chess.com:
   or just browsing, plus how long you have been on. The account is connected once on Discord's own page
   in the browser, so no password is typed into chess.com and no computer is involved. Discord shows the
   activity under this bundle's own Discord application name, not chess.com, and while the phone is
-  connected the status picked in the settings stays on every device. Switch it off under Quwi's Patches.
+  connected the status picked in the settings stays on every device. Switch it off under Sigma Patches.
 
 > **The two add-ons** work only with **Unlimited Game Review from this bundle**: select it too. Two Unlimited
 > Game Review patches, one from this bundle and one from Noam's or hyzor's, cannot be applied to the same app -
@@ -109,7 +109,7 @@ The rest of the patches are Noam's work, kept here and brought up to chess.com 4
 - every bot unlocked
 - no daily Play Coach limit, Premium content, no ads or rating prompts
 
-All of it is switched on and off under **More → Quwi's Patches**.
+All of it is switched on and off under **More → Sigma Patches**.
 
 ## Pattern Memory Coach
 
@@ -124,7 +124,7 @@ neue Versionen selbst. Danach Chess.com neu patchen. Ohne Quelle geht auch die
 
 ### So geht's
 
-1. Öffne **More → Quwi's Patches**. Ganz oben steht dein Coach. Deinen Chess.com-Namen holt er sich aus der App; findet
+1. Öffne **More → Sigma Patches**. Ganz oben steht dein Coach. Deinen Chess.com-Namen holt er sich aus der App; findet
    er ihn nicht, fragt er einmal danach.
 2. Er lädt deine letzten Partien von Chess.com (die öffentliche Schnittstelle, gesendet wird nur dein Name) und
    analysiert die neuen mit Stockfish auf dem Handy oder deinem Computer. Jede Partie wird auf dem Handy gespeichert.
@@ -238,7 +238,7 @@ If the account already has a password, the usual **Forgot password?** email work
 
 ## Discord Rich Presence
 
-**More → Quwi's Patches → Discord Rich Presence → Connect Discord** opens Discord's own page in the browser.
+**More → Sigma Patches → Discord Rich Presence → Connect Discord** opens Discord's own page in the browser.
 After **Authorize**, the app comes back connected and friends see what you are doing on your profile:
 
 - the screen you are on - a game, a review, a puzzle, a lesson or just browsing - and how long you have been on;
@@ -266,7 +266,7 @@ server: auth ok
 ```
 
 Patch your app with **Unlimited Game Review** and **Game Review on your computer** from this bundle, then in the app:
-**More → Quwi's Patches → Game Review on your computer**, and fill in
+**More → Sigma Patches → Game Review on your computer**, and fill in
 
 - **Computer address** - `192.168.1.10:7892` (the computer's address on the same Wi-Fi), or press **Find on the network** and let the app fill it in;
 - **Token** - the one sf-bridge prints when it starts (`token.txt` next to it);

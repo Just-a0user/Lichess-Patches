@@ -114,7 +114,7 @@ val discordRpcPatch = bytecodePatch(
         "a review or a puzzle, and how long you have been on. The account is connected once in " +
         "Discord's own browser page, so no password and no computer are involved. Discord shows the " +
         "activity under this bundle's Discord application name and keeps the status picked in the " +
-        "settings while the phone is connected. Runs by default and can be switched off in Quwi's " +
+        "settings while the phone is connected. Runs by default and can be switched off in Sigma " +
         "Patches. Connecting a Discord account does not work with root mounting.",
     default = true,
 ) {

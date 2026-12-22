@@ -2,7 +2,7 @@
 
 Lets the patched chess.com on your phone run Game Review on **the Stockfish of your own computer**
 instead of the phone's, over your own Wi-Fi. It is what the *Stockfish on your computer* reviewer in
-[Quwi's Chess Patches](../README.md) talks to.
+[Sigma Patches](../README.md) talks to.
 
 Nothing leaves your network: the bridge only waits for the phone, it opens no connections of its own
 and sends nothing anywhere. There are no accounts, no telemetry, no dependencies to install.
@@ -47,7 +47,7 @@ and sends nothing anywhere. There are no accounts, no telemetry, no dependencies
    The first run writes `token.txt` next to the script. That file is your password: the phone needs
    the whole string, and the bridge refuses anyone who does not have it.
 
-5. In the app: **More → Quwi's Patches → Game Review on your computer**, then
+5. In the app: **More → Sigma Patches → Game Review on your computer**, then
 
    - **Computer address** — what the bridge printed after "on your network", e.g. `192.168.1.10:7892`;
    - **Token** — the whole string from `token.txt` (or copy `token.txt` into a message to yourself);

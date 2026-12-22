@@ -2,7 +2,7 @@ group = "app.noam"
 
 patches {
     about {
-        name = "Quwi's Chess Patches"
+        name = "Sigma Patches"
         description = "A fork of Noam's Morphe Patches for chess.com: Game Review on the Stockfish of your own computer, plus Great (!) and Brilliant (!!) moves."
         source = "git@github.com:Just-a0user/Lichess-Patches.git"
         author = "ImNoammm, quwi26"

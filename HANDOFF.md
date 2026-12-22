@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 22.12.2026 · Version 1.20.0 auf `main`.
+Stand: 22.12.2026 · Version 1.20.1 auf `main`.
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -27,6 +27,8 @@ Stand: 22.12.2026 · Version 1.20.0 auf `main`.
 - 1.19.0 (22.12.): Tagesplan (`DayPlan`, `Practice`, `DayScreen`, `DayReminder`), Drohungen (`Threats`), Weiterspielen (`WonGames`, `PlayOnScreen`), Eröffnungs-Trainer (`Repertoire`, `OpeningScreen`), Wochenbericht und Gegner-Muster (`Week`, `Habits`, `InsightScreen`), Sicherung (`Backup`), Züge in Worten (`Texts.move`), Stimme satzweise.
 - 1.20.0 (22.12.): Filter "nur wiederholte Fehler" je Zeitkontrolle (`Repeated`), "Warum?" analysiert unbekannte Partien sofort (`GameReviewExtension.noteReview` → `CoachBridge.requestedGame` → `ReviewCoach`), Diagnose für die Genauigkeit (`Accuracies.diagnosis`).
 
+- 1.20.1 (22.12.): Umbenannt von "Quwi's Patches" in "Sigma Patches". Autorennennung, altes Changelog und die Klon-Paketendung `com.chess.quwi` bleiben absichtlich.
+
 ## Offen
 1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Piper-Stimme.
 2. **Genauigkeit im Spielverlauf:** blind gebaut. In 1.18.0 und 1.19.0 ohne Wirkung auf dem Gerät. Ab 1.19.0 füllt `hookAccuracyModels` die Datenklassen der App; im Patch-Log steht "the accuracy goes into …", im App-Protokoll "Accuracy model: …". Zeigt die Liste nichts, im App-Protokoll nach "Game history entry:" suchen; dort stehen die echten Feldnamen für `Accuracies.fill`.
@@ -36,7 +38,7 @@ Stand: 22.12.2026 · Version 1.20.0 auf `main`.
 - Die Seiten liefen in Robolectric (Android 15), nicht auf einem echten Gerät. Hooks in Chess.coms Code sind ungetestet.
 - Auf Chess.coms Brett hat ein Coach-Puzzle genau eine Lösung; Puzzles mit mehreren guten Zügen gibt es nur auf dem eigenen Brett.
 - "Alle Partien ansehen" (volle Liste) bekommt keine lokale Genauigkeit, nur die Startseite und "Deine Partien".
-- Toast "Loading explanation engine…" kommt aus dem bestehenden Quwi-Patch (`LocalAnalysisFlow.java`), nicht vom Coach.
+- Toast "Loading explanation engine…" kommt aus dem übernommenen Patch von quwi26 (`LocalAnalysisFlow.java`), nicht vom Coach.
 
 ## Wichtige Dateien (`E` = `extensions/chesscom/src/main/java/app/noam/extension/chesscom`)
 - Patch: `patches/src/main/kotlin/app/noam/patches/chesscom/patternmemory/PatternMemoryPatch.kt`

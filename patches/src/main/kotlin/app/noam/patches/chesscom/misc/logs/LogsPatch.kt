@@ -44,7 +44,7 @@ private val appLogsResourcePatch = patch(
 @Suppress("unused")
 val appLogsPatch = bytecodePatch(
     name = "App logs",
-    description = "Keeps the app's recent logs on this phone and shows them in Quwi's Patches, " +
+    description = "Keeps the app's recent logs on this phone and shows them in Sigma Patches, " +
         "so a bug report can include what happened before the app restarted. " +
         "The log screen does not work with root mounting.",
 ) {

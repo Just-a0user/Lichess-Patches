@@ -24,8 +24,8 @@ private const val MORE_ENTRY = "${Constants.EXTENSION_PACKAGE}/settings/MoreEntr
 
 @Suppress("unused")
 val settingsPatch = bytecodePatch(
-    name = "Quwi's Patches settings",
-    description = "Adds the Quwi's Patches row at the top of the More tab, where the other patches " +
+    name = "Sigma Patches settings",
+    description = "Adds the Sigma Patches row at the top of the More tab, where the other patches " +
         "of this bundle are switched on and off. Patches you did not select do not show up there. " +
         "On a root mount the screen opens in a dialog.",
 ) {
@@ -92,7 +92,7 @@ val settingsPatch = bytecodePatch(
             """,
         )
 
-        // Its tap opens Quwi's Patches; the app handles every other row.
+        // Its tap opens Sigma Patches; the app handles every other row.
         // 4.10.18 handles taps in MoreViewModel; 4.10.23 moved them into a Compose lambda.
         val legacyViewModel = mutableClassDefByOrNull(MORE_VIEW_MODEL)
         val clickMethod = if (legacyViewModel != null) {
