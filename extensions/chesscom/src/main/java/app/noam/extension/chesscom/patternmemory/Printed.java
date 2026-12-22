@@ -44,6 +44,8 @@ final class Printed {
      * is the one printed for it, so a wrong guess is never used.
      */
     static Map<String, Field> fields(Object object) throws IllegalAccessException {
+        Map<String, Field> known = known(object.getClass());
+        if (known != null) return known;
         Map<String, String> parts = parts(String.valueOf(object));
         if (parts.isEmpty()) return null;
         List<Field> fields = new ArrayList<>();
@@ -71,6 +73,40 @@ final class Printed {
             named.put(part.getKey(), field);
         }
         return named;
+    }
+
+    /** The fields of classes the patch has read: "com.a.B:gameId=a,whiteAccuracy=b|..." by class name. */
+    private static final Map<String, String> LAYOUTS = new java.util.HashMap<>();
+    private static final Map<Class<?>, Map<String, Field>> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static synchronized void layouts(String text) {
+        for (String entry : text.split("\\|")) {
+            int colon = entry.indexOf(':');
+            if (colon > 0) LAYOUTS.put(entry.substring(0, colon), entry.substring(colon + 1));
+        }
+    }
+
+    private static Map<String, Field> known(Class<?> type) {
+        Map<String, Field> fields = KNOWN.get(type);
+        if (fields != null) return fields;
+        String layout;
+        synchronized (Printed.class) {
+            layout = LAYOUTS.get(type.getName());
+        }
+        if (layout == null) return null;
+        fields = new LinkedHashMap<>();
+        for (String pair : layout.split(",")) {
+            int equals = pair.indexOf('=');
+            try {
+                Field field = type.getDeclaredField(pair.substring(equals + 1));
+                field.setAccessible(true);
+                fields.put(pair.substring(0, equals), field);
+            } catch (NoSuchFieldException e) {
+                return null;
+            }
+        }
+        KNOWN.put(type, fields);
+        return fields;
     }
 
     /** Lower case letters come before upper case ones in shortened names. */

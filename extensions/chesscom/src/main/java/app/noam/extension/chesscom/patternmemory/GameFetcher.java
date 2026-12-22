@@ -40,6 +40,9 @@ public final class GameFetcher {
     public static final class Raw {
         public String link, white, black, date, result, timeClass;
         public boolean rated;
+        /** When it ended, in seconds since 1970, and the opening's name; 0 and null when unknown. */
+        public long end;
+        public String opening;
         public List<String> uci = new ArrayList<>();
         /** The mover's clock after every move, or empty; and the time control, 0 when unknown. */
         public List<Float> clocks = new ArrayList<>();
@@ -55,6 +58,8 @@ public final class GameFetcher {
             raw.black = game.black;
             raw.date = game.date;
             raw.result = game.result;
+            raw.end = game.end;
+            raw.opening = game.opening;
             raw.baseSeconds = game.baseSeconds;
             raw.incrementSeconds = game.incrementSeconds;
             raw.chesscomWhite = game.chesscomWhite;
@@ -157,6 +162,8 @@ public final class GameFetcher {
             raw.chesscomBlack = (float) accuracies.optDouble("black", Double.NaN);
         }
         long end = game.optLong("end_time", 0);
+        raw.end = end;
+        raw.opening = PgnMoves.opening(PgnMoves.header(pgn, "ECOUrl"));
         raw.date = end > 0 ? pgnDate.format(new Date(end * 1000)) : PgnMoves.header(pgn, "Date");
         if ("win".equals(white.optString("result"))) raw.result = "1-0";
         else if ("win".equals(black.optString("result"))) raw.result = "0-1";

@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
+import app.noam.extension.chesscom.patternmemory.DayReminder;
 import app.noam.extension.chesscom.crash.CrashHandler;
 import app.noam.extension.chesscom.discord.DiscordPresence;
 import app.noam.extension.chesscom.logs.AppLog;
@@ -41,6 +42,7 @@ public final class Utils {
         CrashHandler.install(app);
         AppLog.install(app);
         DiscordPresence.install(app);
+        DayReminder.schedule(app);
     }
 
     public static Context context() {

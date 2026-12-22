@@ -1,7 +1,6 @@
 package app.noam.extension.chesscom.patternmemory;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,7 +16,6 @@ import java.util.List;
 import java.util.Set;
 
 import app.noam.extension.chesscom.Utils;
-import app.noam.extension.chesscom.gamereview.BoardUtil;
 
 /**
  * Your mistakes as puzzles on a real board. Unlike chess.com's puzzle screen it takes every move that is
@@ -75,7 +73,7 @@ final class PuzzleScreen extends CoachUi {
         LinearLayout tools = new LinearLayout(getContext());
         hint = tool(tools, "Tipp", this::giveHint);
         solution = tool(tools, "Lösung", this::giveUp);
-        speak = tool(tools, "Vorlesen", () -> CoachVoice.say(getContext(),
+        speak = tool(tools, "Vorlesen", () -> CoachVoice.read(getContext(),
             CoachSpeech.afterPuzzle(puzzles.get(index), solved)));
         tool(tools, "Drehen", board::flip);
         LinearLayout.LayoutParams toolParams = wide();
@@ -91,15 +89,17 @@ final class PuzzleScreen extends CoachUi {
         Puzzle puzzle = puzzles.get(index);
         solved = hinted = false;
         title("Puzzle " + (index + 1) + " von " + puzzles.size());
-        String side = puzzle.whiteToMove ? "Weiß" : "Schwarz";
-        task.setText("Du bist " + side + ". Finde den besten Zug.");
+        String side = puzzle.yourWhite() ? "Weiß" : "Schwarz";
+        task.setText(puzzle.threat ? "Du bist " + side + " und hast " + puzzle.playedText
+            + " gespielt. Was macht jetzt dein Gegner? Spiel seinen besten Zug."
+            : "Du bist " + side + ". Finde den besten Zug.");
         verdict.setText("");
         explanation.setText(puzzle.opponent == null ? "" : "Aus deiner Partie gegen " + puzzle.opponent
             + (puzzle.gameDate == null ? "" : " (" + puzzle.gameDate + ")"));
         finished(false);
         if (puzzle.setupFen != null && puzzle.setupUci != null) {
             // The opponent's move first, so it is clear what changed.
-            board.show(puzzle.setupFen, puzzle.whiteToMove, null);
+            board.show(puzzle.setupFen, puzzle.yourWhite(), null);
             handler.removeCallbacksAndMessages(null);
             handler.postDelayed(() -> board.play(puzzle.setupUci, this::ask), 400);
         } else {
@@ -110,21 +110,12 @@ final class PuzzleScreen extends CoachUi {
     /** Your move: from the position itself, with the opponent's last move marked. */
     private void ask() {
         Puzzle puzzle = puzzles.get(index);
-        board.show(puzzle.fen, puzzle.whiteToMove, this::moved);
+        board.show(puzzle.fen, puzzle.yourWhite(), this::moved);
         if (puzzle.setupUci != null) board.lastMove(puzzle.setupUci);
     }
 
     private void moved(String uci) {
-        char piece = BoardUtil.parseBoard(board.fen())[BoardUtil.square(uci, 0)];
-        int row = BoardUtil.square(uci, 2) / 8;
-        if (Character.toLowerCase(piece) != 'p' || row != 0 && row != 7) {
-            answer(uci);
-            return;
-        }
-        String[] names = {"Dame", "Turm", "Läufer", "Springer"};
-        new AlertDialog.Builder(getContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Umwandeln in").setItems(names, (d, which) -> answer(uci + "qrbn".charAt(which)))
-            .setOnCancelListener(d -> board.takeBack()).show();
+        promote(board, uci, this::answer);
     }
 
     private void answer(String uci) {
@@ -135,10 +126,10 @@ final class PuzzleScreen extends CoachUi {
             solved = true;
             boolean same = uci.equals(puzzle.solutionUci);
             board.play(uci, () -> verdict(puzzle, true, same ? "Richtig!" : "Richtig! Genauso gut wie "
-                + Texts.san(puzzle.solutionSan) + "."));
+                + puzzle.solutionText + "."));
             return;
         }
-        String san = Texts.san(PatternMiner.san(puzzle.fen, uci));
+        String san = Texts.move(puzzle.fen, uci);
         String text = uci.equals(puzzle.playedUci) ? san + " war dein Zug in der Partie. Such einen besseren."
             : san + " ist nicht der beste Zug. Versuch es noch mal.";
         board.play(uci, () -> {
@@ -160,7 +151,7 @@ final class PuzzleScreen extends CoachUi {
         handler.removeCallbacksAndMessages(null);
         count(puzzle, false);
         ask();
-        verdict(puzzle, false, "Lösung: " + Texts.san(puzzle.solutionSan));
+        verdict(puzzle, false, "Lösung: " + puzzle.solutionText);
     }
 
     /** Only the first answer counts, as on chess.com's screen. */
@@ -168,6 +159,7 @@ final class PuzzleScreen extends CoachUi {
         if (!answered.add(puzzle.key)) return;
         tried++;
         if (correct) right++;
+        Practice.answered(puzzle);
         CoachSettings.answered(puzzle.key, correct);
     }
 
@@ -179,7 +171,7 @@ final class PuzzleScreen extends CoachUi {
         if (days > 0) more.append("\n\nKommt ").append(days == 1 ? "morgen" : "in " + days + " Tagen").append(" wieder.");
         explanation.setText(more.toString().trim());
         // The position again, with your move in red and the best one in green.
-        board.show(puzzle.fen, puzzle.whiteToMove, null);
+        board.show(puzzle.fen, puzzle.yourWhite(), null);
         String played = puzzle.playedUci;
         if (played != null) board.arrow(played, BoardView.RED);
         board.arrow(puzzle.solutionUci, BoardView.GREEN);

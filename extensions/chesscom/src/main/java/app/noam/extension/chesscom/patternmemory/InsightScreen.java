@@ -1,0 +1,90 @@
+package app.noam.extension.chesscom.patternmemory;
+
+import android.app.Activity;
+import android.widget.LinearLayout;
+
+import java.util.List;
+import java.util.TimeZone;
+
+/** Pages that are only there to read: the week, when and against what you lose, and the won positions to choose from. */
+final class InsightScreen extends CoachUi {
+    private static final int LIMIT = 30;
+
+    private InsightScreen(Activity activity) {
+        super(activity);
+    }
+
+    static void week(Activity activity, List<CoachGame> games, String user) {
+        InsightScreen screen = new InsightScreen(activity);
+        LinearLayout root = screen.page("Wochenbericht");
+        Week week = Week.of(games, user, CoachSettings.today());
+        if (week.now.games == 0) {
+            screen.row(screen.card(), "Keine Partien", week.spoken(), null);
+        } else {
+            LinearLayout card = screen.card();
+            screen.row(card, "Letzte 7 Tage", week.results() + "\n" + week.numbers(), null);
+            screen.header("Verglichen mit der Woche davor");
+            LinearLayout change = screen.card();
+            screen.row(change, "Besser", week.better(), null);
+            if (!week.worse().isEmpty()) {
+                screen.divider(change);
+                screen.row(change, "Schlechter", week.worse(), null);
+            }
+            screen.header("Dein Ziel für die nächste Woche");
+            screen.row(screen.card(), week.goal(), "", null);
+            screen.addButton(screen.button("Vorlesen", true, () -> CoachVoice.read(activity, week.spoken())));
+        }
+        screen.showFullScreen(root);
+    }
+
+    static void habits(Activity activity, List<CoachGame> games, String user) {
+        InsightScreen screen = new InsightScreen(activity);
+        LinearLayout root = screen.page("Gegner-Muster");
+        Habits habits = Habits.of(games, user, TimeZone.getDefault());
+        screen.header("Eröffnungen, die schwächsten zuerst");
+        if (habits.openings.isEmpty()) {
+            screen.row(screen.card(), "Noch zu wenig Partien", "Eine Eröffnung zählt ab " + Habits.ENOUGH + " Partien.", null);
+        } else {
+            screen.groups(habits.openings);
+        }
+        screen.header("Uhrzeit");
+        if (habits.times.isEmpty()) {
+            screen.row(screen.card(), "Noch keine Uhrzeiten", "Sie kommen mit der nächsten Analyse dazu.", null);
+        } else {
+            String advice = habits.advice();
+            if (advice != null) screen.row(screen.card(), advice, "", null);
+            screen.groups(habits.times);
+            if (habits.untimed > 0) screen.note("Bei " + habits.untimed + " älteren Partien fehlt die Uhrzeit noch.");
+        }
+        screen.showFullScreen(root);
+    }
+
+    private void groups(List<Habits.Group> groups) {
+        LinearLayout card = card();
+        for (int i = 0; i < Math.min(8, groups.size()); i++) {
+            if (i > 0) divider(card);
+            row(card, groups.get(i).name, groups.get(i).describe(), null);
+        }
+    }
+
+    static void won(Activity activity, List<WonGames.Chance> chances) {
+        InsightScreen screen = new InsightScreen(activity);
+        LinearLayout root = screen.page("Zu Ende spielen");
+        screen.header("Du standest auf Gewinn", chances.size());
+        LinearLayout card = screen.card();
+        for (int i = 0; i < Math.min(LIMIT, chances.size()); i++) {
+            WonGames.Chance chance = chances.get(i);
+            if (i > 0) screen.divider(card);
+            screen.row(card, "Gegen " + chance.opponent(), chance.advantage() + " · Zug " + chance.moveNumber
+                + (chance.game.date == null ? "" : " · " + chance.game.date), () -> PlayOnScreen.show(activity, chance));
+        }
+        if (chances.isEmpty()) screen.row(card, "Nichts liegen gelassen", "Deine gewonnenen Stellungen hast du auch gewonnen.", null);
+        screen.note("Du spielst ab der letzten Stellung weiter, in der du klar vorne warst.");
+        screen.showFullScreen(root);
+    }
+
+    @Override
+    protected void onDismissed() {
+        CoachVoice.stop();
+    }
+}

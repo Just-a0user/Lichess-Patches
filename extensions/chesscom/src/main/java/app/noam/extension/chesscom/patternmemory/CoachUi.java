@@ -15,6 +15,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import app.noam.extension.chesscom.OverlayDialog;
+import app.noam.extension.chesscom.gamereview.BoardUtil;
 import app.noam.extension.chesscom.theme.Accent;
 import app.noam.extension.chesscom.theme.Amoled;
 
@@ -203,6 +204,51 @@ abstract class CoachUi extends OverlayDialog {
         LinearLayout.LayoutParams params = wide();
         params.setMargins(dp(12), dp(4), dp(12), dp(8));
         column.addView(button, params);
+    }
+
+    /** Passes a move made on the board on, after asking for the piece when a pawn reaches the last row. */
+    void promote(BoardView board, String uci, java.util.function.Consumer<String> then) {
+        char piece = BoardUtil.parseBoard(board.fen())[BoardUtil.square(uci, 0)];
+        int row = BoardUtil.square(uci, 2) / 8;
+        if (Character.toLowerCase(piece) != 'p' || row != 0 && row != 7) {
+            then.accept(uci);
+            return;
+        }
+        String[] names = {"Dame", "Turm", "Läufer", "Springer"};
+        new android.app.AlertDialog.Builder(getContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Umwandeln in").setItems(names, (d, which) -> then.accept(uci + "qrbn".charAt(which)))
+            .setOnCancelListener(d -> board.takeBack()).show();
+    }
+
+    /** A board in the column, small enough on a wide screen to leave room for the buttons. */
+    BoardView addBoard() {
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        BoardView board = new BoardView(getContext());
+        int width = getContext().getResources().getDisplayMetrics().widthPixels;
+        int height = getContext().getResources().getDisplayMetrics().heightPixels;
+        column.addView(board, new LinearLayout.LayoutParams(Math.min(width, height * 6 / 10),
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        return board;
+    }
+
+    /** A line of text of its own in the column. */
+    TextView line(float size, int color, boolean bold) {
+        TextView view = text("", size, color);
+        if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
+        view.setLineSpacing(0, 1.15f);
+        LinearLayout.LayoutParams params = wide();
+        params.setMargins(dp(16), dp(8), dp(16), dp(10));
+        column.addView(view, params);
+        return view;
+    }
+
+    /** A row for {@link #tool} buttons. */
+    LinearLayout tools() {
+        LinearLayout row = new LinearLayout(getContext());
+        LinearLayout.LayoutParams params = wide();
+        params.setMargins(dp(12), dp(10), dp(12), dp(4));
+        column.addView(row, params);
+        return row;
     }
 
     int onAccent() {

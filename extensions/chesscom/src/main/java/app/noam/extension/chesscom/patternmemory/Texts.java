@@ -2,6 +2,8 @@ package app.noam.extension.chesscom.patternmemory;
 
 import java.util.Locale;
 
+import app.noam.extension.chesscom.gamereview.BoardUtil;
+
 /** The coach's wording. The explanations are filled from facts the checks found. */
 final class Texts {
     private Texts() {}
@@ -51,6 +53,29 @@ final class Texts {
     static String cost(float loss) {
         if (loss < 0.3f || loss > 15f) return "";
         return String.format(Locale.GERMAN, "Der Unterschied ist etwa %.1f Bauern wert.", loss);
+    }
+
+    /**
+     * A move in words, from the position it is played in: "Springer f3", "Springer schlägt e5". The square it comes
+     * from is only named when two pieces could go there: "Springer e5 nach f3", where notation writes "Sef3".
+     */
+    static String move(String fen, String uci) {
+        char[] board = BoardUtil.parseBoard(fen);
+        int from = BoardUtil.square(uci, 0), to = BoardUtil.square(uci, 2);
+        if (from < 0 || to < 0 || board[from] == '.') return uci == null ? "" : uci;
+        String san = PatternMiner.san(fen, uci);
+        if (san.startsWith("O-O-O")) return "lange Rochade";
+        if (san.startsWith("O-O")) return "kurze Rochade";
+        boolean takes = san.contains("x");
+        String target = BoardUtil.squareName(to);
+        if (Character.toLowerCase(board[from]) == 'p') {
+            String text = takes ? uci.charAt(0) + "-Bauer schlägt " + target : "Bauer " + target;
+            return uci.length() > 4 ? text + " wird " + Motifs.name(uci.charAt(4)).trim() : text;
+        }
+        // Piece letter and target are three characters; anything more tells two pieces apart.
+        boolean two = san.replaceAll("[x+#]", "").length() > 3;
+        return Motifs.name(board[from]) + (two ? BoardUtil.squareName(from) + " " : "")
+            + (takes ? "schlägt " : two ? "nach " : "") + target;
     }
 
     /** A move in German letters: Nf3 is Sf3, and a promotion to =Q is =D. */

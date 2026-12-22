@@ -54,7 +54,9 @@ import app.noam.extension.chesscom.discord.DiscordAuth;
 import app.noam.extension.chesscom.discord.DiscordPresence;
 import app.noam.extension.chesscom.discord.DiscordSettings;
 import app.noam.extension.chesscom.gamereview.GameReview;
+import app.noam.extension.chesscom.patternmemory.Backup;
 import app.noam.extension.chesscom.patternmemory.CoachSettings;
+import app.noam.extension.chesscom.patternmemory.DayReminder;
 import app.noam.extension.chesscom.patternmemory.CoachStore;
 import app.noam.extension.chesscom.patternmemory.Overnight;
 import app.noam.extension.chesscom.patternmemory.CoachStyle;
@@ -705,6 +707,15 @@ public final class SettingsScreen extends ContextWrapper {
                     })
                     .setNegativeButton("Abbrechen", null).show()));
         }
+        list.addView(header("Sicherung"));
+        LinearLayout backup = card();
+        list.addView(backup, cardParams());
+        backup.addView(actionRow("Exportieren", "Coach-Einstellungen, Übungsstand und "
+            + (stored == 1 ? "1 analysierte Partie" : stored + " analysierte Partien") + " in eine Datei",
+            () -> Backup.exportFrom(activity())));
+        backup.addView(divider(16));
+        backup.addView(actionRow("Importieren", "Partien nur, wenn sie von " + (user.isEmpty() ? "dir" : user) + " sind; die "
+            + "tiefere Analyse gewinnt", () -> Backup.importTo(activity())));
         list.addView(caption("Nur fertige Partien. Sie kommen von der öffentlichen Chess.com-Schnittstelle, gesendet "
             + "wird nur dein Name. Die Analyse läuft auf dem Handy oder deinem Computer."));
     }
@@ -840,6 +851,17 @@ public final class SettingsScreen extends ContextWrapper {
                 CoachSettings.resetDonePuzzles();
                 render();
             }));
+        list.addView(header("Tägliche Erinnerung"));
+        String[] hours = new String[CoachSettings.REMINDER_HOURS.length];
+        for (int i = 0; i < hours.length; i++) {
+            hours[i] = CoachSettings.REMINDER_HOURS[i] == 0 ? "Aus" : CoachSettings.REMINDER_HOURS[i] + " Uhr";
+        }
+        list.addView(segments(hours, CoachSettings.reminderIndex(), index -> {
+            CoachSettings.setReminderIndex(index);
+            DayReminder.changed(activity());
+        }), cardParams());
+        list.addView(caption("Nur wenn dein Tagesplan noch offen ist. Nach einem Neustart des Handys erst wieder, wenn du die "
+            + "App geöffnet hast."));
         list.addView(caption("Du findest die Puzzles unter Taktikaufgaben, Kachel \"Meine Fehler-Puzzles\". Falsch "
             + "gelöste kommen nach 1, 3 und 7 Tagen wieder."));
     }

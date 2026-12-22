@@ -14,8 +14,35 @@ public final class Explainer {
         return explain(ply, Motifs.classify(ply));
     }
 
+    /** A sentence or two on any move, good ones and the opponent's too; {@code mine} says who the text speaks to. */
+    public static String comment(CoachPly ply, boolean mine) {
+        if (mine && ply.isMistake()) return explain(ply);
+        String idea = Strategy.idea(ply.fenBefore, ply.uci);
+        StringBuilder out = new StringBuilder();
+        if (ply.isMistake()) {
+            out.append("Hier macht dein Gegner ").append(CoachSpeech.kind(ply.judgment).replace("ein ", "einen ")).append('.');
+            List<String> fens = FenReplay.fens(ply.fenBefore, Arrays.asList(ply.uci, null));
+            if (!ply.lineAfter.isEmpty() && fens.size() == 2) {
+                String answer = Strategy.idea(fens.get(1), ply.lineAfter.get(0));
+                sentence(out, "Deine beste Antwort ist " + Texts.move(fens.get(1), ply.lineAfter.get(0)) + ".");
+                if (!answer.isEmpty()) sentence(out, "Der Zug " + answer + ".");
+            }
+            if (ply.bestMove != null && !ply.bestMove.equals(ply.uci)) {
+                sentence(out, "Besser für ihn war " + Texts.move(ply.fenBefore, ply.bestMove) + ".");
+            }
+            return out.toString();
+        }
+        boolean best = ply.uci.equals(ply.bestMove);
+        out.append(best ? "Das war der beste Zug." : "Ein guter Zug.");
+        if (!idea.isEmpty()) sentence(out, "Er " + idea + ".");
+        if (!best && ply.bestMove != null && ply.loss() >= 0.3f && ply.loss() < 15f) {
+            sentence(out, "Etwas genauer war " + Texts.move(ply.fenBefore, ply.bestMove) + ".");
+        }
+        return out.toString();
+    }
+
     static String explain(CoachPly ply, Motifs.Result why) {
-        String played = Texts.san(PatternMiner.san(ply.fenBefore, ply.uci));
+        String played = Texts.move(ply.fenBefore, ply.uci);
         boolean general = why.motif == Motif.OPENING_MISTAKE || why.motif == Motif.ENDGAME_MISTAKE
             || why.motif == Motif.POSITIONAL;
         StringBuilder out = new StringBuilder();
@@ -34,7 +61,7 @@ public final class Explainer {
         if (general && reasons.isEmpty() && !answered) sentence(out, Texts.nothingSharp(why.motif, played, ply.loss()));
 
         if (ply.bestMove != null && !ply.bestMove.equals(ply.uci)) {
-            sentence(out, "Besser war " + Texts.san(PatternMiner.san(ply.fenBefore, ply.bestMove)) + ".");
+            sentence(out, "Besser war " + Texts.move(ply.fenBefore, ply.bestMove) + ".");
             String idea = why.motif == Motif.MISSED_CAPTURE || why.motif == Motif.MISSED_MATE ? ""
                 : Strategy.idea(ply.fenBefore, ply.bestMove);
             if (idea.contains("Turm ins Spiel") && String.join(" ", reasons).contains("Rochade bringt")) idea = "";
@@ -51,7 +78,7 @@ public final class Explainer {
         if (fens.size() < 2) return "";
         String idea = Strategy.idea(fens.get(1), ply.lineAfter.get(0));
         if (idea.isEmpty() || !quiet && !Strategy.forcing(idea)) return "";
-        return "Der Gegner antwortet am besten mit " + Texts.san(PatternMiner.san(fens.get(1), ply.lineAfter.get(0)))
+        return "Der Gegner antwortet am besten mit " + Texts.move(fens.get(1), ply.lineAfter.get(0))
             + ". Das " + idea + ".";
     }
 

@@ -194,6 +194,12 @@ public class Engine {
         send("setoption name Threads value " + Math.max(1, count));
     }
 
+    /** Plays like a player of this rating (Stockfish's lowest is 1320); 0 is full strength again. */
+    public void setStrength(int elo) {
+        send("setoption name UCI_LimitStrength value " + (elo > 0));
+        if (elo > 0) send("setoption name UCI_Elo value " + elo);
+    }
+
     /** Searches to the depth and until the node budget is spent, each only when above 0. */
     private Result search(String position, boolean whiteToMove, int depth, long nodes, int lines, Progress progress) {
         if (!ready()) return empty();

@@ -10,6 +10,10 @@ public final class Puzzle {
     public java.util.List<String> alternatives = new java.util.ArrayList<>();
     /** What you played instead, in UCI and in SAN. */
     public String playedUci, playedSan;
+    /** Both moves in words, "Springer e5 nach f3". */
+    public String solutionText, playedText;
+    /** A threat to see: the opponent is to move, and the solution is what they do. */
+    public boolean threat;
     public Motif motif;
     public String explanation;
     public float loss;
@@ -26,6 +30,11 @@ public final class Puzzle {
     /** Whether a move in UCI solves the puzzle: the engine's own, or one just as good. */
     public boolean solvedBy(String uci) {
         return uci != null && (uci.equals(solutionUci) || alternatives.contains(uci));
+    }
+
+    /** Your colour, whoever is to move. */
+    public boolean yourWhite() {
+        return whiteToMove != threat;
     }
 
     /** Half-move number (0-based) in the game. */

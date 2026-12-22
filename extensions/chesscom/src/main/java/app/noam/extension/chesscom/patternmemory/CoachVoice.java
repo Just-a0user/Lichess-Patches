@@ -1,6 +1,7 @@
 package app.noam.extension.chesscom.patternmemory;
 
 import android.content.Context;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
@@ -14,27 +15,43 @@ import app.noam.extension.chesscom.Utils;
  * phone's own speech engine, in German. The phone's engine needs the main thread, so calls hop there.
  */
 public final class CoachVoice {
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
     private static TextToSpeech engine;
     private static boolean ready;
-    private static boolean warned;
+    private static volatile boolean warned;
     private static String pending;
 
     private CoachVoice() {}
+
+    /** Reads out loud because a button asked for it: whatever keeps it silent is said on screen. */
+    public static void read(Context context, String text) {
+        if (context == null) return;
+        warned = false;
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        if (audio != null && audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+            Utils.toast("Die Medienlautstärke steht auf null.");
+        } else if (CoachSettings.voiceEngine() == 0 && !PiperVoice.loaded() && PiperVoice.usable(context)) {
+            Utils.toast("Die Stimme wird geladen …");
+        }
+        say(context, text);
+    }
 
     public static void say(Context context, String text) {
         if (context == null || text == null || text.trim().isEmpty()) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         if (CoachSettings.voiceEngine() == 0 && PiperVoice.usable(app)) {
-            PiperVoice.say(app, text, CoachSettings.voiceSpeed(),
-                () -> new Handler(Looper.getMainLooper()).post(() -> speak(app, text)));
+            // What Piper has not said yet goes to the phone's voice.
+            PiperVoice.say(app, text, CoachSettings.voiceSpeed(), rest -> MAIN.post(() -> speak(app, rest)));
             return;
         }
-        new Handler(Looper.getMainLooper()).post(() -> speak(app, text));
+        MAIN.post(() -> speak(app, text));
     }
 
     public static void stop() {
         PiperVoice.stop();
-        new Handler(Looper.getMainLooper()).post(() -> {
+        MAIN.post(() -> {
+            pending = null;
             if (engine != null) engine.stop();
         });
     }
@@ -43,31 +60,59 @@ public final class CoachVoice {
         try {
             if (engine == null) {
                 pending = text;
-                engine = new TextToSpeech(app, status -> {
-                    if (status != TextToSpeech.SUCCESS) {
-                        engine = null;
-                        problem("Die Sprachausgabe deines Handys startet nicht.");
-                        return;
-                    }
-                    int language = engine.setLanguage(Locale.GERMAN);
-                    ready = language != TextToSpeech.LANG_MISSING_DATA && language != TextToSpeech.LANG_NOT_SUPPORTED;
-                    if (!ready) {
-                        problem("Deutsche Sprachausgabe fehlt. Installier sie in den Handy-Einstellungen unter Sprachausgabe.");
-                    } else if (pending != null) {
-                        engine.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "coach");
-                    }
-                    pending = null;
-                });
+                ready = false;
+                // The answer always comes later, on this thread, after "engine" is set.
+                engine = new TextToSpeech(app, status -> MAIN.post(() -> started(status)));
                 return;
             }
-            if (ready) engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "coach");
-            else pending = text;
+            if (!ready) {
+                pending = text;
+                return;
+            }
+            engine.setSpeechRate(CoachSettings.voiceSpeed());
+            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "coach") != TextToSpeech.SUCCESS) {
+                // Its service was ended by Android; the next try starts it again.
+                shutdown();
+                problem("Die Sprachausgabe deines Handys antwortet nicht. Tipp noch mal auf Vorlesen.");
+            }
         } catch (RuntimeException e) {
             Utils.logError("The coach voice failed", e);
+            problem("Die Sprachausgabe deines Handys ist fehlgeschlagen.");
         }
     }
 
+    private static void started(int status) {
+        if (engine == null) return;
+        if (status != TextToSpeech.SUCCESS) {
+            shutdown();
+            problem("Die Sprachausgabe deines Handys startet nicht.");
+            return;
+        }
+        int language = engine.setLanguage(Locale.GERMAN);
+        if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+            shutdown();
+            problem("Deutsche Sprachausgabe fehlt. Installier sie in den Handy-Einstellungen unter Sprachausgabe.");
+            return;
+        }
+        ready = true;
+        String text = pending;
+        pending = null;
+        if (text != null) {
+            engine.setSpeechRate(CoachSettings.voiceSpeed());
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "coach");
+        }
+    }
+
+    private static void shutdown() {
+        TextToSpeech old = engine;
+        engine = null;
+        ready = false;
+        pending = null;
+        if (old != null) old.shutdown();
+    }
+
     private static void problem(String message) {
+        Utils.log("Coach voice: " + message);
         if (warned) return;
         warned = true;
         Utils.toast(message);

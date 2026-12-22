@@ -126,6 +126,8 @@ public final class PatternMemoryScreen {
                 // The solved and the waiting ones are left out later, so the limit comes after that.
                 options.puzzleLimit = Integer.MAX_VALUE;
                 report = PatternMiner.mine(games, user, options);
+                report.threats = Threats.of(games, user);
+                report.chances = WonGames.of(games, user);
             } catch (Throwable t) {
                 Utils.logError("The Pattern Memory report failed", t);
                 note = "Der Bericht ließ sich nicht erstellen.";

@@ -421,6 +421,54 @@ public final class CoachSettings {
         putBool(NIGHT_SAVER, on);
     }
 
+    /** What was done today and the streak, as {@link DayPlan} writes it. */
+    static String dayPlan() {
+        return string("coach_day", "");
+    }
+
+    static void setDayPlan(String plan) {
+        putString("coach_day", plan);
+    }
+
+    /** The keys of the games gone through move by move. */
+    static java.util.Set<String> gamesSeen() {
+        SharedPreferences preferences = Features.preferences();
+        java.util.Set<String> seen = preferences == null ? null : preferences.getStringSet("coach_games_seen", null);
+        return seen == null ? new java.util.HashSet<>() : new java.util.HashSet<>(seen);
+    }
+
+    static void addGameSeen(String key) {
+        SharedPreferences preferences = Features.preferences();
+        java.util.Set<String> seen = gamesSeen();
+        if (preferences != null && seen.add(key)) preferences.edit().putStringSet("coach_games_seen", seen).apply();
+    }
+
+    /** The hour of the daily reminder; 0 is off. */
+    public static final int[] REMINDER_HOURS = {0, 8, 12, 17, 20};
+
+    public static int reminderIndex() {
+        return indexOf(REMINDER_HOURS, integer("coach_reminder", 0), 0);
+    }
+
+    public static int reminderHour() {
+        return REMINDER_HOURS[reminderIndex()];
+    }
+
+    public static void setReminderIndex(int index) {
+        putInt("coach_reminder", REMINDER_HOURS[clamp(index, REMINDER_HOURS.length)]);
+    }
+
+    /** How strong Stockfish plays when a won position is played on; 0 is full strength. */
+    static final int[] RIVALS = {1320, 1700, 0};
+
+    static int rivalIndex() {
+        return clamp(integer("coach_rival", 0), RIVALS.length);
+    }
+
+    static void setRivalIndex(int index) {
+        putInt("coach_rival", clamp(index, RIVALS.length));
+    }
+
     /** The report's options, from these settings. */
     public static PatternMiner.Options options() {
         PatternMiner.Options options = new PatternMiner.Options();

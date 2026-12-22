@@ -31,6 +31,8 @@ public final class PatternMemoryCheck {
         explanations();
         saver();
         printed();
+        words();
+        trainers();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
@@ -294,12 +296,12 @@ public final class PatternMemoryCheck {
     private static void explanations() {
         String italian = "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
         explains("a king walk", ply(italian, 6, "e1e2", "e1g1", 0.3f, -1f, "d7d6"),
-            "darf er in dieser Partie nicht mehr rochieren", "Besser war O-O", "König in Sicherheit", "1,3 Bauern");
+            "darf er in dieser Partie nicht mehr rochieren", "Besser war kurze Rochade", "König in Sicherheit", "1,3 Bauern");
         explains("castling left out", ply(italian, 6, "b1c3", "e1g1", 0.3f, -0.4f, "g8f6"), "König steht noch in der Mitte");
         explains("a rook that gives up castling", ply(italian, 6, "h1g1", "d2d3", 0.3f, -0.5f, "g8f6"),
             "nicht mehr rochieren", "greift den Bauern auf e4 an");
         explains("an early queen", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", 2, "d1h5", "g1f3",
-            0.3f, -0.3f, "b8c6"), "Dame kommt zu früh", "Besser war Sf3", "greift den Bauer");
+            0.3f, -0.3f, "b8c6"), "Dame kommt zu früh", "Besser war Springer f3", "greift den Bauer");
         explains("a bishop in the way", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", 2, "f1d3",
             "g1f3", 0.3f, -0.3f, "g8f6"), "d-Bauern im Weg");
         explains("the f-pawn", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", 2, "f2f3", "g1f3",
@@ -311,7 +313,7 @@ public final class PatternMemoryCheck {
         explains("a hanging piece", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3", 4, "f3g5", "f3e5",
             0.5f, -3f, "d8g5"), "dein Springer auf g5 nicht genug gedeckt", "gewinnt den Bauern", "Bauern wert");
         explains("a mate without a price", ply("rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2", 2, "g2g4",
-            "e2e4", 0f, -99f, "d8h4"), "Matt erzwingen", "Dh4#. Das ist matt", "!Bauern wert");
+            "e2e4", 0f, -99f, "d8h4"), "Matt erzwingen", "Dame h4. Das ist matt", "!Bauern wert");
         CoachPly quiet = ply("4k3/8/8/8/8/8/8/R3K2R w - - 0 40", 80, "a1a2", "a1a3", 5f, 4f);
         explains("nothing found is said", quiet, "im Endspiel war klar mehr drin");
         check("no reasons without a rule", Strategy.reasons(quiet).isEmpty());
@@ -369,6 +371,103 @@ public final class PatternMemoryCheck {
         public String toString() {
             return "Item(id=" + a + ", accuracy=" + b + ", title=" + c + ")";
         }
+    }
+
+    private static void words() {
+        String two = "rnbqkb1r/ppp1pppp/8/3pN3/8/8/PPPNPPPP/R1BQKB1R w KQkq - 0 5";
+        check("two knights by their squares", Texts.move(two, "e5f3").equals("Springer e5 nach f3")
+            && Texts.move(two, "d2f3").equals("Springer d2 nach f3"));
+        check("one piece by its target", Texts.move(FenReplay.START, "g1f3").equals("Springer f3")
+            && Texts.move(FenReplay.START, "e2e4").equals("Bauer e4"));
+        check("captures in words", Texts.move("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "e4d5").equals("e-Bauer schlägt d5"));
+        check("promotion in words", Texts.move("7k/P7/8/8/8/8/8/K7 w - - 0 1", "a7a8q").equals("Bauer a8 wird Dame"));
+        check("notation is spoken with its square", CoachSpeech.move("Sef3").equals("Springer e nach f3"));
+        CoachPly good = ply(FenReplay.START, 0, "g1f3", "g1f3", 0.2f, 0.2f);
+        good.judgment = null;
+        check("a good move has words", Explainer.comment(good, true).startsWith("Das war der beste Zug."));
+        CoachPly theirs = ply(FenReplay.START, 0, "f2f3", "e2e4", 0.2f, -0.6f, "e7e5");
+        String text = Explainer.comment(theirs, false);
+        System.out.println("      " + text);
+        check("the opponent's mistake is theirs", text.contains("dein Gegner") && text.contains("Bauer e5"));
+        List<String> parts = CoachSpeech.sentences("Das war es nicht. Der Unterschied ist etwa 1,6 Bauern wert. Zug 3. e4 war gut. Schau.");
+        check("sentences keep their text", String.join(" ", parts).endsWith("war gut. Schau.") && parts.size() >= 2);
+    }
+
+    private static CoachGame game(int n, boolean white, String result, String date, String... moves) {
+        CoachGame game = new CoachGame();
+        game.white = white ? "Me" : "Opp";
+        game.black = white ? "Opp" : "Me";
+        game.result = result;
+        game.date = date;
+        game.link = "https://www.chess.com/game/live/" + (9000000 + n);
+        List<String> fens = FenReplay.fens(null, Arrays.asList(moves));
+        for (int i = 0; i < moves.length; i++) {
+            CoachPly ply = ply(fens.get(i), i, moves[i], moves[i], 0, 0);
+            ply.judgment = null;
+            game.plies.add(ply);
+        }
+        game.id = CoachGame.key(game);
+        return game;
+    }
+
+    private static void trainers() {
+        // 3. Ng5 loses the knight: the threat is Qxg5, and White was four pawns up before it.
+        CoachGame lost = game(1, true, "0-1", "2026.12.20", "e2e4", "e7e5", "g1f3", "d7d6", "f3g5", "d8g5");
+        CoachPly bad = lost.plies.get(4);
+        bad.judgment = "blunder";
+        bad.bestMove = "d2d4";
+        bad.scoreBefore = 4f;
+        bad.scoreAfter = -3f;
+        bad.lineAfter.add("d8g5");
+        List<Puzzle> threats = Threats.of(Arrays.asList(lost), "me");
+        check("a threat to see", threats.size() == 1 && threats.get(0).solvedBy("d8g5") && !threats.get(0).solvedBy("h7h6")
+            && !threats.get(0).whiteToMove && threats.get(0).yourWhite());
+        System.out.println("      " + threats.get(0).explanation);
+        List<WonGames.Chance> chances = WonGames.of(Arrays.asList(lost), "me");
+        check("a won position", chances.size() == 1 && chances.get(0).moveNumber == 3 && chances.get(0).ahead == 4f);
+        lost.result = "1-0";
+        check("a game that was won is none", WonGames.of(Arrays.asList(lost), "me").isEmpty());
+        lost.result = "0-1";
+
+        CoachGame other = game(2, true, "1-0", "2026.12.08", "e2e4", "c7c5", "g1f3", "d7d6");
+        Repertoire tree = Repertoire.of(Arrays.asList(lost, other), "me", true);
+        Repertoire.Node start = tree.at(FenReplay.START);
+        check("the usual move is fine", tree.games == 2 && start.answer().equals("e2e4") && start.fine("e2e4") && !start.fine("a2a3"));
+        String afterE4 = Repertoire.after(FenReplay.START, "e2e4");
+        check("the reply with your mistake comes first", "e7e5".equals(tree.reply(afterE4)));
+        tree.at(Repertoire.after(afterE4, "e7e5")).visits++;
+        check("then the one not practised", "c7c5".equals(tree.reply(afterE4)));
+        check("a line ends", tree.reply(other.plies.get(3).fenBefore) == null);
+
+        Week week = Week.of(Arrays.asList(lost, other), "me", 20808);
+        check("the week by day", Week.day(lost) == 20807 && week.now.games == 1 && week.before.games == 0 + (20808 - Week.day(other) < 14 ? 1 : 0)
+            && week.now.losses == 1 && week.goal().contains("gedeckt"));
+        System.out.println("      " + week.spoken());
+
+        List<CoachGame> many = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            CoachGame game = game(10 + i, i % 2 == 0, i % 2 == 0 ? "1-0" : "1-0", "2026.12.10", "e2e4", "e7e5");
+            game.end = 1_700_000_000L / 86400 * 86400 + (i % 2 == 0 ? 10 : 20) * 3600;
+            game.opening = "Kings Pawn Opening Kings Knight Variation";
+            many.add(game);
+        }
+        Habits habits = Habits.of(many, "me", java.util.TimeZone.getTimeZone("UTC"));
+        check("the weakest opening first", habits.openings.size() == 2 && habits.openings.get(0).name.equals("Mit Schwarz: Kings Pawn Opening")
+            && habits.openings.get(0).score() == 0);
+        check("time of day", habits.times.size() == 2 && habits.advice().startsWith("Abends holst du am wenigsten"));
+        check("opening from the link", "Kings Pawn Opening Kings Knight Variation".equals(PgnMoves.opening(
+            "https://www.chess.com/openings/Kings-Pawn-Opening-Kings-Knight-Variation-2...Nc6-3.Bb5")));
+
+        DayPlan plan = DayPlan.decode("", 100);
+        check("an empty day does not count", !plan.finish(new int[4]) && plan.streak() == 0);
+        plan.did(DayPlan.FRESH);
+        check("not done yet", !plan.finish(new int[]{0, 5, 0, 0}) && plan.left(DayPlan.FRESH, 5) == 2);
+        check("done when nothing is left", plan.finish(new int[]{0, 0, 0, 0}) && plan.streak() == 1 && plan.finishedToday());
+        plan = DayPlan.decode(plan.encode(), 101);
+        plan.did(DayPlan.GAME);
+        check("a streak grows", plan.streak() == 1 && plan.finish(new int[4]) && plan.streak() == 2);
+        plan = DayPlan.decode(plan.encode(), 104);
+        check("a missed day ends it", plan.streak() == 0 && plan.best() == 2);
     }
 
     private static void saver() {

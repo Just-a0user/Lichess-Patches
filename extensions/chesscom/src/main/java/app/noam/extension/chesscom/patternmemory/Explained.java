@@ -16,9 +16,10 @@ public final class Explained {
         return null;
     }
 
-    public static boolean mine(CoachGame game, CoachPly ply) {
+    /** Whether a text about the move says "you" to its player: always, unless the other side is yours. */
+    public static boolean speaksToMover(CoachGame game, CoachPly ply) {
         Boolean side = side(game);
-        return side != null && side == ply.white;
+        return side == null || side == ply.white;
     }
 
     /** Your mistakes in the game, or everyone's when neither player is you. */

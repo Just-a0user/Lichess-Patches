@@ -1,5 +1,7 @@
 package app.noam.extension.chesscom.patternmemory;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,13 +15,32 @@ public final class CoachSpeech {
 
     public static String afterPuzzle(Puzzle puzzle, boolean correct) {
         StringBuilder text = new StringBuilder();
+        if (puzzle.threat) {
+            text.append(correct ? "Richtig. " : "Das war es nicht. ");
+            return puzzle.explanation == null ? text.toString() : text + spoken(puzzle.explanation);
+        }
         if (correct) text.append("Richtig. ");
-        else text.append("Das war es nicht. Der beste Zug war ").append(move(puzzle.solutionSan)).append(". ");
+        else text.append("Das war es nicht. Der beste Zug war ").append(puzzle.solutionText).append(". ");
         String kind = kind(puzzle.judgment);
-        text.append("In deiner Partie hast du hier ").append(move(puzzle.playedSan)).append(" gespielt. Das war ")
+        text.append("In deiner Partie hast du hier ").append(puzzle.playedText).append(" gespielt. Das war ")
             .append(kind).append(". ");
         if (puzzle.explanation != null) text.append(spoken(puzzle.explanation));
         return text.toString();
+    }
+
+    /** Sentences, without splitting move numbers and decimals; very short ones stay with the next. */
+    static List<String> sentences(String text) {
+        List<String> out = new ArrayList<>();
+        StringBuilder now = new StringBuilder();
+        for (String part : text.trim().split("(?<=[.!?:])\\s+(?=\\p{Lu})")) {
+            if (now.length() > 0) now.append(' ');
+            now.append(part);
+            if (now.length() < 25) continue;
+            out.add(now.toString());
+            now.setLength(0);
+        }
+        if (now.length() > 0) out.add(now.toString());
+        return out;
     }
 
     static String kind(String judgment) {
@@ -46,6 +67,12 @@ public final class CoachSpeech {
             char c = san.charAt(i);
             if (i == 0 && piece(c) != null) {
                 out.append(piece(c)).append(' ');
+                // "Sef3": the letter says which of two knights, so it is kept apart from the square.
+                String rest = san.replaceAll("[+#]", "");
+                if (rest.matches(".[a-h]?[1-8]?[a-h][1-8]") && rest.length() > 3) {
+                    out.append(rest, 1, rest.length() - 2).append(" nach ").append(rest.substring(rest.length() - 2));
+                    break;
+                }
             } else if (c == 'x') {
                 out.append(" schlägt ");
             } else if (c == '=') {

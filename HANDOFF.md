@@ -24,9 +24,11 @@ Stand: 22.12.2026 · Version 1.18.0 auf `main`.
 - 1.18.0 (22.12.): Nacht-Analyse ohne Limit (`Overnight*`, `HeatGuard`), DVD-Bildschirmschoner (`Bounce`), eigenes Brett (`BoardView`, `PuzzleScreen`), Puzzle-Raster (`PuzzleGridScreen`), Wiederholung 1/3/7 Tage, "Deine Partien" mit Genauigkeit (`GamesScreen`), Name aus der App (`CoachUser`), strategische Gründe (`Strategy`, `Explainer`), "Warum?" in der Partieanalyse (`ReviewCoach`, `ExplainScreen`), Genauigkeit im Spielverlauf (`Accuracies`, `Printed`), Einstellungen im Chess.com-Stil (`CoachStyle`, `German`).
 - README aufgeräumt. Lokaler Check `PatternMemoryCheck` ALL OK.
 
+- 1.19.0 (Branch `claude/relaxed-lamport-9ybfsk`): Tagesplan (`DayPlan`, `Practice`, `DayScreen`, `DayReminder`), Drohungen (`Threats`), Weiterspielen (`WonGames`, `PlayOnScreen`), Eröffnungs-Trainer (`Repertoire`, `OpeningScreen`), Wochenbericht und Gegner-Muster (`Week`, `Habits`, `InsightScreen`), Sicherung (`Backup`), Züge in Worten (`Texts.move`), Stimme satzweise.
+
 ## Offen
 1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Piper-Stimme.
-2. **Genauigkeit im Spielverlauf:** blind gebaut. Zeigt die Liste nichts, im App-Protokoll nach "Game history entry:" suchen; dort stehen die echten Feldnamen für `Accuracies.fill`.
+2. **Genauigkeit im Spielverlauf:** blind gebaut. In 1.18.0 ohne Wirkung auf dem Gerät. Ab 1.19.0 füllt `hookAccuracyModels` die Datenklassen der App; im Patch-Log steht "the accuracy goes into …", im App-Protokoll "Accuracy model: …". Zeigt die Liste nichts, im App-Protokoll nach "Game history entry:" suchen; dort stehen die echten Feldnamen für `Accuracies.fill`.
 3. **Coach-Eintrag im "Anschauen"-Tab:** blockiert ohne den Chess.com-APK-Code. Nur angehen, wenn der Nutzer die APK schickt.
 
 ## Bekannte Grenzen

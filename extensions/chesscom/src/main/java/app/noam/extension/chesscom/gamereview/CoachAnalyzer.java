@@ -192,6 +192,8 @@ public final class CoachAnalyzer {
         game.black = raw.black;
         game.date = raw.date;
         game.result = raw.result;
+        game.end = raw.end;
+        game.opening = raw.opening;
         game.link = raw.link;
         game.startFen = FenReplay.START;
         game.depth = depth;

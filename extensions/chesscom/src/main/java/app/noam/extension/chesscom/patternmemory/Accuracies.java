@@ -6,9 +6,12 @@ import android.content.SharedPreferences;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,7 +30,18 @@ public final class Accuracies {
     /** How deep the history's objects are looked through. */
     private static final int DEPTH = 4;
 
+    private static final Pattern GAME_ID_NAME = Pattern.compile("(?i)id|.*game_?id|.*id_?game|.*legacy.*id");
+
     private static boolean building, logged;
+    /** The classes with an accuracy that have come by, for the log. */
+    private static final Set<String> SEEN = Collections.synchronizedSet(new HashSet<>());
+
+    /** Which field is which in the app's classes with a game's accuracy; set by the patch, see {@link Printed}. */
+    private static String layouts() { return ""; }
+
+    static {
+        Printed.layouts(layouts());
+    }
 
     private Accuracies() {}
 
@@ -85,6 +99,36 @@ public final class Accuracies {
                 Utils.logError("The accuracies could not be worked out", t);
             }
         }, "coach-accuracy").start();
+    }
+
+    /**
+     * Called by the patch whenever the app makes one of its objects with a game's number and accuracy: where the
+     * accuracy is empty and the coach knows the game, its value goes in, and the app shows it as it shows its
+     * own. Never throws.
+     */
+    public static void entry(Object game) {
+        try {
+            if (game == null || !Features.patternMemoryPatched() || !Features.isEnabled(Features.PATTERN_MEMORY)
+                || !CoachSettings.historyAccuracy()) return;
+            SharedPreferences store = store();
+            if (store == null) return;
+            build(store);
+            Map<String, Field> fields = Printed.fields(game);
+            if (fields == null) return;
+            Local local = null;
+            for (Map.Entry<String, Field> field : fields.entrySet()) {
+                if (!GAME_ID_NAME.matcher(field.getKey()).matches()) continue;
+                Matcher number = NUMBER.matcher(String.valueOf(field.getValue().get(game)));
+                if (number.find()) local = local(store, number.group());
+                if (local != null) break;
+            }
+            boolean filled = local != null && fill(game, local, 1);
+            String name = game.getClass().getName();
+            if (SEEN.add(name)) Utils.log("Accuracy model: " + name + " " + fields.keySet());
+            if (filled && SEEN.add(name + "+")) Utils.log("Accuracy model: the coach's value went into " + name);
+        } catch (Throwable t) {
+            if (SEEN.add("failed")) Utils.logError("A game's accuracy could not be filled in", t);
+        }
     }
 
     /** Called by the patch with the Home screen's game history before it is drawn. Never throws. */

@@ -15,12 +15,16 @@ import app.noam.extension.chesscom.Utils;
 final class ExplainScreen extends CoachUi {
     private final CoachGame game;
     private final List<CoachPly> mistakes;
+    /** Every move of the game instead of only the mistakes. */
+    private final boolean all;
     private BoardView board;
     private TextView verdict, explanation, back, next;
     private int index;
+    private Runnable closed;
 
-    private ExplainScreen(Activity activity, CoachGame game, List<CoachPly> mistakes, int index) {
+    private ExplainScreen(Activity activity, CoachGame game, List<CoachPly> mistakes, int index, boolean all) {
         super(activity);
+        this.all = all;
         this.game = game;
         this.mistakes = mistakes;
         this.index = index;
@@ -28,6 +32,10 @@ final class ExplainScreen extends CoachUi {
 
     /** Opens at the mistake played as half-move {@code ply}, or the first one after it. */
     static void show(Activity activity, CoachGame game, int ply) {
+        show(activity, game, ply, null);
+    }
+
+    static void show(Activity activity, CoachGame game, int ply, Runnable closed) {
         List<CoachPly> mistakes = Explained.mistakes(game);
         if (activity == null) return;
         if (mistakes.isEmpty()) {
@@ -36,7 +44,15 @@ final class ExplainScreen extends CoachUi {
         }
         int start = 0;
         while (start < mistakes.size() - 1 && mistakes.get(start).index < ply) start++;
-        new ExplainScreen(activity, game, mistakes, start).build();
+        ExplainScreen screen = new ExplainScreen(activity, game, mistakes, start, false);
+        screen.closed = closed;
+        screen.build();
+    }
+
+    /** Opens at any move, good or bad, and steps through the whole game from there. */
+    static void showMove(Activity activity, CoachGame game, int ply) {
+        if (activity == null || ply < 0 || ply >= game.plies.size()) return;
+        new ExplainScreen(activity, game, game.plies, ply, true).build();
     }
 
     private void build() {
@@ -86,41 +102,51 @@ final class ExplainScreen extends CoachUi {
     private void go(int to) {
         CoachVoice.stop();
         if (to >= mistakes.size()) {
+            if (!all) Practice.wentThrough(game);
             dismiss();
             return;
         }
         index = Math.max(0, to);
         CoachPly ply = mistakes.get(index);
-        title("Fehler " + (index + 1) + " von " + mistakes.size());
+        title((all ? "Zug " + (ply.index / 2 + 1) + " von " + (game.plies.size() + 1) / 2
+            : "Fehler " + (index + 1) + " von " + mistakes.size()));
         Boolean side = Explained.side(game);
         board.show(ply.fenBefore, side == null ? ply.white : side, null);
-        board.arrow(ply.uci, BoardView.RED);
-        if (ply.bestMove != null) board.arrow(ply.bestMove, BoardView.GREEN);
+        board.arrow(ply.uci, ply.isMistake() ? BoardView.RED : BoardView.GREEN);
+        if (ply.isMistake() && ply.bestMove != null) board.arrow(ply.bestMove, BoardView.GREEN);
         verdict.setText(heading(ply));
-        verdict.setTextColor(judgmentColor(ply.judgment));
-        explanation.setText(Explainer.explain(ply));
+        verdict.setTextColor(ply.isMistake() ? judgmentColor(ply.judgment) : 0xFF81B64C);
+        explanation.setText(words(game, ply));
         back.setEnabled(index > 0);
         back.setAlpha(index > 0 ? 1f : 0.4f);
-        next.setText(index + 1 < mistakes.size() ? "Nächster Fehler" : "Fertig");
-        if (CoachSettings.voice() && CoachSettings.voiceExplains(ply.judgment)) speak();
+        next.setText(index + 1 < mistakes.size() ? all ? "Weiter" : "Nächster Fehler" : "Fertig");
+        if (CoachSettings.voice() && CoachSettings.voiceExplains(ply.judgment)) CoachVoice.say(getContext(), spoken(game, ply));
     }
 
     private String heading(CoachPly ply) {
         String move = ply.index / 2 + 1 + (ply.white ? ". " : "... ")
-            + Texts.san(PatternMiner.san(ply.fenBefore, ply.uci));
+            + Texts.move(ply.fenBefore, ply.uci);
         // The texts speak to the player, so say whose move it is when that is not you.
         String who = Explained.side(game) != null ? "" : " (" + name(ply.white ? game.white : game.black) + ")";
+        if (!ply.isMistake()) return move;
         return move + " ist " + CoachSpeech.kind(ply.judgment) + who;
     }
 
     private void speak() {
         CoachPly ply = mistakes.get(index);
-        CoachVoice.say(getContext(), spoken(ply));
+        CoachVoice.read(getContext(), spoken(game, ply));
     }
 
-    static String spoken(CoachPly ply) {
-        return CoachSpeech.spoken(Texts.san(PatternMiner.san(ply.fenBefore, ply.uci)) + " ist "
-            + CoachSpeech.kind(ply.judgment) + ". " + Explainer.explain(ply));
+    private static String words(CoachGame game, CoachPly ply) {
+        // Without a side of your own every move is explained as its player's.
+        Boolean side = Explained.side(game);
+        return Explainer.comment(ply, side == null || side == ply.white);
+    }
+
+    static String spoken(CoachGame game, CoachPly ply) {
+        String move = Texts.move(ply.fenBefore, ply.uci);
+        return CoachSpeech.spoken(move + (ply.isMistake() ? " ist " + CoachSpeech.kind(ply.judgment) : "") + ". "
+            + words(game, ply));
     }
 
     private static String name(String name) {
@@ -130,5 +156,8 @@ final class ExplainScreen extends CoachUi {
     @Override
     protected void onDismissed() {
         CoachVoice.stop();
+        Runnable run = closed;
+        closed = null;
+        if (run != null) run.run();
     }
 }

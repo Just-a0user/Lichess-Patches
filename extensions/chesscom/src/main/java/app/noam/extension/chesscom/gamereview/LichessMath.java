@@ -9,7 +9,7 @@ import java.util.List;
  * modules/analyse AccuracyPercent.scala), scalachess (eval WinPercent) and scalalib (Maths).
  * Scores are the engine's white-POV pawns, with a forced mate as +/-(MATE_SCORE - n).
  */
-final class LichessMath {
+public final class LichessMath {
     // Move classifications as chess.com's review reads them.
     static final String BOOK = "book";
     static final String BEST = "best";
@@ -381,5 +381,22 @@ final class LichessMath {
         double sum = 0;
         for (double v : values) sum += (v - mean) * (v - mean);
         return Math.sqrt(sum / values.length);
+    }
+
+    /**
+     * Each side's accuracy in percent (white, black) from the coach's own search, worked out as a review on
+     * the phone does it; null for a game without moves.
+     */
+    public static float[] accuracy(app.noam.extension.chesscom.patternmemory.CoachGame game) {
+        int n = game.plies.size();
+        if (n == 0) return null;
+        // The mating move leaves a position without an evaluation, so it does not count.
+        if (Math.abs(game.plies.get(n - 1).scoreAfter) >= MATE_SCORE) n--;
+        double[] after = new double[n];
+        for (int i = 0; i < n; i++) after[i] = winPercent(game.plies.get(i).scoreAfter, 0);
+        java.util.List<double[]> white = new java.util.ArrayList<>(), black = new java.util.ArrayList<>();
+        java.util.List<double[]> moves = weightedMoves(after, true);
+        for (int i = 0; i < moves.size(); i++) (i % 2 == 0 ? white : black).add(moves.get(i));
+        return new float[]{Math.round(accuracy(white)), Math.round(accuracy(black))};
     }
 }

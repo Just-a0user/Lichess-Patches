@@ -75,10 +75,11 @@ public final class ReviewCoach {
         public Object invoke() {
             Object result = original.invoke();
             try {
-                CoachPly ply = CoachSettings.voice() ? current(CoachBridge.openGame()) : null;
+                CoachGame game = CoachSettings.voice() ? CoachBridge.openGame() : null;
+                CoachPly ply = current(game);
                 Activity activity = Utils.topActivity();
-                if (ply != null && activity != null && ply.isMistake() && CoachSettings.voiceExplains(ply.judgment)) {
-                    CoachVoice.say(activity, ExplainScreen.spoken(ply));
+                if (ply != null && activity != null && CoachSettings.voiceExplains(ply.judgment)) {
+                    CoachVoice.say(activity, ExplainScreen.spoken(game, ply));
                 }
             } catch (Throwable t) {
                 Utils.logError("The coach could not read the explanation", t);
@@ -92,11 +93,43 @@ public final class ReviewCoach {
         CoachGame game = CoachBridge.openGame();
         if (activity == null) return;
         CoachPly ply = current(game);
-        if (ply == null) {
-            Utils.toast("Tipp zuerst auf einen Zug. Bei Analysen von Chess.com selbst geht es nicht.");
+        if (ply != null) {
+            ExplainScreen.showMove(activity, game, ply.index);
             return;
         }
-        ExplainScreen.show(activity, game, ply.index);
+        // A review chess.com made itself: the coach may still have analysed the same game on its own.
+        String shown = shownPosition(activity.getWindow().getDecorView());
+        new Thread(() -> {
+            CoachGame stored = null;
+            CoachPly found = null;
+            try {
+                if (shown != null) {
+                    stored = stored(CoachBridge.allGames(activity), shown);
+                    if (stored != null) found = after(stored, shown);
+                }
+            } catch (Throwable t) {
+                Utils.logError("The coach's games could not be searched", t);
+            }
+            CoachGame open = stored;
+            CoachPly move = found;
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                if (move != null) ExplainScreen.showMove(activity, open, move.index);
+                else Utils.toast("Diese Stellung kennt der Coach nicht. Geh ein paar Züge weiter oder analysier die Partie "
+                    + "zuerst mit dem Coach.");
+            });
+        }, "coach-why").start();
+    }
+
+    /** The only one of your games with this position; null when several have it, as early in an opening. */
+    static CoachGame stored(List<CoachGame> games, String fen) {
+        CoachGame found = null;
+        for (CoachGame game : games) {
+            if (Explained.side(game) == null || after(game, fen) == null) continue;
+            if (found != null) return null;
+            found = game;
+        }
+        return found;
     }
 
     /** The move that led to the position on the review's board; null at the start and when it is another game. */

@@ -17,8 +17,12 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
@@ -38,7 +42,13 @@ final class PiperVoice {
         return t;
     });
 
-    private static OfflineTts tts;
+    private static final ExecutorService PLAYER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "coach-piper-player");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private static volatile OfflineTts tts;
     private static volatile boolean broken;
     private static volatile AudioTrack playing;
     private static volatile int generation;
@@ -56,27 +66,66 @@ final class PiperVoice {
         }
     }
 
-    interface Failure {
-        void onFailure();
+    /** Whether the voice is in memory, so it can start at once. */
+    static boolean loaded() {
+        return tts != null;
     }
 
-    /** Speaks on a background thread; calls {@code failure} (on that thread) when the voice cannot. */
+    interface Failure {
+        /** What has not been said yet. */
+        void onFailure(String rest);
+    }
+
+    /** One sentence's sound on its way to the player: the samples, a failure with the text left, or the end. */
+    private static final class Part {
+        final short[] samples;
+        final int rate;
+        final String rest;
+
+        Part(short[] samples, int rate, String rest) {
+            this.samples = samples;
+            this.rate = rate;
+            this.rest = rest;
+        }
+    }
+
+    /**
+     * Speaks in the background, sentence by sentence: the first one is heard while the next is still worked out,
+     * and a long explanation never has to fit into one piece of audio memory.
+     */
     static void say(Context context, String text, float speed, Failure failure) {
         final int mine = ++generation;
         stopPlayback();
+        BlockingQueue<Part> parts = new LinkedBlockingQueue<>();
         WORKER.execute(() -> {
+            List<String> sentences = CoachSpeech.sentences(text);
+            int at = 0;
             try {
-                if (mine != generation) return;
-                OfflineTts engine = engine(context);
-                GeneratedAudio audio = engine.generate(text, 0, speed);
-                float[] samples = audio.getSamples();
-                if (samples == null || samples.length == 0 || mine != generation) return;
-                play(samples, audio.getSampleRate(), mine);
+                for (; at < sentences.size() && mine == generation; at++) {
+                    GeneratedAudio audio = engine(context).generate(sentences.get(at), 0, speed);
+                    float[] samples = audio.getSamples();
+                    if (samples == null || samples.length == 0) throw new IOException("no sound for a sentence");
+                    parts.add(new Part(pcm(samples), audio.getSampleRate(), null));
+                }
+                parts.add(new Part(null, 0, null));
             } catch (Throwable t) {
                 broken = true;
                 Utils.logError("The Piper voice failed; using the phone's voice from now on", t);
-                failure.onFailure();
+                parts.add(new Part(null, 0, String.join(" ", sentences.subList(at, sentences.size()))));
             }
+        });
+        PLAYER.execute(() -> {
+            String rest = null;
+            try {
+                rest = play(parts, mine);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (Throwable t) {
+                broken = true;
+                Utils.logError("The Piper voice could not be played; using the phone's voice from now on", t);
+                rest = text;
+            }
+            if (rest != null && mine == generation) failure.onFailure(rest);
         });
     }
 
@@ -89,41 +138,85 @@ final class PiperVoice {
         AudioTrack track = playing;
         if (track == null) return;
         try {
-            track.stop();
+            track.pause();
+            track.flush();
         } catch (IllegalStateException ignored) {
             // Already stopped.
         }
     }
 
-    private static void play(float[] samples, int sampleRate, int mine) {
+    private static short[] pcm(float[] samples) {
+        short[] out = new short[samples.length];
+        for (int i = 0; i < samples.length; i++) {
+            out[i] = (short) Math.round(Math.max(-1f, Math.min(1f, samples[i])) * 32767f);
+        }
+        return out;
+    }
+
+    /** Plays the parts as they come in; returns the text left over when the voice failed on the way. */
+    private static String play(BlockingQueue<Part> parts, int mine) throws InterruptedException, IOException {
+        AudioTrack track = null;
+        int written = 0, rate = 0;
+        String rest = null;
+        try {
+            while (mine == generation) {
+                Part part = parts.poll(200, TimeUnit.MILLISECONDS);
+                if (part == null) continue;
+                if (part.samples == null) {
+                    rest = part.rest;
+                    break;
+                }
+                if (track == null) {
+                    rate = part.rate;
+                    track = track(rate);
+                    playing = track;
+                    track.play();
+                }
+                // In short pieces, so a stop is heard at once.
+                for (int at = 0; at < part.samples.length && mine == generation; ) {
+                    int count = track.write(part.samples, at, Math.min(rate / 5, part.samples.length - at));
+                    if (count < 0) throw new IOException("AudioTrack write: " + count);
+                    at += count;
+                    written += count;
+                }
+            }
+            if (track != null && mine == generation) {
+                // Plays what is still in the buffer; the head is only watched so it is not cut off.
+                track.stop();
+                long deadline = System.currentTimeMillis() + 3_000;
+                while (mine == generation && track.getPlaybackHeadPosition() < written
+                    && track.getPlaybackHeadPosition() > 0 && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(40);
+                }
+            }
+        } finally {
+            if (playing == track) playing = null;
+            if (track != null) track.release();
+        }
+        return rest;
+    }
+
+    private static AudioTrack track(int rate) throws IOException {
+        int smallest = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
         AudioTrack track = new AudioTrack.Builder()
             .setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build())
             .setAudioFormat(new AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                .setSampleRate(sampleRate)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(rate)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .build())
-            .setBufferSizeInBytes(samples.length * 4)
-            .setTransferMode(AudioTrack.MODE_STATIC)
+            // Half a second: short enough that every sentence starts the sound.
+            .setBufferSizeInBytes(Math.max(smallest, rate))
+            .setTransferMode(AudioTrack.MODE_STREAM)
             .build();
-        try {
-            track.write(samples, 0, samples.length, AudioTrack.WRITE_BLOCKING);
-            playing = track;
-            if (mine != generation) return;
-            track.play();
-            while (mine == generation && track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING
-                && track.getPlaybackHeadPosition() < samples.length) {
-                Thread.sleep(50);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } finally {
-            if (playing == track) playing = null;
+        if (track.getState() != AudioTrack.STATE_INITIALIZED) {
             track.release();
+            throw new IOException("AudioTrack did not start");
         }
+        return track;
     }
 
     private static synchronized OfflineTts engine(Context context) throws IOException {

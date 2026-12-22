@@ -57,6 +57,8 @@ public final class PatternMiner {
         public int mistakes;
         public float averageLoss;
         public int wins, draws, losses;
+        /** The games it was played in, for the opening trainer. */
+        public final List<CoachGame> played = new ArrayList<>();
         /** Where you leave the best line, the most frequent first. */
         public final List<Deviation> deviations = new ArrayList<>();
     }
@@ -79,6 +81,9 @@ public final class PatternMiner {
         public final List<Pattern> patterns = new ArrayList<>();
         public final List<OpeningStat> openings = new ArrayList<>();
         public final List<Puzzle> puzzles = new ArrayList<>();
+        /** What you overlooked, and the games you should have won; filled in for the report's screen only. */
+        List<Puzzle> threats = new ArrayList<>();
+        List<WonGames.Chance> chances = new ArrayList<>();
         /** Mistakes against the clock. */
         public final TimeStats time = new TimeStats();
     }
@@ -142,6 +147,7 @@ public final class PatternMiner {
             }
             if (opening != null) {
                 opening.games++;
+                opening.played.add(game);
                 String outcome = game.result == null ? "" : game.result;
                 if (outcome.equals("1/2-1/2")) opening.draws++;
                 else if (outcome.equals("1-0")) { if (userIsWhite) opening.wins++; else opening.losses++; }
@@ -245,6 +251,8 @@ public final class PatternMiner {
         puzzle.alternatives.addAll(ply.alternatives);
         puzzle.playedUci = ply.uci;
         puzzle.playedSan = san(ply.fenBefore, ply.uci);
+        puzzle.solutionText = Texts.move(ply.fenBefore, ply.bestMove);
+        puzzle.playedText = Texts.move(ply.fenBefore, ply.uci);
         puzzle.motif = why.motif;
         puzzle.loss = ply.loss();
         puzzle.explanation = Explainer.explain(ply, why);
@@ -262,7 +270,7 @@ public final class PatternMiner {
         return puzzle;
     }
 
-    private static Boolean sideOf(CoachGame game, String user) {
+    static Boolean sideOf(CoachGame game, String user) {
         if (user == null) return null;
         if (game.white != null && game.white.equalsIgnoreCase(user)) return Boolean.TRUE;
         if (game.black != null && game.black.equalsIgnoreCase(user)) return Boolean.FALSE;

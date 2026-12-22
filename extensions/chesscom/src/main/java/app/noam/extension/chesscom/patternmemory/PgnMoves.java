@@ -35,6 +35,14 @@ public final class PgnMoves {
         }
     }
 
+    /** The opening's name from chess.com's link to it ("ECOUrl"), without the moves behind it; or null. */
+    public static String opening(String url) {
+        if (url == null) return null;
+        String name = url.substring(url.lastIndexOf('/') + 1);
+        name = name.replaceAll("-?\\d+\\..*$", "").replace("...", "").replace('-', ' ').trim();
+        return name.isEmpty() || name.equals("Undefined") ? null : name;
+    }
+
     /** The value of a header such as "Link", or null. */
     public static String header(String pgn, String name) {
         if (pgn == null) return null;

@@ -44,21 +44,9 @@ public final class CoachBridge {
         return games;
     }
 
-    /**
-     * Each side's accuracy in percent (white, black) from the coach's own search, worked out as a review on
-     * the phone does it; null for a game without moves.
-     */
+    /** See {@link LichessMath#accuracy(CoachGame)}. */
     public static float[] accuracy(CoachGame game) {
-        int n = game.plies.size();
-        if (n == 0) return null;
-        // The mating move leaves a position without an evaluation, so it does not count.
-        if (Math.abs(game.plies.get(n - 1).scoreAfter) >= LichessMath.MATE_SCORE) n--;
-        double[] after = new double[n];
-        for (int i = 0; i < n; i++) after[i] = LichessMath.winPercent(game.plies.get(i).scoreAfter, 0);
-        List<double[]> white = new ArrayList<>(), black = new ArrayList<>();
-        List<double[]> moves = LichessMath.weightedMoves(after, true);
-        for (int i = 0; i < moves.size(); i++) (i % 2 == 0 ? white : black).add(moves.get(i));
-        return new float[]{Math.round(LichessMath.accuracy(white)), Math.round(LichessMath.accuracy(black))};
+        return LichessMath.accuracy(game);
     }
 
     /** The review on screen, when it was made on this phone or the computer. */

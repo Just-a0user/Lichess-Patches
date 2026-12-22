@@ -1076,7 +1076,12 @@ public final class CeeExplanations {
         lastSpeech = new java.util.HashMap<>();
         lastExplain = new java.util.HashMap<>();
         lastExplainSpeech = new java.util.HashMap<>();
-        if (repository == null || pgn == null || data == null || data.plies == null) return lastSpeech;
+        if (pgn == null || data == null || data.plies == null) return lastSpeech;
+        if (repository == null) {
+            // Without chess.com's engine the coach's own reasons are still there.
+            buildExplainLines(data, playedLans, fens);
+            return lastSpeech;
+        }
         byte[] cached = readCache(pgn);
         if (cached != null) {
             printReview(cached);
@@ -1086,10 +1091,11 @@ public final class CeeExplanations {
         }
         try {
             run(repository, pgn, fens, playedLans, data);
-            buildExplainLines(data, playedLans, fens);
         } catch (Throwable t) {
             Log.e(TAG, "could not explain the review", t);
         }
+        // Also when chess.com's engine failed: the Explain button then opens with the coach's reasons.
+        buildExplainLines(data, playedLans, fens);
         return lastSpeech;
     }
 
@@ -1303,14 +1309,17 @@ public final class CeeExplanations {
         }
     }
 
-    /** Adds why your move was a mistake (the principle, not only the line) to the Explain panel's first step. */
+    /**
+     * Adds the coach's words to the Explain panel's first step: why a mistake was one, and for any other move
+     * something only where chess.com's engine has nothing to say.
+     */
     private static void addReason(java.util.List<Object> sentences, CoachGame game, int index) {
         if (game == null || index >= game.plies.size()) return;
         try {
             CoachPly ply = game.plies.get(index);
-            if (!ply.isMistake() || !Explained.mine(game, ply)) return;
+            if (!ply.isMistake() && !sentences.isEmpty()) return;
             java.util.List<String> words = new java.util.ArrayList<>();
-            words.add((sentences.isEmpty() ? "" : " ") + Explainer.explain(ply));
+            words.add((sentences.isEmpty() ? "" : " ") + Explainer.comment(ply, Explained.speaksToMover(game, ply)));
             sentences.add(newInstance("com.chess.compengine.entities.SpeechSentence",
                 new Class<?>[]{String.class, int.class, List.class, List.class, List.class},
                 new Object[]{null, -1, words, new java.util.ArrayList<>(), new java.util.ArrayList<>()}));

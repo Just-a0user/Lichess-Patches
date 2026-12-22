@@ -140,7 +140,7 @@ neue Versionen selbst. Danach Chess.com neu patchen. Ohne Quelle geht auch die
   spielt und was der bessere Zug bringt.
 - Die Gründe sind feste Regeln im Code, kein Sprachmodell. Passt keine Regel, sagt er das, statt etwas zu erfinden.
 - In der Partieanalyse öffnet der Knopf **Warum?** unten in der Leiste den Zug auf dem Brett und liest die Erklärung
-  vor. Das geht bei Analysen mit Stockfish.
+  vor. Das geht bei Analysen mit Stockfish und bei Partien, die der Coach selbst analysiert hat.
 - Mit dem Patch **Coach voice (Piper)** spricht eine eigene Offline-Stimme, sonst die deutsche Sprachausgabe des Handys.
 
 ### Fehler-Puzzles
@@ -149,6 +149,23 @@ neue Versionen selbst. Danach Chess.com neu patchen. Ohne Quelle geht auch die
   „heute wieder dran“ und „neu“ und filterbar nach Fehlerart.
 - Du spielst sie auf dem Brett des Coaches, dort zählt jeder gleich gute Zug, oder auf Chess.coms eigenem Brett.
 - Falsch gelöste kommen nach 1, 3 und 7 Tagen wieder. Dein Lichess-Rating ändert sich nicht.
+
+### Tagesplan und Trainer
+
+- **Tagesplan:** etwa 10 Minuten mit fälligen Wiederholungen, neuen Fehlern, Drohungen und einer Partie. Mit Serie und auf
+  Wunsch einer täglichen Erinnerung.
+- **Was droht der Gegner?** Du siehst die Stellung nach deinem Fehler und spielst die beste Antwort des Gegners.
+- **Gewonnene Stellungen zu Ende spielen:** Partien, in denen du klar vorne warst und nicht gewonnen hast, spielst du gegen
+  Stockfish weiter, in drei Stärken.
+- **Eröffnungen:** Du spielst deine eigenen Eröffnungen Zug für Zug nach; die Antworten kommen aus deinen Partien.
+- **Wochenbericht und Gegner-Muster:** was besser und schlechter wurde, ein Ziel für die nächste Woche, und gegen welche
+  Eröffnungen und zu welcher Uhrzeit du am wenigsten holst.
+
+### Sicherung
+
+Unter **Sicherung** in den Coach-Einstellungen speicherst du Einstellungen, Übungsstand und analysierte Partien in eine
+Datei und liest sie wieder ein. Partien kommen nur dazu, wenn du darin mitspielst; gibt es eine schon, bleibt die tiefere
+Analyse. Zugangsdaten stehen nicht in der Datei.
 
 ### Genauigkeit
 

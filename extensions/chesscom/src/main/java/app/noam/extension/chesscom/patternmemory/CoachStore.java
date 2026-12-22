@@ -124,6 +124,14 @@ public final class CoachStore {
                 game.chesscomBlack = raw.chesscomBlack;
                 changed = true;
             }
+            if (game.end == 0 && raw.end > 0) {
+                game.end = raw.end;
+                changed = true;
+            }
+            if (game.opening == null && raw.opening != null) {
+                game.opening = raw.opening;
+                changed = true;
+            }
             if (changed) save(context, game);
         }
     }
@@ -185,13 +193,15 @@ public final class CoachStore {
         }
     }
 
-    private static JSONObject toJson(CoachGame game) throws JSONException {
+    static JSONObject toJson(CoachGame game) throws JSONException {
         JSONObject json = new JSONObject();
         json.putOpt("white", game.white);
         json.putOpt("black", game.black);
         json.putOpt("date", game.date);
         json.putOpt("result", game.result);
         json.putOpt("link", game.link);
+        if (game.end > 0) json.put("end", game.end);
+        json.putOpt("eco", game.opening);
         json.put("depth", game.depth);
         json.put("base", game.baseSeconds);
         json.put("inc", game.incrementSeconds);
@@ -218,7 +228,7 @@ public final class CoachStore {
         return json;
     }
 
-    private static CoachGame fromJson(JSONObject json) throws JSONException {
+    static CoachGame fromJson(JSONObject json) throws JSONException {
         JSONArray plies = json.getJSONArray("plies");
         List<String> moves = new ArrayList<>();
         for (int i = 0; i < plies.length(); i++) moves.add(shared(plies.getJSONObject(i).getString("m")));
@@ -232,6 +242,8 @@ public final class CoachStore {
         game.result = json.has("result") ? json.getString("result") : null;
         game.link = json.has("link") ? json.getString("link") : null;
         game.startFen = FenReplay.START;
+        game.end = json.optLong("end", 0);
+        game.opening = json.has("eco") ? json.getString("eco") : null;
         game.depth = json.optInt("depth", 0);
         game.baseSeconds = json.optInt("base", 0);
         game.incrementSeconds = json.optInt("inc", 0);

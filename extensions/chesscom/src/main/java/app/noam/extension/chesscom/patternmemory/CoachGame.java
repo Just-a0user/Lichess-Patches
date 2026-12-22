@@ -12,6 +12,10 @@ public final class CoachGame {
     public String id;
     public String white, black, date, result, link;
     public String startFen;
+    /** When the game ended, in seconds since 1970; 0 when unknown. */
+    public long end;
+    /** The opening's name as chess.com gives it, or null. */
+    public String opening;
     /** The time control; 0 when unknown or a daily game. */
     public int baseSeconds, incrementSeconds;
     /** The depth the coach searched at; 0 for games analysed before it was kept. */

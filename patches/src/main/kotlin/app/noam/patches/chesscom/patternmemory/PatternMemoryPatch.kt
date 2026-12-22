@@ -13,10 +13,15 @@ import app.noam.patches.chesscom.lichesspuzzle.lichessPuzzlesPatch
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
 import app.noam.patches.chesscom.shared.markFeaturePatched
+import app.noam.patches.chesscom.shared.returnString
 import app.noam.patches.chesscom.stockfish.stockfishPatch
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import java.util.logging.Logger
@@ -26,6 +31,9 @@ private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/androi
 
 /** Runs the overnight analysis in the background; the class is in the extension. */
 private const val OVERNIGHT_SERVICE = "app.noam.extension.chesscom.patternmemory.OvernightService"
+
+/** Shows the daily reminder; the class is in the extension. */
+private const val DAY_REMINDER = "app.noam.extension.chesscom.patternmemory.DayReminder"
 
 private const val SESSION_STORE = "Lcom/chess/net/v1/users/SessionStore;"
 private const val COACH_USER = "${Constants.EXTENSION_PACKAGE}/patternmemory/CoachUser;"
@@ -77,6 +85,12 @@ private val patternMemoryResourcePatch = patch(
                     application,
                 )
             }
+            application.appendChild(
+                document.createElement("receiver").apply {
+                    setAttributeNS(ANDROID_NAMESPACE, "android:name", DAY_REMINDER)
+                    setAttributeNS(ANDROID_NAMESPACE, "android:exported", "false")
+                },
+            )
             application.appendChild(
                 document.createElement("service").apply {
                     setAttributeNS(ANDROID_NAMESPACE, "android:name", OVERNIGHT_SERVICE)
@@ -134,6 +148,9 @@ val patternMemoryPatch = bytecodePatch(
     execute {
         markFeaturePatched("patternMemoryPatched")
         if (!hookSession()) logger.warning("Pattern Memory Coach: the session was not found, the name may have to be typed in")
+        val models = hookAccuracyModels()
+        if (models.isEmpty()) logger.warning("Pattern Memory Coach: no class with a game's accuracy was found")
+        else logger.info("Pattern Memory Coach: the accuracy goes into ${models.joinToString("; ")}")
         if (!hookHistory()) logger.warning("Pattern Memory Coach: the game history was not found, it stays without local accuracy")
     }
 }
@@ -165,6 +182,101 @@ private fun hookSession(): Boolean {
         }
     }
     return hooked
+}
+
+/** The fields a data class prints, by the names it prints: what obfuscation left of a Kotlin toString(). */
+private fun ClassDef.printedFields(): Map<String, String> {
+    val code = methods.firstOrNull { it.name == "toString" && it.parameterTypes.isEmpty() }
+        ?.implementation?.instructions ?: return emptyMap()
+    val names = mutableMapOf<Int, String>()
+    val fields = mutableMapOf<Int, String>()
+    val printed = linkedMapOf<String, String>()
+    var pending: String? = null
+    var called: String? = null
+    code.forEach { instruction ->
+        val reference = (instruction as? ReferenceInstruction)?.reference
+        val target = (instruction as? OneRegisterInstruction)?.registerA
+        when {
+            reference is StringReference && target != null -> {
+                fields.remove(target)
+                names[target] = reference.string
+            }
+            reference is FieldReference && instruction.opcode.name.startsWith("iget") && target != null -> {
+                names.remove(target)
+                if (reference.definingClass == type) fields[target] = reference.name else fields.remove(target)
+            }
+            reference is MethodReference -> {
+                val registers = when (instruction) {
+                    is FiveRegisterInstruction -> with(instruction) {
+                        listOf(registerC, registerD, registerE, registerF, registerG).take(registerCount)
+                    }
+                    is RegisterRangeInstruction -> with(instruction) { (startRegister until startRegister + registerCount).toList() }
+                    else -> emptyList()
+                }
+                // String.valueOf(field) and the like: the result stands for the field.
+                called = if (reference.name == "valueOf" || reference.name == "toString") registers.firstNotNullOfOrNull(fields::get) else null
+                if (called == null) {
+                    registers.forEach { register ->
+                        names[register]?.let { text -> LABEL.find(text)?.let { pending = it.groupValues[1] } }
+                        val name = pending
+                        val field = fields[register]
+                        if (name != null && field != null) {
+                            printed[name] = field
+                            pending = null
+                        }
+                    }
+                }
+            }
+            instruction.opcode.name.startsWith("move-result") && target != null -> {
+                names.remove(target)
+                val field = called
+                if (field != null) fields[target] = field else fields.remove(target)
+                called = null
+            }
+        }
+    }
+    return printed
+}
+
+private val LABEL = Regex("""(?:^|[ (])(\w+)=$""")
+private val ACCURACY = Regex("(?i).*(accurac|caps).*")
+private val GAME_ID = Regex("(?i)id|.*game_?id|.*id_?game|.*legacy.*id")
+
+/**
+ * Shows the extension every object the app makes that holds a game's number and its accuracy, right after its
+ * last field is set. The app then draws the coach's accuracy the way it draws its own. Returns what was hooked.
+ */
+context(context: BytecodePatchContext)
+private fun hookAccuracyModels(): List<String> {
+    val models = mutableMapOf<String, Map<String, String>>()
+    context.classDefForEach { classDef ->
+        if (classDef.type.startsWith("Lapp/noam/")) return@classDefForEach
+        val fields = classDef.printedFields()
+        if (fields.keys.any(ACCURACY::matches) && fields.keys.any(GAME_ID::matches)) models[classDef.type] = fields
+    }
+    val hooked = models.filter { (type, _) ->
+        var found = false
+        context.mutableClassDefBy(type).methods.filter { it.name == "<init>" }.forEach { constructor ->
+            val instructions = constructor.implementation?.instructions?.toList() ?: return@forEach
+            val index = instructions.indexOfLast { instruction ->
+                instruction.opcode.name.startsWith("iput") &&
+                    ((instruction as? ReferenceInstruction)?.reference as? FieldReference)?.definingClass == type
+            }
+            // The register that still holds the object, whatever happened to the others.
+            val register = (instructions.getOrNull(index) as? TwoRegisterInstruction)?.registerB ?: return@forEach
+            constructor.addInstructions(
+                index + 1,
+                "invoke-static/range { v$register .. v$register }, $ACCURACIES->entry(Ljava/lang/Object;)V",
+            )
+            found = true
+        }
+        found
+    }
+    val layouts = hooked.entries.joinToString("|") { (type, fields) ->
+        type.substring(1, type.length - 1).replace('/', '.') + ":" + fields.entries.joinToString(",") { "${it.key}=${it.value}" }
+    }
+    context.mutableClassDefBy(ACCURACIES).methods.first { it.name == "layouts" }.returnString(layouts)
+    return hooked.map { (type, fields) -> "$type (${fields.keys.filter(ACCURACY::matches).joinToString()})" }
 }
 
 /** Shows the extension the Home screen's game history before the redesigned Home draws it. */

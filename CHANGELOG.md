@@ -1,3 +1,22 @@
+# [1.19.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.18.0...v1.19.0) (2026-12-22)
+
+### Features
+
+* **Pattern Memory Coach:** see the threat: after your own mistake you play the opponent's best answer
+* **Pattern Memory Coach:** games you were winning and did not win can be played on against Stockfish in three strengths
+* **Pattern Memory Coach:** an opening trainer plays through your own openings, with the answers your opponents gave
+* **Pattern Memory Coach:** a daily plan of about ten minutes with a streak and an optional reminder
+* **Pattern Memory Coach:** a weekly report with a goal, read out loud, and your results by opening and time of day
+* **Pattern Memory Coach:** settings, practice and analysed games can be exported to a file and imported again; games only when they are yours, and the deeper analysis stays
+* **Pattern Memory Coach:** Warum? explains every move, not only mistakes, and also works in chess.com's own reviews of games the coach has analysed
+
+### Bug Fixes
+
+* **Pattern Memory Coach:** moves are written in words ("Springer e5 nach f3") instead of "Sef3"
+* **Pattern Memory Coach:** long explanations are spoken sentence by sentence, start sooner and say on screen when something keeps them silent
+* **Pattern Memory Coach:** the Explain panel of a Stockfish review has the coach's reasons also when chess.com's explanation engine fails
+* **Pattern Memory Coach:** the accuracy goes into the app's own game models, so the game history can show it where it only had the review button
+
 # [1.18.0](https://github.com/Just-a0user/Lichess-Patches/compare/945bb33...v1.18.0) (2026-12-22)
 
 ### Features
