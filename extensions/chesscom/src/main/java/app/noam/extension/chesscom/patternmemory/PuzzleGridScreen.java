@@ -157,11 +157,13 @@ final class PuzzleGridScreen extends CoachUi {
         TextView kind = text(puzzle.motif.label, 14, TEXT);
         kind.setTypeface(Typeface.DEFAULT_BOLD);
         kind.setSingleLine(true);
+        kind.setEllipsize(android.text.TextUtils.TruncateAt.END);
         kind.setPadding(0, dp(8), 0, 0);
         cell.addView(kind, wide());
         TextView detail = text(due ? "Wiederholung" : puzzle.opponent == null ? puzzle.whiteToMove ? "Weiß am Zug"
             : "Schwarz am Zug" : "gegen " + puzzle.opponent, 12.5f, due ? judgmentColor("mistake") : SOFT);
         detail.setSingleLine(true);
+        detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
         cell.addView(detail, wide());
         cell.setContentDescription(puzzle.motif.label + ", " + detail.getText());
         // Drawn and tapped as one thing, not as a board to play on.

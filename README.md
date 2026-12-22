@@ -105,52 +105,65 @@ All of it is switched on and off under **More → Quwi's Patches**.
 
 ## Pattern Memory Coach
 
-Der Coach sucht die Fehler, die du immer wieder machst. Er arbeitet nur mit **fertigen** Partien.
+Der Coach sucht die Fehler, die du immer wieder machst, erklärt sie und macht Puzzles daraus. Er arbeitet nur mit
+**fertigen** Partien.
 
-1. Du öffnest **More → Quwi's Patches → Pattern Memory Coach → Fehlermuster und Puzzles öffnen**. Beim ersten Mal
-   fragt er nach deinem Chess.com-Namen.
+![Puzzle-Raster, erklärter Fehler, Partien mit Genauigkeit und Bildschirmschoner](docs/coach.png)
+
+**[Neueste Version laden (.mpp)](https://github.com/Just-a0user/Lichess-Patches/releases/download/latest-build/ChessCoach-Patches.mpp)**
+und in Morphe Manager importieren.
+
+### So geht's
+
+1. Öffne **More → Quwi's Patches**. Ganz oben steht dein Coach. Deinen Chess.com-Namen holt er sich aus der App; findet
+   er ihn nicht, fragt er einmal danach.
 2. Er lädt deine letzten Partien von Chess.com (die öffentliche Schnittstelle, gesendet wird nur dein Name) und
-   analysiert die neuen, die noch keine Analyse haben, selbst mit Stockfish auf dem Handy oder deinem Computer. Wie
-   viele Partien das sind, tippst du selbst ein (1 bis 500). Jede Partie wird nur einmal analysiert und auf dem Handy
-   gespeichert. Partien aus dem Game Review zählen auch.
-3. Jeder Fehler wird einem Motiv zugeordnet (Figur eingestellt, Gabel, Fesselung, Spieß, Matt verpasst oder
-   zugelassen, Gewinn verpasst, sonst Eröffnung, Mittelspiel oder Endspiel). Die Regeln stehen im Code, es ist kein
-   Sprachmodell beteiligt. Der Bericht zählt sie über alle Partien, zeigt den Trend (die letzten Partien gegen die
-   davor) und die Eröffnungen, in denen du oft patzt.
-4. Aus deinen größten Fehlern entstehen Puzzles. Sie liegen als Kachel **Meine Fehler-Puzzles** im Tab
-   **Taktikaufgaben** und werden auf Chess.coms echtem Puzzle-Brett gespielt, mit dem Zug des Gegners davor wie bei
-   jedem Puzzle. Dein Lichess-Rating ändert sich dadurch nicht. Im Bericht übst du sie auch auf einem eigenen Brett:
-   Dort zählt jeder Zug, der genauso gut ist wie der beste, und du kannst gezielt ein Fehlermuster antippen und üben.
-   Chess.coms Brett kennt nur eine Lösung, deshalb liegen Puzzles mit mehreren guten Zügen nur auf dem eigenen Brett.
-   Falsch gelöste Puzzles kommen nach 1, 3 und 7 Tagen wieder, bis sie sitzen. Auf Anhieb gelöste kommen nicht wieder.
-5. Nach jedem Puzzle kann der Coach mit Stimme erklären, was in deiner Partie schiefging und was der beste Zug war.
-   Du wählst, ob er Ungenauigkeiten, Fehler und Patzer erklärt. Mit dem Patch **Coach voice (Piper)** spricht eine
-   eigene Offline-Stimme, sonst die deutsche Sprachausgabe deines Handys.
-6. Der Bericht zeigt auch, ob deine Fehler an der Uhr liegen: in Zeitnot, bei sofort gespielten oder bei ruhigen Zügen.
+   analysiert die neuen mit Stockfish auf dem Handy oder deinem Computer. Jede Partie wird auf dem Handy gespeichert.
+   Partien aus dem Game Review zählen auch.
+3. Der Bericht zeigt deine häufigsten Fehler, den Trend, deine Eröffnungen und ob du dich in Zeitnot, bei sofort
+   gespielten oder bei ruhigen Zügen vertust.
+
+### Warum war der Zug schlecht?
+
+- Der Coach nennt nicht nur die Taktik (Figur eingestellt, Gabel, Fesselung, Spieß, Matt), sondern auch den Grund
+  dahinter: König in der Mitte, Rochade verpasst oder verspielt, Dame zu früh draußen, Bauernschutz geöffnet, eigene
+  Figuren blockiert, Springer am Rand, König im Endspiel nicht benutzt und mehr. Danach sagt er, was der Gegner jetzt
+  spielt und was der bessere Zug bringt.
+- Die Gründe sind feste Regeln im Code, kein Sprachmodell. Passt keine Regel, sagt er das, statt etwas zu erfinden.
+- In der Partieanalyse öffnet der Knopf **Warum?** unten in der Leiste den Zug auf dem Brett und liest die Erklärung
+  vor. Das geht bei Analysen mit Stockfish.
+- Mit dem Patch **Coach voice (Piper)** spricht eine eigene Offline-Stimme, sonst die deutsche Sprachausgabe des Handys.
+
+### Fehler-Puzzles
+
+- Die Kachel **Meine Fehler-Puzzles** im Tab **Taktikaufgaben** öffnet ein Raster mit kleinen Brettern, sortiert nach
+  „heute wieder dran“ und „neu“ und filterbar nach Fehlerart.
+- Du spielst sie auf dem Brett des Coaches, dort zählt jeder gleich gute Zug, oder auf Chess.coms eigenem Brett.
+- Falsch gelöste kommen nach 1, 3 und 7 Tagen wieder. Dein Lichess-Rating ändert sich nicht.
+
+### Genauigkeit
+
+**Deine Partien** im Bericht zeigt jede analysierte Partie mit ihrer Genauigkeit. Hat Chess.com die Partie selbst
+analysiert, gilt der Wert von Chess.com. Im Spielverlauf der Startseite trägt der Coach seinen Wert dort ein, wo Chess.com
+keinen hat. Das hängt am Aufbau der App-Version; passt er nicht, bleibt die Liste, wie sie war.
 
 ### Nacht-Analyse
 
-Für viele Partien auf einmal: tiefer als sonst, mit allen Kernen des Handys. Du startest sie auf der Einstellungsseite
-des Coaches oder im Bericht. Sie nimmt zuerst neue Partien und rechnet dann ältere gründlicher nach.
+Für alle Partien auf einmal, ohne Limit: tiefer als sonst, mit allen Kernen des Handys. Sie nimmt zuerst neue Partien und
+rechnet dann ältere gründlicher nach. Was in einer Nacht nicht fertig wird, kommt in der nächsten dran.
 
 - **Temperatur:** Vor jeder Stellung schaut sie auf die Akku-Temperatur und Androids eigene Hitzewarnung. Kurz vor deiner
   Grenze (36 bis 42 °C, Standard 40) rechnet sie mit halber Kraft, ab der Grenze macht sie Pause, bis es 4 Grad kühler ist.
 - **Akku:** Standardmäßig läuft sie nur am Ladekabel. Bei wenig Akku macht sie Pause.
 - **Im Hintergrund:** Eine Benachrichtigung zeigt Fortschritt, Temperatur und Restzeit und hat einen Knopf zum Beenden.
   Am Ende kommt das Ergebnis, ohne Ton. Bei einer Root-Installation (Mount) läuft sie nur bei offener App.
-- **Im Vordergrund:** Ein Bildschirmschoner (an- und abschaltbar) zeigt fast schwarz Uhr und Fortschritt und wandert
-  über das Display, damit nichts einbrennt.
+- **Im Vordergrund:** Uhr und Fortschritt fliegen wie das DVD-Logo über einen fast schwarzen Bildschirm, damit nichts
+  einbrennt. Bewegst du das Handy, werden sie langsam, damit du sie lesen kannst. Abschaltbar.
 - Jede fertige Partie wird sofort gespeichert. Während einer Live-Partie gegen einen Menschen macht sie Pause.
 
-Alles ist auf der Einstellungsseite des Coaches einstellbar: Name, automatische Analyse, Anzahl Partien, Zeitkontrollen,
-nur gewertete Partien, Engine (Auto, Handy oder Computer), Tiefe, Threads, Hash, wie streng Fehler gezählt werden, wie
-viele Muster und Puzzles der Bericht zeigt, Trendfenster, Stimme und welche Zugarten sie erklärt, und ob die Analyse nur
-im WLAN oder nur beim Laden läuft. Die gespeicherten Partien lassen sich dort löschen.
-
-Der Coach braucht **Stockfish analysis** und **Lichess Puzzles** aus diesem Bundle (beide kommen automatisch mit). Er
-läuft nie während einer Partie gegen einen Menschen. Die Kernlogik (Motive, Muster, Puzzles, PGN lesen) hat einen
-Selbsttest, der bei jedem Build läuft; die Android-Oberfläche ist im Build kompiliert, aber nicht auf jedem Gerät
-geprüft. Die Stimme im Game Review selbst gibt es noch nicht, dafür fehlt ein Einstieg in Chess.coms Review-Bildschirm.
+Der Coach braucht **Stockfish analysis**, **Lichess Puzzles** und **Arrows in reviews** aus diesem Bundle; sie kommen
+automatisch mit. Er läuft nie während einer Partie gegen einen Menschen. Die Kernlogik hat einen Selbsttest, der bei jedem
+Build läuft. Die Seiten wurden in einer Android-Testumgebung geöffnet, aber nicht auf jedem Gerät geprüft.
 
 ## Fair play
 

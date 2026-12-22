@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 22.12.2026 · Code-Stand: `65dabae` auf `main` (CI grün).
+Stand: 22.12.2026 · Version 1.18.0 auf `main`.
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -13,24 +13,26 @@ Stand: 22.12.2026 · Code-Stand: `65dabae` auf `main` (CI grün).
 - Regeln: Coach nur NACH der Partie, nie Live-Hilfe, kein Hook während einer laufenden Partie.
 
 ## Fertig (auf main, CI grün)
-- Eigener Patch "Pattern Memory Coach", abhängig von Settings-, Stockfish-, Lichess-Puzzles-Patch.
-- Auto-Analyse nicht analysierter Partien mit Stockfish (Handy oder PC), Partien über Chess.com-PubAPI, lokal gespeichert (`pattern_memory_games.json`).
+- Eigener Patch "Pattern Memory Coach", abhängig von Settings-, Stockfish-, Lichess-Puzzles- und Arrows-in-reviews-Patch.
+- Auto-Analyse nicht analysierter Partien mit Stockfish (Handy oder PC), Partien über Chess.com-PubAPI, lokal gespeichert (`pattern_memory_games/`, eine Datei pro Partie; die alte `pattern_memory_games.json` wird beim ersten Laden aufgeteilt).
 - Volle Einstellungsseite (Partienanzahl per Eingabe 1–500, Zeitkontrollen, gewertet, Engine, Tiefe, Threads, Hash, Strenge, Bericht, Puzzle-Anzahl, Trendfenster, WLAN/Laden, Daten löschen).
 - Coach-Puzzles als Kachel "Meine Fehler-Puzzles" im Taktikaufgaben-Menü, lösbar auf Chess.com's echtem Brett.
 - Stimme nach Coach-Puzzles, wählbar welche Zugarten erklärt werden.
 - Open-Source-TTS (20.12.): Patch "Coach voice (Piper)" (`CoachVoicePatch.kt`) mit sherpa-onnx v2.0.4 + Piper Thorsten (medium), Java-Binding in `com/k2fsa/sherpa/onnx`, `PiperVoice.java`, Fallback auf Handy-TTS, Einstellungen für Engine und Tempo. Paket `coach-voice.zip` (130 MB) liegt im Release `voice-assets` (Workflow `voice-package.yml`, Skript `tools/build_voice_zip.py`, SHA-256 im Patch gepinnt).
 - Eröffnungs-Repertoire im Bericht und Trainer-Wahl (Alles / Eröffnungen / Fehler).
+- 1.18.0 (22.12.): Nacht-Analyse ohne Limit (`Overnight*`, `HeatGuard`), DVD-Bildschirmschoner (`Bounce`), eigenes Brett (`BoardView`, `PuzzleScreen`), Puzzle-Raster (`PuzzleGridScreen`), Wiederholung 1/3/7 Tage, "Deine Partien" mit Genauigkeit (`GamesScreen`), Name aus der App (`CoachUser`), strategische Gründe (`Strategy`, `Explainer`), "Warum?" in der Partieanalyse (`ReviewCoach`, `ExplainScreen`), Genauigkeit im Spielverlauf (`Accuracies`, `Printed`), Einstellungen im Chess.com-Stil (`CoachStyle`, `German`).
 - README aufgeräumt. Lokaler Check `PatternMemoryCheck` ALL OK.
 
 ## Offen
-1. **Auf dem Handy testen (Nutzer):** neu patchen mit dem aktuellen `.mpp`. Ungeprüft ist vor allem, ob die Piper-Stimme lädt und spricht. Fehler anhand seiner Screenshots/Logs fixen.
-2. **Coach-Eintrag im "Anschauen"-Tab:** blockiert ohne den Chess.com-APK-Code. Nur angehen, wenn der Nutzer die APK schickt.
-3. **Stimme in Chess.com's eigener Partieanalyse (Katzen-Sprechblasen):** blind nicht machbar (Compose-UI, kein Hook für den aktuellen Zug).
+1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Piper-Stimme.
+2. **Genauigkeit im Spielverlauf:** blind gebaut. Zeigt die Liste nichts, im App-Protokoll nach "Game history entry:" suchen; dort stehen die echten Feldnamen für `Accuracies.fill`.
+3. **Coach-Eintrag im "Anschauen"-Tab:** blockiert ohne den Chess.com-APK-Code. Nur angehen, wenn der Nutzer die APK schickt.
 
 ## Bekannte Grenzen
-- Auf dem Gerät nicht von mir geprüft: Puzzle-Kachel, Coach-Session, Stimme, echtes Partien-Laden, Piper-Stimme.
-- Coach-Puzzles haben genau eine Lösung (Setup-Zug + bester Zug); gleichwertige Alternativzüge zählen als falsch.
-- Toast "Loading explanation engine…" kommt aus dem bestehenden Quwi-Patch (`LocalAnalysisFlow.java:443`), nicht vom Coach.
+- Die Seiten liefen in Robolectric (Android 15), nicht auf einem echten Gerät. Hooks in Chess.coms Code sind ungetestet.
+- Auf Chess.coms Brett hat ein Coach-Puzzle genau eine Lösung; Puzzles mit mehreren guten Zügen gibt es nur auf dem eigenen Brett.
+- "Alle Partien ansehen" (volle Liste) bekommt keine lokale Genauigkeit, nur die Startseite und "Deine Partien".
+- Toast "Loading explanation engine…" kommt aus dem bestehenden Quwi-Patch (`LocalAnalysisFlow.java`), nicht vom Coach.
 
 ## Wichtige Dateien (`E` = `extensions/chesscom/src/main/java/app/noam/extension/chesscom`)
 - Patch: `patches/src/main/kotlin/app/noam/patches/chesscom/patternmemory/PatternMemoryPatch.kt`

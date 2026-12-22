@@ -81,6 +81,11 @@ final class OvernightScreen extends CoachUi {
         toggle.setText("Bildschirmschoner");
         toggle.setTextColor(TEXT);
         toggle.setTextSize(16);
+        toggle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        int[][] states = {new int[]{android.R.attr.state_checked}, new int[]{}};
+        toggle.setThumbTintList(new android.content.res.ColorStateList(states, new int[]{accent, 0xFFD0CFCD}));
+        toggle.setTrackTintList(new android.content.res.ColorStateList(states,
+            new int[]{accent & 0xFFFFFF | 0x80000000, 0x55FFFFFF}));
         toggle.setPadding(dp(16), dp(14), dp(16), dp(14));
         toggle.setChecked(CoachSettings.nightScreensaver());
         toggle.setOnCheckedChangeListener((v, on) -> {

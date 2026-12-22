@@ -1,3 +1,19 @@
+# [1.18.0](https://github.com/Just-a0user/Lichess-Patches/compare/945bb33...main) (2026-12-22)
+
+### Features
+
+* **Pattern Memory Coach:** explains the reason behind a mistake (king in the middle, castling given up, queen out too early ...), what the opponent does with it and what the better move is for
+* **Pattern Memory Coach:** a Warum? button in Game Review's bottom bar explains the move on the board, out loud
+* **Pattern Memory Coach:** the Puzzles tab's tile opens your mistakes as a grid of small boards, played on a board that takes every equally good move; wrong ones come back after 1, 3 and 7 days
+* **Pattern Memory Coach:** every analysed game with its accuracy, also in the Home screen's game history; chess.com's own value wins
+* **Pattern Memory Coach:** an overnight analysis of all your games without a limit, with all cores, a temperature guard, a notification and a screensaver that bounces and slows down when the phone is moved
+* **Pattern Memory Coach:** your name comes from the app
+* **Settings:** drawn like chess.com's own screens, the coach on top and its settings on pages of their own; the main list is in German on a German phone
+
+### Bug Fixes
+
+* **Coach voice:** the download works when Morphe Manager's Java has no certificates, and goes on where it stopped
+
 # [1.17.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.16.9...v1.17.0) (2026-12-07)
 
 ### Features

@@ -657,7 +657,7 @@ public final class SettingsScreen extends ContextWrapper {
         LinearLayout main = card();
         list.addView(main, cardParams());
         String user = CoachSettings.username();
-        main.addView(actionRow("Dein Chess.com-Name", user.isEmpty() ? "Nicht gefunden, bitte eintippen"
+        main.addView(pageRow("Dein Chess.com-Name", user.isEmpty() ? "Nicht gefunden, bitte eintippen"
             : CoachSettings.typedName().isEmpty() ? user + " (automatisch)" : user, this::askCoachName));
         main.addView(divider(16));
         main.addView(switchRow("Automatisch analysieren", "Beim Öffnen kommen neue Partien dazu.",
@@ -671,7 +671,7 @@ public final class SettingsScreen extends ContextWrapper {
         };
         for (String[] target : targets) {
             main.addView(divider(16));
-            main.addView(actionRow(target[0], target[1], () -> open(target[2])));
+            main.addView(pageRow(target[0], target[1], () -> open(target[2])));
         }
 
         list.addView(header("In der App"));
@@ -717,7 +717,7 @@ public final class SettingsScreen extends ContextWrapper {
                 : "Alle Kerne, tiefer, auch im Hintergrund. Am besten am Ladekabel.",
             () -> Overnight.open(Utils.resumedActivity())));
         night.addView(divider(16));
-        night.addView(actionRow("Partien pro Nacht", CoachSettings.nightGames() == 0 ? "Alle, ohne Limit"
+        night.addView(pageRow("Partien pro Nacht", CoachSettings.nightGames() == 0 ? "Alle, ohne Limit"
                 : "Höchstens " + CoachSettings.nightGames(),
             () -> askNumber("Wie viele Partien pro Nacht?", "0 = alle, ohne Limit", CoachSettings.nightGames(),
                 CoachSettings::setNightGames)));
@@ -748,7 +748,7 @@ public final class SettingsScreen extends ContextWrapper {
     private void renderCoachGames() {
         LinearLayout count = card();
         list.addView(count, cardParams());
-        count.addView(actionRow("Partien pro Analyse", CoachSettings.gameCount() + " neue Partien, die neuesten zuerst",
+        count.addView(pageRow("Partien pro Analyse", CoachSettings.gameCount() + " neue Partien, die neuesten zuerst",
             () -> askNumber("Wie viele Partien pro Analyse?", "1 bis " + CoachSettings.MAX_GAMES, CoachSettings.gameCount(),
                 CoachSettings::setGameCount)));
         list.addView(caption("Du tippst die Zahl selbst ein, von 1 bis 500. Auf dem Handy dauert eine Partie etwa "
@@ -1837,6 +1837,23 @@ public final class SettingsScreen extends ContextWrapper {
             texts.addView(detail);
         }
         return texts;
+    }
+
+    /** Something to open or change: white with a chevron, as in the app's own settings. */
+    private View pageRow(String title, String summary, Runnable click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(12), dp(12), dp(12));
+        row.setMinimumHeight(dp(56));
+        row.setBackground(ripple());
+        row.addView(texts(title, summary), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        View chevron = icon("glyph_arrow_chevron_right", TEXT_SECONDARY);
+        if (chevron == null) chevron = text("›", 22, TEXT_SECONDARY);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMarginStart(dp(12));
+        row.addView(chevron, params);
+        row.setOnClickListener(view -> click.run());
+        return row;
     }
 
     private View switchRow(String title, String summary, boolean checked, OnChecked onChecked) {

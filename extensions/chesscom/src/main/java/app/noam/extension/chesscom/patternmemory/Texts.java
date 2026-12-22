@@ -65,6 +65,13 @@ final class Texts {
         return out.toString();
     }
 
+    /** A whole line, "1. e4 e5 2. Nf3", in German letters. */
+    static String line(String moves) {
+        StringBuilder out = new StringBuilder();
+        for (String word : moves.split(" ")) out.append(out.length() > 0 ? " " : "").append(san(word));
+        return out.toString();
+    }
+
     static String trend(int recent, int earlier) {
         if (earlier == 0 && recent == 0) return "";
         if (recent > earlier) return "steigt";

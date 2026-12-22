@@ -85,7 +85,7 @@ final class ReportScreen extends CoachUi {
             for (PatternMiner.OpeningStat o : report.openings) {
                 if (shown++ >= OPENINGS) break;
                 LinearLayout opening = card();
-                row(opening, (o.white ? "Weiß: " : "Schwarz: ") + o.moves, String.format(Locale.GERMAN,
+                row(opening, (o.white ? "Weiß: " : "Schwarz: ") + Texts.line(o.moves), String.format(Locale.GERMAN,
                     "%d Partien (%d Siege, %d Remis, %d Niederlagen), %d Fehler in den ersten 10 Zügen", o.games, o.wins,
                     o.draws, o.losses, o.mistakes), null);
                 if (o.deviations.isEmpty()) continue;
