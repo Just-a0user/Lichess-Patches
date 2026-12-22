@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -32,6 +33,10 @@ public final class Accuracies {
 
     private static final Pattern GAME_ID_NAME = Pattern.compile("(?i)id|.*game_?id|.*id_?game|.*legacy.*id");
 
+    private static final Pattern PRINTED_ID = Pattern.compile("(?i)\\w*id\\w*=(?:\\w+\\([^=()]*=?)?(\\d{6,})");
+
+    /** The last game history the app drew, as names without values. */
+    private static volatile String drawn = "nie gezeichnet";
     private static boolean building, logged;
     /** The classes with an accuracy that have come by, for the log. */
     private static final Set<String> SEEN = Collections.synchronizedSet(new HashSet<>());
@@ -115,6 +120,8 @@ public final class Accuracies {
             build(store);
             Map<String, Field> fields = Printed.fields(game);
             if (fields == null) return;
+            String name = game.getClass().getName();
+            if (SEEN.add(name)) Utils.log("Accuracy model: " + name + " " + fields.keySet());
             Local local = null;
             for (Map.Entry<String, Field> field : fields.entrySet()) {
                 if (!GAME_ID_NAME.matcher(field.getKey()).matches()) continue;
@@ -122,9 +129,12 @@ public final class Accuracies {
                 if (number.find()) local = local(store, number.group());
                 if (local != null) break;
             }
+            // No field of its own for the number: a part of it may print one, "game=Game(id=123456789".
+            if (local == null) {
+                Matcher printed = PRINTED_ID.matcher(String.valueOf(game));
+                while (local == null && printed.find()) local = local(store, printed.group(1));
+            }
             boolean filled = local != null && fill(game, local, 1);
-            String name = game.getClass().getName();
-            if (SEEN.add(name)) Utils.log("Accuracy model: " + name + " " + fields.keySet());
             if (filled && SEEN.add(name + "+")) Utils.log("Accuracy model: the coach's value went into " + name);
         } catch (Throwable t) {
             if (SEEN.add("failed")) Utils.logError("A game's accuracy could not be filled in", t);
@@ -140,18 +150,20 @@ public final class Accuracies {
             if (store == null) return;
             build(store);
             int[] count = new int[2];
-            for (Field field : section.getClass().getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || !List.class.isAssignableFrom(field.getType())) continue;
-                field.setAccessible(true);
-                List<?> items = (List<?>) field.get(section);
-                if (items == null) continue;
+            List<List<?>> lists = new ArrayList<>();
+            lists(section, 3, lists);
+            Object example = null;
+            for (List<?> items : lists) {
                 for (Object item : items) {
                     if (item == null) continue;
+                    if (example == null) example = item;
                     count[0]++;
                     if (fill(item, store)) count[1]++;
                 }
                 if (!logged && !items.isEmpty()) describe(items.get(0));
             }
+            drawn = count[0] + " Partien, " + count[1] + " gefüllt\n"
+                + (example == null ? shape(section, 3) : shape(example, 3));
             if (!logged && count[0] > 0) {
                 logged = true;
                 Utils.log("Game history: " + count[0] + " games, accuracy added to " + count[1]);
@@ -159,6 +171,75 @@ public final class Accuracies {
         } catch (Throwable t) {
             Utils.logError("The game history's accuracy failed", t);
         }
+    }
+
+    /** Every list in the object or in a part of it. */
+    private static void lists(Object owner, int depth, List<List<?>> out) throws IllegalAccessException {
+        for (Field field : parts(owner)) {
+            Object value = field.get(owner);
+            if (value instanceof List) out.add((List<?>) value);
+            else if (depth > 1 && isPart(value)) lists(value, depth - 1, out);
+        }
+    }
+
+    private static List<Field> parts(Object owner) {
+        List<Field> fields = new ArrayList<>();
+        for (Field field : owner.getClass().getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
+            try {
+                field.setAccessible(true);
+                fields.add(field);
+            } catch (RuntimeException e) {
+                // The system keeps this one to itself.
+            }
+        }
+        return fields;
+    }
+
+    /** An object of the app's own that can hold more, not a value, a list or something of the system. */
+    private static boolean isPart(Object value) {
+        if (value == null || value instanceof Enum || value instanceof Iterable || value instanceof Map
+            || value.getClass().isArray()) return false;
+        String name = value.getClass().getName();
+        return !name.startsWith("java.") && !name.startsWith("android.") && !name.startsWith("androidx.")
+            && !name.startsWith("kotlin.") && !name.startsWith("kotlinx.");
+    }
+
+    /** What kind of object it is and what is in it: names, types and whether something is there, never a value. */
+    private static String shape(Object object, int depth) {
+        StringBuilder out = new StringBuilder(object.getClass().getName()).append(" {");
+        Matcher names = Pattern.compile("(\\w+)(=null\\b|[=(])").matcher(String.valueOf(object));
+        StringBuilder printed = new StringBuilder();
+        while (names.find() && printed.length() < 1500) {
+            printed.append(names.group(1)).append(names.group(2).equals("=null") ? "=null " : " ");
+        }
+        out.append(printed).append('}');
+        for (Field field : parts(object)) {
+            try {
+                Object value = field.get(object);
+                out.append("\n  ").append(field.getName()).append(": ").append(field.getType().getName())
+                    .append(value == null ? " = null" : " = " + value.getClass().getName());
+                if (depth > 1 && isPart(value) && out.length() < 6000) {
+                    out.append("\n  -> ").append(shape(value, depth - 1).replace("\n", "\n  "));
+                }
+            } catch (IllegalAccessException e) {
+                // Not readable.
+            }
+        }
+        return out.toString();
+    }
+
+    /** What the patch and the app gave the coach to work with, to send when the accuracy does not show. */
+    public static String diagnosis() {
+        SharedPreferences store = store();
+        StringBuilder out = new StringBuilder("Genauigkeit im Spielverlauf\n");
+        out.append("an: ").append(CoachSettings.historyAccuracy()).append(", bekannt: ")
+            .append(store == null ? 0 : store.getAll().size()).append('\n');
+        out.append("Klassen: ").append(layouts().isEmpty() ? "keine" : layouts().replace("|", "\n  ")).append('\n');
+        synchronized (SEEN) {
+            out.append("gesehen: ").append(SEEN).append('\n');
+        }
+        return out.append("Spielverlauf: ").append(drawn).toString();
     }
 
     /** The names a history entry prints, without its values, for a bug report. */
@@ -179,7 +260,8 @@ public final class Accuracies {
 
     private static boolean fill(Object object, Local local, int depth) throws Exception {
         Map<String, Field> fields = Printed.fields(object);
-        if (fields == null) return false;
+        // Without names nothing here is touched, but a part of it may still have them.
+        if (fields == null) fields = Collections.emptyMap();
         Field white = null, black = null, both = null;
         boolean userWhite = CoachSettings.username().equalsIgnoreCase(local.whiteName);
         for (Map.Entry<String, Field> entry : fields.entrySet()) {
@@ -212,10 +294,9 @@ public final class Accuracies {
             return true;
         }
         if (depth <= 1) return false;
-        for (Field field : fields.values()) {
+        for (Field field : parts(object)) {
             Object value = field.get(object);
-            if (value == null || value instanceof CharSequence || value instanceof Number || value instanceof Enum
-                || value instanceof Boolean || value instanceof Iterable || value instanceof Map) continue;
+            if (!isPart(value)) continue;
             if (fill(value, local, depth - 1)) return true;
         }
         return false;

@@ -33,6 +33,7 @@ public final class PatternMemoryCheck {
         printed();
         words();
         trainers();
+        repeated();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
@@ -408,6 +409,49 @@ public final class PatternMemoryCheck {
         }
         game.id = CoachGame.key(game);
         return game;
+    }
+
+    private static CoachGame slip(int n, String move, int base, String... moves) {
+        CoachGame game = game(n, true, "0-1", "2026.12." + (10 + n % 10), moves);
+        game.baseSeconds = base;
+        for (CoachPly ply : game.plies) {
+            if (!ply.white || !ply.uci.equals(move)) continue;
+            ply.judgment = "blunder";
+            ply.bestMove = "d2d4";
+            ply.scoreAfter = -4f;
+        }
+        return game;
+    }
+
+    private static void repeated() {
+        String[] knight = {"e2e4", "e7e5", "g1f3", "d7d6", "f3g5", "d8g5"};
+        CoachGame once = slip(1, "f3g5", 60, knight);
+        PatternMiner.Options options = new PatternMiner.Options();
+        options.repeatedClasses = Repeated.BULLET;
+        PatternMiner.Report report = PatternMiner.mine(Arrays.asList(once), "me", options);
+        check("a slip in bullet is left out", report.puzzles.isEmpty() && report.patterns.isEmpty() && report.slips == 1
+            && report.mistakes == 1);
+        once.baseSeconds = 600;
+        check("the same slip in rapid counts", PatternMiner.mine(Arrays.asList(once), "me", options).puzzles.size() == 1);
+        once.baseSeconds = 60;
+        CoachGame again = slip(2, "f3g5", 60, knight);
+        check("the same position twice is a habit", PatternMiner.mine(Arrays.asList(once, again), "me", options).slips == 0);
+        CoachGame b = slip(3, "f3g5", 60, "e2e4", "e7e6", "g1f3", "a7a6", "f3g5", "d8g5");
+        check("a kind needs enough games", PatternMiner.mine(Arrays.asList(once, b), "me", options).slips == 2);
+        options.repeatedTimes = 2;
+        check("the same kind in two games", PatternMiner.mine(Arrays.asList(once, b), "me", options).slips == 0);
+        check("threats follow", Threats.of(Arrays.asList(once), "me", new Repeated(Arrays.asList(once), "me",
+            Repeated.BULLET, 3)).isEmpty());
+        CoachGame timed = game(4, true, "1-0", "2026.12.01", "e2e4");
+        timed.baseSeconds = 120;
+        timed.incrementSeconds = 1;
+        check("2|1 is bullet", Repeated.timeClass(timed) == Repeated.BULLET);
+        timed.baseSeconds = 180;
+        check("3|1 is blitz", Repeated.timeClass(timed) == Repeated.BLITZ);
+
+        String pgn = "[White \"Me\"]\n[Black \"Opp\"]\n[SetUp \"1\"]\n[FEN \"" + FenReplay.START + "\"]\n\n1. e4 e5 2. Nf3 d6 3. Ng5 Qxg5 0-1";
+        check("the normal start may be named", PgnMoves.sans(pgn) != null && PgnMoves.sans(pgn).size() == 6);
+        check("another start is not read", PgnMoves.sans("[FEN \"4k3/8/8/8/8/8/8/4K3 w - - 0 1\"]\n\n1. Kd1 *") == null);
     }
 
     private static void trainers() {

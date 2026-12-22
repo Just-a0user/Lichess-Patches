@@ -21,6 +21,10 @@ final class Threats {
 
     /** The newest games first; only answers that do something you can see (a capture, a check, an attack). */
     static List<Puzzle> of(List<CoachGame> games, String user) {
+        return of(games, user, new Repeated(games, user, 0, 0));
+    }
+
+    static List<Puzzle> of(List<CoachGame> games, String user, Repeated repeated) {
         List<CoachGame> newest = new ArrayList<>(games);
         newest.sort((a, b) -> (b.date == null ? "" : b.date).compareTo(a.date == null ? "" : a.date));
         List<Puzzle> threats = new ArrayList<>();
@@ -30,7 +34,8 @@ final class Threats {
             Boolean white = PatternMiner.sideOf(game, user);
             if (white == null) continue;
             for (CoachPly ply : game.plies) {
-                if (ply.white != white || !ply.isMistake() || ply.lineAfter.isEmpty()) continue;
+                if (ply.white != white || !ply.isMistake() || ply.lineAfter.isEmpty()
+                    || !repeated.counts(game, ply, Motifs.classify(ply))) continue;
                 Puzzle threat = threat(game, ply);
                 if (threat != null && seen.add(threat.fen)) threats.add(threat);
             }

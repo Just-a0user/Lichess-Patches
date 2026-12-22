@@ -50,6 +50,29 @@ public final class GameFetcher {
         /** chess.com's own accuracy, NaN when it has not reviewed the game. */
         public float chesscomWhite = Float.NaN, chesscomBlack = Float.NaN;
 
+        /** Any finished game's PGN; null when it cannot be replayed from the normal position. */
+        public static Raw of(String pgn, String link) {
+            List<String> sans = PgnMoves.sans(pgn);
+            if (sans == null || sans.isEmpty()) return null;
+            List<String> uci = San.uci(FenReplay.START, sans);
+            if (uci.size() != sans.size()) return null;
+            Raw raw = new Raw();
+            raw.link = link != null ? link : PgnMoves.header(pgn, "Link");
+            raw.white = PgnMoves.header(pgn, "White");
+            raw.black = PgnMoves.header(pgn, "Black");
+            raw.date = PgnMoves.header(pgn, "Date");
+            raw.result = PgnMoves.header(pgn, "Result");
+            raw.opening = PgnMoves.opening(PgnMoves.header(pgn, "ECOUrl"));
+            raw.uci = uci;
+            int[] control = PgnMoves.timeControl(PgnMoves.header(pgn, "TimeControl"));
+            raw.clocks = PgnMoves.clocks(pgn, uci.size());
+            if (!raw.clocks.isEmpty()) {
+                raw.baseSeconds = control[0];
+                raw.incrementSeconds = control[1];
+            }
+            return raw;
+        }
+
         /** An analysed game as it came in, to analyse it again. */
         public static Raw of(CoachGame game) {
             Raw raw = new Raw();

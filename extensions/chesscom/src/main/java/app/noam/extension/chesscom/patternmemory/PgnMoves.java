@@ -61,7 +61,10 @@ public final class PgnMoves {
         if (pgn == null) return null;
         String variant = header(pgn, "Variant");
         if (variant != null && !variant.equalsIgnoreCase("Standard") && !variant.equalsIgnoreCase("Chess")) return null;
-        if (header(pgn, "FEN") != null || "1".equals(header(pgn, "SetUp"))) return null;
+        String fen = header(pgn, "FEN");
+        // Some PGNs name the normal position too.
+        if (fen != null ? !fen.startsWith(FenReplay.START.substring(0, FenReplay.START.indexOf(' ') + 7))
+            : "1".equals(header(pgn, "SetUp"))) return null;
 
         StringBuilder text = new StringBuilder();
         for (String line : pgn.split("\n")) {

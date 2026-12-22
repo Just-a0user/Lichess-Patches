@@ -54,6 +54,7 @@ import app.noam.extension.chesscom.discord.DiscordAuth;
 import app.noam.extension.chesscom.discord.DiscordPresence;
 import app.noam.extension.chesscom.discord.DiscordSettings;
 import app.noam.extension.chesscom.gamereview.GameReview;
+import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.patternmemory.Backup;
 import app.noam.extension.chesscom.patternmemory.CoachSettings;
 import app.noam.extension.chesscom.patternmemory.DayReminder;
@@ -665,7 +666,7 @@ public final class SettingsScreen extends ContextWrapper {
         main.addView(switchRow("Automatisch analysieren", "Beim Öffnen kommen neue Partien dazu.",
             CoachSettings.autoAnalyze(), CoachSettings::setAutoAnalyze));
         String[][] targets = {
-            {"Welche Partien", "Anzahl, Zeitkontrollen, gewertet", Features.PAGE_COACH_GAMES},
+            {"Welche Partien", "Anzahl, Zeitkontrollen, nur wiederholte Fehler", Features.PAGE_COACH_GAMES},
             {"Engine und Tiefe", "Handy oder Computer, wie gründlich, wie streng", Features.PAGE_COACH_ENGINE},
             {"Nacht-Analyse", "Temperatur, Ladekabel, Bildschirmschoner", Features.PAGE_COACH_NIGHT},
             {"Puzzles und Stimme", "Wie viele, welche, und was der Coach erklärt", Features.PAGE_COACH_PUZZLES},
@@ -686,6 +687,14 @@ public final class SettingsScreen extends ContextWrapper {
         app.addView(switchRow("Genauigkeit im Spielverlauf",
             "Von Stockfish, wo Chess.com keinen eigenen Wert hat.",
             CoachSettings.historyAccuracy(), CoachSettings::setHistoryAccuracy));
+        app.addView(divider(16));
+        app.addView(actionRow("Genauigkeit fehlt? Diagnose kopieren",
+            "Öffne erst die Startseite, dann tipp hier. Ohne Namen und Partien.", () -> {
+                android.content.ClipboardManager clipboard =
+                    (android.content.ClipboardManager) getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Coach", Accuracies.diagnosis()));
+                Utils.toast("Kopiert. Schick den Text an den Entwickler.");
+            }));
 
         list.addView(header("Akku und Daten"));
         LinearLayout saving = card();
@@ -777,6 +786,23 @@ public final class SettingsScreen extends ContextWrapper {
         classes.addView(divider(16));
         classes.addView(switchRow("Nur gewertete Partien", null, CoachSettings.ratedOnly(),
             CoachSettings::setRatedOnly));
+
+        list.addView(header("Nur wiederholte Fehler zeigen"));
+        LinearLayout repeated = card();
+        list.addView(repeated, cardParams());
+        for (int i = 0; i < bits.length; i++) {
+            int bit = bits[i];
+            if (i > 0) repeated.addView(divider(16));
+            repeated.addView(switchRow(names[i], null, (CoachSettings.repeatedClasses() & bit) != 0,
+                checked -> CoachSettings.setRepeatedClass(bit, checked)));
+        }
+        list.addView(caption("Wo das an ist, lässt der Coach einmalige Ausrutscher weg: bei Fehlermustern, Puzzles und "
+            + "Drohungen. Es zählt nur, was du immer wieder falsch machst."));
+        list.addView(header("Ab wann gilt ein Fehler als wiederholt?"));
+        list.addView(segments(new String[]{"2 Partien", "3 Partien", "5 Partien"}, CoachSettings.repeatedTimesIndex(),
+            CoachSettings::setRepeatedTimesIndex), cardParams());
+        list.addView(caption("Die gleiche Fehlerart in so vielen deiner letzten 30 Partien. Der gleiche Fehler in genau der "
+            + "gleichen Stellung zählt schon ab zwei Partien."));
     }
 
     private void renderCoachEngine() {

@@ -1,3 +1,16 @@
+# [1.20.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.19.0...v1.20.0) (2026-12-22)
+
+### Features
+
+* **Pattern Memory Coach:** per time control, only mistakes you repeat can be shown; on for bullet, with 2, 3 or 5 games as the limit
+* **Pattern Memory Coach:** Warum? analyses a game the coach does not know yet on the spot instead of refusing
+* **Pattern Memory Coach:** a diagnosis to copy when the accuracy does not show in the game history
+
+### Bug Fixes
+
+* **Pattern Memory Coach:** Warum? knows which game a review by chess.com shows, also at the start and in side lines
+* **Pattern Memory Coach:** the accuracy also reaches game history entries that keep the game's number in a part of their own
+
 # [1.19.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.18.0...v1.19.0) (2026-12-22)
 
 ### Features

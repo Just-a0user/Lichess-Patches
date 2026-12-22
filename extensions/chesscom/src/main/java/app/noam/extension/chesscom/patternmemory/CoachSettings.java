@@ -19,7 +19,8 @@ public final class CoachSettings {
     public static final double[] SENSITIVITY = {0.8, 1.0, 1.4};
 
     /** Time classes as bits. */
-    public static final int BULLET = 1, BLITZ = 2, RAPID = 4, DAILY = 8;
+    public static final int BULLET = Repeated.BULLET, BLITZ = Repeated.BLITZ, RAPID = Repeated.RAPID,
+        DAILY = Repeated.DAILY;
 
     private static final String USER = "coach_user";
     private static final String AUTO = "coach_auto";
@@ -100,6 +101,27 @@ public final class CoachSettings {
     public static void setTimeClass(int bit, boolean on) {
         int now = timeClasses();
         putInt(CLASSES, on ? now | bit : now & ~bit);
+    }
+
+    /** The time controls in which a mistake only counts when you repeat it; in bullet everybody slips. */
+    public static int repeatedClasses() {
+        return integer("coach_repeated_classes", BULLET);
+    }
+
+    public static void setRepeatedClass(int bit, boolean on) {
+        int now = repeatedClasses();
+        putInt("coach_repeated_classes", on ? now | bit : now & ~bit);
+    }
+
+    /** In how many of the latest games a kind of mistake has to be to count as repeated. */
+    public static final int[] REPEATED_TIMES = {2, 3, 5};
+
+    public static int repeatedTimesIndex() {
+        return indexOf(REPEATED_TIMES, integer("coach_repeated_times", 3), 1);
+    }
+
+    public static void setRepeatedTimesIndex(int index) {
+        putInt("coach_repeated_times", REPEATED_TIMES[clamp(index, REPEATED_TIMES.length)]);
     }
 
     public static boolean ratedOnly() {
@@ -476,6 +498,8 @@ public final class CoachSettings {
         options.puzzleLimit = puzzleCount();
         options.inaccuracyPuzzles = inaccuracyPuzzles();
         options.trainer = trainer();
+        options.repeatedClasses = repeatedClasses();
+        options.repeatedTimes = REPEATED_TIMES[repeatedTimesIndex()];
         return options;
     }
 

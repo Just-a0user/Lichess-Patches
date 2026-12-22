@@ -49,6 +49,19 @@ public final class CoachBridge {
         return LichessMath.accuracy(game);
     }
 
+    /** The PGN and address of the game the review screen asked for last, whoever reviews it. */
+    private static volatile String[] requested;
+
+    static void requested(String pgn, String link) {
+        if (pgn != null && !pgn.isEmpty()) requested = new String[]{pgn, link};
+    }
+
+    /** The game the review screen shows, not analysed; null when it is not known or does not start normally. */
+    public static app.noam.extension.chesscom.patternmemory.GameFetcher.Raw requestedGame() {
+        String[] game = requested;
+        return game == null ? null : app.noam.extension.chesscom.patternmemory.GameFetcher.Raw.of(game[0], game[1]);
+    }
+
     /** The review on screen, when it was made on this phone or the computer. */
     private static volatile ReviewData open;
 

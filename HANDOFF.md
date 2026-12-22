@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 22.12.2026 · Version 1.19.0 auf `main`.
+Stand: 22.12.2026 · Version 1.20.0 auf `main`.
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -25,10 +25,11 @@ Stand: 22.12.2026 · Version 1.19.0 auf `main`.
 - README aufgeräumt. Lokaler Check `PatternMemoryCheck` ALL OK.
 
 - 1.19.0 (22.12.): Tagesplan (`DayPlan`, `Practice`, `DayScreen`, `DayReminder`), Drohungen (`Threats`), Weiterspielen (`WonGames`, `PlayOnScreen`), Eröffnungs-Trainer (`Repertoire`, `OpeningScreen`), Wochenbericht und Gegner-Muster (`Week`, `Habits`, `InsightScreen`), Sicherung (`Backup`), Züge in Worten (`Texts.move`), Stimme satzweise.
+- 1.20.0 (22.12.): Filter "nur wiederholte Fehler" je Zeitkontrolle (`Repeated`), "Warum?" analysiert unbekannte Partien sofort (`GameReviewExtension.noteReview` → `CoachBridge.requestedGame` → `ReviewCoach`), Diagnose für die Genauigkeit (`Accuracies.diagnosis`).
 
 ## Offen
 1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Piper-Stimme.
-2. **Genauigkeit im Spielverlauf:** blind gebaut. In 1.18.0 ohne Wirkung auf dem Gerät. Ab 1.19.0 füllt `hookAccuracyModels` die Datenklassen der App; im Patch-Log steht "the accuracy goes into …", im App-Protokoll "Accuracy model: …". Zeigt die Liste nichts, im App-Protokoll nach "Game history entry:" suchen; dort stehen die echten Feldnamen für `Accuracies.fill`.
+2. **Genauigkeit im Spielverlauf:** blind gebaut. In 1.18.0 und 1.19.0 ohne Wirkung auf dem Gerät. Ab 1.19.0 füllt `hookAccuracyModels` die Datenklassen der App; im Patch-Log steht "the accuracy goes into …", im App-Protokoll "Accuracy model: …". Zeigt die Liste nichts, im App-Protokoll nach "Game history entry:" suchen; dort stehen die echten Feldnamen für `Accuracies.fill`.
 3. **Coach-Eintrag im "Anschauen"-Tab:** blockiert ohne den Chess.com-APK-Code. Nur angehen, wenn der Nutzer die APK schickt.
 
 ## Bekannte Grenzen

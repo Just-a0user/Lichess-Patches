@@ -1,16 +1,23 @@
 package app.noam.extension.chesscom.patternmemory;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.board.BoardViews;
+import app.noam.extension.chesscom.gamereview.CoachAnalyzer;
 import app.noam.extension.chesscom.gamereview.CoachBridge;
 import app.noam.extension.chesscom.stockfish.Analysis;
 import kotlin.jvm.functions.Function0;
@@ -97,28 +104,94 @@ public final class ReviewCoach {
             ExplainScreen.showMove(activity, game, ply.index);
             return;
         }
-        // A review chess.com made itself: the coach may still have analysed the same game on its own.
+        // A review chess.com made itself: the coach may have analysed the game on its own, else it does so now.
         String shown = shownPosition(activity.getWindow().getDecorView());
         new Thread(() -> {
-            CoachGame stored = null;
-            CoachPly found = null;
             try {
-                if (shown != null) {
-                    stored = stored(CoachBridge.allGames(activity), shown);
-                    if (stored != null) found = after(stored, shown);
-                }
+                GameFetcher.Raw raw = CoachBridge.requestedGame();
+                List<CoachGame> games = CoachBridge.allGames(activity);
+                CoachGame known = raw != null ? same(games, raw) : shown == null ? null : stored(games, shown);
+                activity.runOnUiThread(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    if (known != null) open(activity, known, shown);
+                    else if (raw != null) analyse(activity, raw, shown);
+                    else Utils.toast("Diese Partie kann der Coach nicht lesen. Er kann nur normales Schach.");
+                });
             } catch (Throwable t) {
                 Utils.logError("The coach's games could not be searched", t);
             }
-            CoachGame open = stored;
-            CoachPly move = found;
-            activity.runOnUiThread(() -> {
-                if (activity.isFinishing() || activity.isDestroyed()) return;
-                if (move != null) ExplainScreen.showMove(activity, open, move.index);
-                else Utils.toast("Diese Stellung kennt der Coach nicht. Geh ein paar Züge weiter oder analysier die Partie "
-                    + "zuerst mit dem Coach.");
-            });
         }, "coach-why").start();
+    }
+
+    /** At the move on the board; at the start, in a side line or without a board at the game's first mistake. */
+    private static void open(Activity activity, CoachGame game, String shown) {
+        CoachPly ply = shown == null ? null : after(game, shown);
+        if (ply != null) {
+            ExplainScreen.showMove(activity, game, ply.index);
+            return;
+        }
+        List<CoachPly> mistakes = Explained.mistakes(game);
+        ExplainScreen.showMove(activity, game, mistakes.isEmpty() ? 0 : mistakes.get(0).index);
+    }
+
+    /** The same game among the coach's, by chess.com's number or by its moves. */
+    static CoachGame same(List<CoachGame> games, GameFetcher.Raw raw) {
+        String key = CoachGame.key(raw.link, String.join(" ", raw.uci));
+        for (CoachGame game : games) if (CoachGame.key(game).equals(key)) return game;
+        // One side may lack the address.
+        for (CoachGame game : games) {
+            if (game.plies.size() != raw.uci.size()) continue;
+            boolean equal = true;
+            for (int i = 0; equal && i < raw.uci.size(); i++) equal = raw.uci.get(i).equals(game.plies.get(i).uci);
+            if (equal && (raw.white == null || raw.white.equalsIgnoreCase(game.white))) return game;
+        }
+        return null;
+    }
+
+    private static void analyse(Activity activity, GameFetcher.Raw raw, String shown) {
+        if (!CoachAnalyzer.engineAvailable()) {
+            Utils.toast("Dafür brauchst du den Patch \"Stockfish analysis\".");
+            return;
+        }
+        AtomicBoolean cancel = new AtomicBoolean();
+        AlertDialog loading = new AlertDialog.Builder(activity).setTitle("Coach")
+            .setMessage("Ich schaue mir die Partie einmal an …").setCancelable(false)
+            .setNegativeButton("Abbrechen", (d, w) -> cancel.set(true)).show();
+        loading.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        new Thread(() -> {
+            String problem = null;
+            CoachGame game = null;
+            try {
+                CoachAnalyzer.Outcome outcome = CoachAnalyzer.analyse(activity.getApplicationContext(),
+                    Collections.singletonList(raw), new CoachAnalyzer.Listener() {
+                        @Override
+                        public void progress(int number, int numbers, int ply, int plies) {
+                            activity.runOnUiThread(() -> loading.setMessage("Ich schaue mir die Partie einmal an … "
+                                + 100 * (ply - 1) / plies + " %"));
+                        }
+
+                        @Override
+                        public boolean cancelled() {
+                            return cancel.get();
+                        }
+                    });
+                problem = outcome.problem;
+                if (outcome.analysed > 0) game = same(CoachStore.load(activity), raw);
+            } catch (Throwable t) {
+                Utils.logError("The game could not be analysed for the coach", t);
+            }
+            CoachGame done = game;
+            String text = problem != null ? problem : "Die Partie ließ sich nicht analysieren.";
+            activity.runOnUiThread(() -> {
+                try {
+                    loading.dismiss();
+                } catch (RuntimeException ignored) {
+                    // The screen is gone already.
+                }
+                if (cancel.get() || activity.isFinishing() || activity.isDestroyed()) return;
+                if (done != null) open(activity, done, shown); else Utils.toast(text);
+            });
+        }, "coach-why-analysis").start();
     }
 
     /** The only one of your games with this position; null when several have it, as early in an opening. */
@@ -163,12 +236,35 @@ public final class ReviewCoach {
         return fields.length < 2 ? fen : fields[0] + ' ' + fields[1];
     }
 
+    /** Looks for the position in the board's own fields, for a board whose getter was renamed. */
+    private static String fenIn(Object owner, Class<?> from, int depth) {
+        for (Class<?> type = from; type != null && !type.getName().startsWith("android.") && !type.getName().startsWith("java.");
+             type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(owner);
+                    if (value == null || value instanceof View || value instanceof CharSequence || value instanceof Number
+                        || value instanceof Iterable || value.getClass().isArray()) continue;
+                    String fen = Analysis.fen(value);
+                    if (fen == null && depth > 1) fen = fenIn(value, value.getClass(), depth - 1);
+                    if (fen != null) return fen;
+                } catch (IllegalAccessException | RuntimeException e) {
+                    // Not readable: the next one.
+                }
+            }
+        }
+        return null;
+    }
+
     private static String shownPosition(View view) {
         if (view.getVisibility() != View.VISIBLE) return null;
         for (Class<?> type = view.getClass(); type != null && type != View.class; type = type.getSuperclass()) {
             if (!BoardViews.CHESS_BOARD_VIEW.equals(type.getName()) && !BoardViews.V2_BOARD.equals(type.getName())) continue;
             Object position = BoardViews.position(view);
-            return position == null ? null : Analysis.fen(position);
+            String fen = position == null ? null : Analysis.fen(position);
+            return fen != null ? fen : fenIn(view, type, 3);
         }
         if (!(view instanceof ViewGroup)) return null;
         ViewGroup group = (ViewGroup) view;

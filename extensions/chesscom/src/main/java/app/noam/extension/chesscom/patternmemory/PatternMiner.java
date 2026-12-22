@@ -30,6 +30,9 @@ public final class PatternMiner {
         public int puzzleLimit = PUZZLE_LIMIT;
         /** Inaccuracies become puzzles too, not only mistakes and blunders. */
         public boolean inaccuracyPuzzles;
+        /** The time controls in which only repeated mistakes count, and how often is repeated; see {@link Repeated}. */
+        public int repeatedClasses;
+        public int repeatedTimes = 3;
         /** Which trainer the puzzles come from: all of them, the openings, or the mistakes after the opening. */
         public int trainer = TRAINER_ALL;
     }
@@ -78,6 +81,8 @@ public final class PatternMiner {
         public int games;
         public int moves;
         public int mistakes;
+        /** Mistakes left out because they happened only once. */
+        public int slips;
         public final List<Pattern> patterns = new ArrayList<>();
         public final List<OpeningStat> openings = new ArrayList<>();
         public final List<Puzzle> puzzles = new ArrayList<>();
@@ -124,6 +129,7 @@ public final class PatternMiner {
         Set<String> seenFens = new HashSet<>();
         List<Puzzle> puzzles = new ArrayList<>();
 
+        Repeated repeated = new Repeated(games, user, options.repeatedClasses, options.repeatedTimes);
         int gameIndex = 0;
         int total = games.size();
         for (CoachGame game : games) {
@@ -164,6 +170,10 @@ public final class PatternMiner {
                 if (ply.index < OPENING_PLIES && opening != null) opening.mistakes++;
 
                 Motifs.Result why = Motifs.classify(ply);
+                if (!repeated.counts(game, ply, why)) {
+                    report.slips++;
+                    continue;
+                }
                 if (!deviated && opening != null && ply.index < OPENING_PLIES && ply.bestMove != null
                     && !ply.bestMove.equals(ply.uci)) {
                     deviated = true;

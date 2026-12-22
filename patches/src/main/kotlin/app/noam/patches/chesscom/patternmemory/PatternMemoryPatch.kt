@@ -240,19 +240,19 @@ private fun ClassDef.printedFields(): Map<String, String> {
 
 private val LABEL = Regex("""(?:^|[ (])(\w+)=$""")
 private val ACCURACY = Regex("(?i).*(accurac|caps).*")
-private val GAME_ID = Regex("(?i)id|.*game_?id|.*id_?game|.*legacy.*id")
 
 /**
- * Shows the extension every object the app makes that holds a game's number and its accuracy, right after its
- * last field is set. The app then draws the coach's accuracy the way it draws its own. Returns what was hooked.
+ * Shows the extension every object the app makes that holds an accuracy, right after its last field is set; the
+ * extension only fills in a game it knows. The app then draws the coach's accuracy the way it draws its own. Returns what was hooked.
  */
 context(context: BytecodePatchContext)
 private fun hookAccuracyModels(): List<String> {
     val models = mutableMapOf<String, Map<String, String>>()
     context.classDefForEach { classDef ->
-        if (classDef.type.startsWith("Lapp/noam/")) return@classDefForEach
+        // The review engine's own classes carry no game number and print whole analyses.
+        if (classDef.type.startsWith("Lapp/noam/") || classDef.type.startsWith("Lcom/chess/compengine/")) return@classDefForEach
         val fields = classDef.printedFields()
-        if (fields.keys.any(ACCURACY::matches) && fields.keys.any(GAME_ID::matches)) models[classDef.type] = fields
+        if (fields.keys.any(ACCURACY::matches)) models[classDef.type] = fields
     }
     val hooked = models.filter { (type, _) ->
         var found = false

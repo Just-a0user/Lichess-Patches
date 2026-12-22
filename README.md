@@ -132,6 +132,10 @@ neue Versionen selbst. Danach Chess.com neu patchen. Ohne Quelle geht auch die
 3. Der Bericht zeigt deine häufigsten Fehler, den Trend, deine Eröffnungen und ob du dich in Zeitnot, bei sofort
    gespielten oder bei ruhigen Zügen vertust.
 
+**Nur wiederholte Fehler:** Unter **Welche Partien** stellst du für jede Zeitkontrolle ein, ob einmalige Ausrutscher
+wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in mindestens 3 deiner letzten 30 Partien
+(einstellbar) oder der gleiche Fehler in genau der gleichen Stellung.
+
 ### Warum war der Zug schlecht?
 
 - Der Coach nennt nicht nur die Taktik (Figur eingestellt, Gabel, Fesselung, Spieß, Matt), sondern auch den Grund
@@ -140,7 +144,7 @@ neue Versionen selbst. Danach Chess.com neu patchen. Ohne Quelle geht auch die
   spielt und was der bessere Zug bringt.
 - Die Gründe sind feste Regeln im Code, kein Sprachmodell. Passt keine Regel, sagt er das, statt etwas zu erfinden.
 - In der Partieanalyse öffnet der Knopf **Warum?** unten in der Leiste den Zug auf dem Brett und liest die Erklärung
-  vor. Das geht bei Analysen mit Stockfish und bei Partien, die der Coach selbst analysiert hat.
+  vor. Kennt der Coach die Partie noch nicht, analysiert er sie kurz mit Stockfish.
 - Mit dem Patch **Coach voice (Piper)** spricht eine eigene Offline-Stimme, sonst die deutsche Sprachausgabe des Handys.
 
 ### Fehler-Puzzles
@@ -172,6 +176,7 @@ Analyse. Zugangsdaten stehen nicht in der Datei.
 **Deine Partien** im Bericht zeigt jede analysierte Partie mit ihrer Genauigkeit. Hat Chess.com die Partie selbst
 analysiert, gilt der Wert von Chess.com. Im Spielverlauf der Startseite trägt der Coach seinen Wert dort ein, wo Chess.com
 keinen hat. Das hängt am Aufbau der App-Version; passt er nicht, bleibt die Liste, wie sie war.
+**Genauigkeit fehlt? Diagnose kopieren** in den Coach-Einstellungen sammelt dann, was für die Reparatur fehlt.
 
 ### Nacht-Analyse
 

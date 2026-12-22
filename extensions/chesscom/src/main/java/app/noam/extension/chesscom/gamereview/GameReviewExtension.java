@@ -26,6 +26,19 @@ public final class GameReviewExtension {
      * @param flowClass the app's (obfuscated) coroutine Flow interface, supplied by the patch
      */
     public static Object getLocalAnalysisFlowForConfig(Class<?> flowClass, Object config) {
+        return LocalAnalysisFlow.createFlow(flowClass, pgn(config), gameLink(config));
+    }
+
+    /** Every game the review screen asks for, chess.com's own reviews too, so the coach knows which one is open. */
+    public static void noteReview(Object config) {
+        try {
+            CoachBridge.requested(pgn(config), gameLink(config));
+        } catch (Throwable t) {
+            Log.e(TAG, "noteReview failed", t);
+        }
+    }
+
+    private static String pgn(Object config) {
         String pgn = null;
         if (config instanceof String) {
             pgn = (String) config;
@@ -35,7 +48,7 @@ public final class GameReviewExtension {
                 if (v instanceof String) pgn = (String) v;
             } catch (Throwable ignored) {}
         }
-        return LocalAnalysisFlow.createFlow(flowClass, pgn, gameLink(config));
+        return pgn;
     }
 
     /**

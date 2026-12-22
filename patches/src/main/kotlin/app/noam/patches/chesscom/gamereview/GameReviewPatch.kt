@@ -649,6 +649,8 @@ val gameReviewPatch = bytecodePatch(
         repoMethod.addInstructionsWithLabels(
             0,
             """
+                move-object/from16 v0, $pgnReg
+                invoke-static { v0 }, $EXTENSION_CLASS->noteReview(Ljava/lang/Object;)V
                 invoke-static { }, $GAME_REVIEW->local()Z
                 move-result v0
                 if-eqz v0, :original

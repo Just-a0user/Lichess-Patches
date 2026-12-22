@@ -50,7 +50,7 @@ final class ReportScreen extends CoachUi {
         if (note != null) row(card(), "Hinweis", note, null);
         LinearLayout top = card();
         row(top, report.user, String.format(Locale.GERMAN, "%d Partien, %d Züge, %d Fehler", report.games, report.moves,
-            report.mistakes), null);
+            report.mistakes) + (report.slips == 0 ? "" : ", davon " + report.slips + " einmalige ausgeblendet"), null);
         row(top, "Wiederholungen", due == 0 ? repetition.size() + " Puzzles warten auf ihren Tag"
             : due + (due == 1 ? " Puzzle ist" : " Puzzles sind") + " heute wieder dran", null);
         if (practice.isEmpty()) {
