@@ -35,6 +35,8 @@ public final class CoachVoice {
     public static void stop() {
         PiperVoice.stop();
         new Handler(Looper.getMainLooper()).post(() -> {
+            // Also drop a text still waiting for the engine to start.
+            pending = null;
             if (engine != null) engine.stop();
         });
     }
@@ -45,17 +47,19 @@ public final class CoachVoice {
                 pending = text;
                 engine = new TextToSpeech(app, status -> {
                     if (status != TextToSpeech.SUCCESS) {
-                        engine = null;
+                        discard();
                         problem("Die Sprachausgabe deines Handys startet nicht.");
                         return;
                     }
                     int language = engine.setLanguage(Locale.GERMAN);
                     ready = language != TextToSpeech.LANG_MISSING_DATA && language != TextToSpeech.LANG_NOT_SUPPORTED;
                     if (!ready) {
+                        // Start afresh next time, so a voice installed meanwhile is picked up.
+                        discard();
                         problem("Deutsche Sprachausgabe fehlt. Installier sie in den Handy-Einstellungen unter Sprachausgabe.");
-                    } else if (pending != null) {
-                        engine.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "coach");
+                        return;
                     }
+                    if (pending != null) engine.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "coach");
                     pending = null;
                 });
                 return;
@@ -65,6 +69,13 @@ public final class CoachVoice {
         } catch (RuntimeException e) {
             Utils.logError("The coach voice failed", e);
         }
+    }
+
+    private static void discard() {
+        if (engine != null) engine.shutdown();
+        engine = null;
+        ready = false;
+        pending = null;
     }
 
     private static void problem(String message) {
