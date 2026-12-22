@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 22.12.2026 · Version 1.18.0 auf `main`.
+Stand: 22.12.2026 · Version 1.19.0 auf `main`.
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -24,7 +24,7 @@ Stand: 22.12.2026 · Version 1.18.0 auf `main`.
 - 1.18.0 (22.12.): Nacht-Analyse ohne Limit (`Overnight*`, `HeatGuard`), DVD-Bildschirmschoner (`Bounce`), eigenes Brett (`BoardView`, `PuzzleScreen`), Puzzle-Raster (`PuzzleGridScreen`), Wiederholung 1/3/7 Tage, "Deine Partien" mit Genauigkeit (`GamesScreen`), Name aus der App (`CoachUser`), strategische Gründe (`Strategy`, `Explainer`), "Warum?" in der Partieanalyse (`ReviewCoach`, `ExplainScreen`), Genauigkeit im Spielverlauf (`Accuracies`, `Printed`), Einstellungen im Chess.com-Stil (`CoachStyle`, `German`).
 - README aufgeräumt. Lokaler Check `PatternMemoryCheck` ALL OK.
 
-- 1.19.0 (Branch `claude/relaxed-lamport-9ybfsk`): Tagesplan (`DayPlan`, `Practice`, `DayScreen`, `DayReminder`), Drohungen (`Threats`), Weiterspielen (`WonGames`, `PlayOnScreen`), Eröffnungs-Trainer (`Repertoire`, `OpeningScreen`), Wochenbericht und Gegner-Muster (`Week`, `Habits`, `InsightScreen`), Sicherung (`Backup`), Züge in Worten (`Texts.move`), Stimme satzweise.
+- 1.19.0 (22.12.): Tagesplan (`DayPlan`, `Practice`, `DayScreen`, `DayReminder`), Drohungen (`Threats`), Weiterspielen (`WonGames`, `PlayOnScreen`), Eröffnungs-Trainer (`Repertoire`, `OpeningScreen`), Wochenbericht und Gegner-Muster (`Week`, `Habits`, `InsightScreen`), Sicherung (`Backup`), Züge in Worten (`Texts.move`), Stimme satzweise.
 
 ## Offen
 1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Piper-Stimme.
