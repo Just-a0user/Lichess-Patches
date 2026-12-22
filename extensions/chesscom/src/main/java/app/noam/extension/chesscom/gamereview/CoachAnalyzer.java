@@ -12,6 +12,7 @@ import java.util.List;
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.lichesspuzzle.San;
+import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.patternmemory.CoachGame;
 import app.noam.extension.chesscom.patternmemory.CoachPly;
 import app.noam.extension.chesscom.patternmemory.CoachSettings;
@@ -124,6 +125,7 @@ public final class CoachAnalyzer {
                 List<CoachGame> one = new ArrayList<>();
                 one.add(game);
                 CoachStore.add(context, one);
+                Accuracies.record(game);
                 outcome.analysed++;
             }
         } finally {
@@ -195,6 +197,8 @@ public final class CoachAnalyzer {
         game.depth = depth;
         game.baseSeconds = raw.baseSeconds;
         game.incrementSeconds = raw.incrementSeconds;
+        game.chesscomWhite = raw.chesscomWhite;
+        game.chesscomBlack = raw.chesscomBlack;
         boolean clocks = raw.clocks.size() == n;
         // Only your own mistakes become puzzles; without a name it could be either side.
         String user = CoachSettings.username();

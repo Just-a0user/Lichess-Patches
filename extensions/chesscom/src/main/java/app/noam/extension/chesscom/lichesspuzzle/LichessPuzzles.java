@@ -24,6 +24,7 @@ import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.patternmemory.CoachSettings;
 import app.noam.extension.chesscom.patternmemory.CoachSpeech;
 import app.noam.extension.chesscom.patternmemory.CoachVoice;
+import app.noam.extension.chesscom.patternmemory.PatternMemoryScreen;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.settings.MorpheSettingsActivity;
 import kotlin.jvm.functions.Function0;
@@ -598,15 +599,29 @@ public final class LichessPuzzles {
         return null;
     }
 
-    /** The coach's tile: builds the puzzles from your mistakes and opens them on chess.com's board. */
+    /** The coach's tile: your mistakes as a grid of boards; from there also on chess.com's own board. */
     private static void openCoachPuzzles() {
-        Object target = listener.get();
+        Activity activity = Utils.topActivity();
+        if (activity == null) return;
+        PatternMemoryScreen.puzzles(activity, LichessPuzzles::openOnChesscomBoard);
+    }
+
+    /** Builds the queue off the main thread, as many games take a moment, then opens chess.com's board. */
+    private static void openOnChesscomBoard() {
         Context app = Utils.context();
-        if (target == null || app == null) return;
-        if (!CoachPuzzleQueue.prepare(app)) {
-            Utils.toast("Gerade keine Fehler-Puzzles offen. Öffne den Coach in Quwi's Patches, er analysiert neue Partien.");
-            return;
-        }
+        if (app == null) return;
+        new Thread(() -> {
+            boolean ready = CoachPuzzleQueue.prepare(app);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (ready) startCoachSession();
+                else Utils.toast("Für Chess.coms Brett ist gerade kein Puzzle offen. Üb im Raster weiter.");
+            });
+        }, "coach-puzzles").start();
+    }
+
+    private static void startCoachSession() {
+        Object target = listener.get();
+        if (target == null) return;
         coachRequested = true;
         try {
             target.getClass().getMethod(solveMethod()).invoke(target);

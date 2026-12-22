@@ -19,6 +19,7 @@ import java.util.Iterator;
 import java.util.List;
 
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.patternmemory.ReviewCoach;
 import kotlin.jvm.functions.Function0;
 import kotlin.jvm.functions.Function1;
 
@@ -48,19 +49,18 @@ public final class ArrowsChip {
     }
 
     /**
-     * Adds Arrows and Clear to the action list the review's own bottom bar draws, so they look like
-     * the app's buttons. Clear only joins the list while drawing is on, so the bar saves its space
+     * Adds Arrows and Clear, and the coach's button, to the action list the review's own bottom bar
+     * draws, so they look like the app's buttons. Clear only joins the list while drawing is on, so the bar saves its space
      * the rest of the time. The patch sets the action class name in actionType().
      */
     @SuppressWarnings("unchecked")
     public static void addActions(Object actions) {
-        if (!Arrows.reviewsEnabled()) {
-            if (!loggedOff) {
-                loggedOff = true;
-                Utils.log("Arrows review bar: reviews are off");
-            }
-            return;
+        boolean arrows = Arrows.reviewsEnabled(), coach = ReviewCoach.enabled();
+        if (!arrows && !loggedOff) {
+            loggedOff = true;
+            Utils.log("Arrows review bar: reviews are off");
         }
+        if (!arrows && !coach) return;
         try {
             Field field = null;
             for (Field candidate : actions.getClass().getDeclaredFields()) {
@@ -82,7 +82,7 @@ public final class ArrowsChip {
             // Reading our state here makes the bar redraw this list when drawing starts or stops.
             // The list is rebuilt from the app's own actions, so Clear is usually not there yet:
             // removing it must not stop Arrows from being added.
-            boolean drawing = ArrowsBar.reviewsDrawing();
+            boolean drawing = arrows && ArrowsBar.reviewsDrawing();
             if (!logged) {
                 logged = true;
                 Utils.log("Arrows review bar: actions " + list.size() + ", drawing " + drawing);
@@ -102,6 +102,13 @@ public final class ArrowsChip {
                 }
                 if (wrapper == null) return;
             }
+            if (coach) {
+                speakExplain(list, type);
+                if (!hasAction(list, ReviewCoach.label())) {
+                    add(list, action(type, ReviewCoach.label(), ReviewCoach.icon(), ReviewCoach.onWhy()), direct, wrapper);
+                }
+            }
+            if (!arrows) return;
             if (!hasAction(list, ArrowsBar.arrowsLabel())) {
                 add(list, action(type, ArrowsBar.arrowsLabel(), ArrowsBar.arrowsIcon(), ArrowsBar.onArrows()),
                     direct, wrapper);
@@ -112,6 +119,31 @@ public final class ArrowsChip {
             }
         } catch (Throwable throwable) {
             Utils.logError("Arrows review bar", throwable);
+        }
+    }
+
+    /** Puts the coach's voice behind the app's own Explain button, when the bar has one. */
+    private static void speakExplain(List<Object> list, Class<?> type) {
+        for (Object entry : list) {
+            if (entry == null || !ReviewCoach.isExplain(labelOf(entry))) continue;
+            try {
+                Object action = entry;
+                for (Field field : entry.getClass().getDeclaredFields()) {
+                    if (type.isInstance(entry)) break;
+                    field.setAccessible(true);
+                    if (type.isInstance(field.get(entry))) action = field.get(entry);
+                }
+                for (Field field : action.getClass().getDeclaredFields()) {
+                    if (field.getType() != Function0.class) continue;
+                    field.setAccessible(true);
+                    Object click = field.get(action);
+                    if (click instanceof Function0 && !(click instanceof ReviewCoach.Speaking)) {
+                        field.set(action, new ReviewCoach.Speaking((Function0<?>) click));
+                    }
+                }
+            } catch (Throwable throwable) {
+                Utils.logError("The Explain button keeps silent", throwable);
+            }
         }
     }
 

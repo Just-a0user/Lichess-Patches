@@ -24,12 +24,8 @@ jobs:
         run: |
           src=extensions/chesscom/src
           mkdir -p /tmp/check
-          javac -d /tmp/check \
-            $(grep -rL -e 'import android' -e 'import org.json' -e 'import com.k2fsa' \
-                -e 'import app.noam.extension.chesscom.Features' -e 'import app.noam.extension.chesscom.Utils' \
-                $src/main/java/app/noam/extension/chesscom/patternmemory --include='*.java') \
-            $src/main/java/app/noam/extension/chesscom/gamereview/BoardUtil.java \
-            $src/main/java/app/noam/extension/chesscom/lichesspuzzle/San.java \
+          # Pulls in what the check uses, and nothing with Android in it.
+          javac -encoding UTF-8 -d /tmp/check -sourcepath $src/main/java \
             $src/test/java/app/noam/extension/chesscom/patternmemory/PatternMemoryCheck.java
           java -cp /tmp/check app.noam.extension.chesscom.patternmemory.PatternMemoryCheck
 

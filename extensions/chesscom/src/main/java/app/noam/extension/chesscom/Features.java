@@ -46,6 +46,9 @@ public final class Features {
     public static final String PAGE_NETWORK_SCAN = "network_scan";
     public static final String PAGE_GREAT_MOVES = "great_moves";
     public static final String PAGE_PATTERN_MEMORY = "pattern_memory";
+    /** The coach's own pages, under its main one. */
+    public static final String PAGE_COACH_GAMES = "coach_games", PAGE_COACH_ENGINE = "coach_engine",
+        PAGE_COACH_NIGHT = "coach_night", PAGE_COACH_PUZZLES = "coach_puzzles", PAGE_COACH_REPORT = "coach_report";
     public static final String PAGE_DISCORD = "discord";
     public static final String PAGE_LOGS = "logs";
     /** The screens shown the first time the patched app opens. */

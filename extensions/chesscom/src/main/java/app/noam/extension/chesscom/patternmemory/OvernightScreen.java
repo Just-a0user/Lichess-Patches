@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -85,7 +89,8 @@ final class OvernightScreen extends CoachUi {
             update();
         });
         options.addView(toggle, wide());
-        TextView explain = text("An: Das Display bleibt an, fast schwarz, und zeigt Uhr und Fortschritt. "
+        TextView explain = text("An: Das Display bleibt an, fast schwarz. Uhr und Fortschritt fliegen umher, damit nichts einbrennt. Nimmst du das "
+            + "Handy in die Hand, werden sie langsam. "
             + "Aus: Das Display geht normal aus, die Analyse läuft weiter.", 13.5f, SOFT);
         explain.setPadding(dp(16), 0, dp(16), dp(14));
         options.addView(explain);
@@ -132,12 +137,12 @@ final class OvernightScreen extends CoachUi {
         Window window = getWindow();
         if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        saver.invalidate();
     }
 
     private void saver(boolean on) {
         if (on == (saver.getVisibility() == View.VISIBLE)) return;
         saver.setVisibility(on ? View.VISIBLE : View.GONE);
+        saver.run(on);
         Window window = getWindow();
         WindowManager.LayoutParams params = window.getAttributes();
         params.screenBrightness = on ? SAVER_BRIGHTNESS : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
@@ -168,43 +173,84 @@ final class OvernightScreen extends CoachUi {
     @Override
     protected void onDismissed() {
         handler.removeCallbacksAndMessages(null);
+        if (saver != null) saver.run(false);
     }
 
-    /** A dim clock with a king and the progress; it moves to another place every 20 seconds. */
-    static final class Saver extends View {
-        private static final long MOVE_MS = 20_000;
+    /**
+     * A dim clock with a king and the progress that bounces around like the DVD logo, so no pixel shows the
+     * same thing for long. Taking the phone in the hand slows it down to read it.
+     */
+    static final class Saver extends View implements SensorEventListener {
+        private static final long FRAME_MS = 33, CALM_MS = 1_500;
+        /** Change of the acceleration, in m/s², that counts as moving the phone. */
+        private static final float MOVED = 0.6f;
+        /** Dim, and with little blue, which wears out first on an OLED. */
+        private static final int[] COLORS = {0xFF9A9A9A, 0xFF8F9A78, 0xFF9A8A6E, 0xFF7F938F, 0xFF9A7F7A};
+
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Bounce bounce = new Bounce(System.nanoTime());
+        private final float[] last = new float[3];
+        private boolean measured, listening;
+        private long movedAt = -CALM_MS, frameAt;
 
         Saver(Context context) {
             super(context);
             setBackgroundColor(0xFF000000);
         }
 
+        /** Listens for movement only while it is on. */
+        void run(boolean on) {
+            SensorManager sensors = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+            Sensor sensor = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            frameAt = 0;
+            if (on == listening || sensor == null) return;
+            listening = on;
+            measured = false;
+            if (on) sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI);
+            else sensors.unregisterListener(this);
+        }
+
+        @Override
+        public void onSensorChanged(SensorEvent event) {
+            float change = 0;
+            for (int i = 0; i < 3; i++) {
+                change += Math.abs(event.values[i] - last[i]);
+                last[i] = event.values[i];
+            }
+            if (measured && change > MOVED) movedAt = SystemClock.elapsedRealtime();
+            measured = true;
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
         @Override
         protected void onDraw(Canvas canvas) {
             float unit = Math.min(getWidth(), getHeight()) / 10f;
-            long step = SystemClock.elapsedRealtime() / MOVE_MS;
-            // Two steps without a common factor visit the whole screen before a place repeats.
-            float free = Math.max(0, getHeight() - unit * 6.4f), side = Math.max(0, getWidth() - unit * 7f);
-            float left = side * (step * 3 % 8) / 7f, top = unit * 0.2f + free * (step * 5 % 13) / 12f;
+            long now = SystemClock.elapsedRealtime();
+            float seconds = frameAt == 0 ? 0 : (now - frameAt) / 1000f;
+            frameAt = now;
+            bounce.step(seconds, getWidth() - unit * 6f, getHeight() - unit * 5.9f, unit * 1.6f, now - movedAt < CALM_MS);
+            float left = bounce.x, top = bounce.y, centre = left + unit * 3f;
+            int color = COLORS[bounce.bounces % COLORS.length];
 
-            canvas.saveLayerAlpha(left, top, left + unit * 7f, top + unit * 6.2f, 150);
-            BoardView.drawPiece(canvas, paint, 'K', left + unit * 2.4f, top, unit * 2.2f);
+            canvas.saveLayerAlpha(left, top, left + unit * 6f, top + unit * 5.9f, 150);
+            BoardView.drawPiece(canvas, paint, 'K', left + unit * 1.9f, top, unit * 2.2f);
             canvas.restore();
 
             paint.setStyle(Paint.Style.FILL);
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setColor(0xFF9A9A9A);
+            paint.setColor(color);
             paint.setTextSize(unit * 1.6f);
-            float centre = left + unit * 3.5f;
-            canvas.drawText(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()), centre, top + unit * 3.8f, paint);
-            paint.setColor(0xFF6E6E6E);
-            paint.setTextSize(unit * 0.45f);
-            canvas.drawText(Overnight.position(), centre, top + unit * 4.6f, paint);
-            String left2 = Overnight.timeLeft(), heat = Overnight.temperature();
-            canvas.drawText(left2.isEmpty() ? heat : heat.isEmpty() ? left2 : left2 + " · " + heat, centre,
-                top + unit * 5.2f, paint);
-            if (Overnight.status.startsWith("Pause")) canvas.drawText(Overnight.status, centre, top + unit * 5.8f, paint);
+            canvas.drawText(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()), centre, top + unit * 3.7f, paint);
+            paint.setTextSize(unit * 0.42f);
+            paint.setAlpha(190);
+            canvas.drawText(Overnight.position(), centre, top + unit * 4.4f, paint);
+            String time = Overnight.timeLeft(), heat = Overnight.temperature();
+            canvas.drawText(time.isEmpty() ? heat : heat.isEmpty() ? time : time + " · " + heat, centre,
+                top + unit * 5f, paint);
+            if (Overnight.status.startsWith("Pause")) canvas.drawText(Overnight.status, centre, top + unit * 5.6f, paint);
+            postInvalidateDelayed(FRAME_MS);
         }
     }
 }

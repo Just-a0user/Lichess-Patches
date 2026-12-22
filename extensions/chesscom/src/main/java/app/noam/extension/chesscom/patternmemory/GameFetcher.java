@@ -44,6 +44,8 @@ public final class GameFetcher {
         /** The mover's clock after every move, or empty; and the time control, 0 when unknown. */
         public List<Float> clocks = new ArrayList<>();
         public int baseSeconds, incrementSeconds;
+        /** chess.com's own accuracy, NaN when it has not reviewed the game. */
+        public float chesscomWhite = Float.NaN, chesscomBlack = Float.NaN;
 
         /** An analysed game as it came in, to analyse it again. */
         public static Raw of(CoachGame game) {
@@ -55,6 +57,8 @@ public final class GameFetcher {
             raw.result = game.result;
             raw.baseSeconds = game.baseSeconds;
             raw.incrementSeconds = game.incrementSeconds;
+            raw.chesscomWhite = game.chesscomWhite;
+            raw.chesscomBlack = game.chesscomBlack;
             for (CoachPly ply : game.plies) {
                 raw.uci.add(ply.uci);
                 if (game.baseSeconds > 0) raw.clocks.add(ply.clock);
@@ -63,16 +67,18 @@ public final class GameFetcher {
         }
     }
 
+    public static final int ALL = Integer.MAX_VALUE;
+
     public interface Cancel {
         boolean cancelled();
     }
 
     /**
-     * Up to {@code max} games the coach has not kept yet, newest first.
+     * Up to {@code max} games the coach has not kept yet, newest first; {@link #ALL} looks at every month.
      *
      * @param classes  the time classes wanted, as CoachSettings bits
      * @param known    the keys (CoachStore.key) of games that need no analysis
-     * @param seen     filled with the known games that came by, for their clocks
+     * @param seen     filled with the known games that came by, for their clocks and chess.com's accuracy
      */
     public static List<Raw> fetch(String user, int max, int classes, boolean ratedOnly, Set<String> known,
                                   Map<String, Raw> seen, Cancel cancel) throws IOException {
@@ -87,7 +93,7 @@ public final class GameFetcher {
         SimpleDateFormat pgnDate = new SimpleDateFormat("yyyy.MM.dd", Locale.ROOT);
         pgnDate.setTimeZone(TimeZone.getTimeZone("UTC"));
 
-        int monthLimit = Math.min(MAX_MONTHS, Math.max(12, max / 8));
+        int monthLimit = max == ALL ? ALL : Math.min(MAX_MONTHS, Math.max(12, max / 8));
         for (int a = archives.length() - 1, months = 0; a >= 0 && months < monthLimit && found.size() < max; a--, months++) {
             if (cancel != null && cancel.cancelled()) break;
             JSONArray games;
@@ -144,6 +150,11 @@ public final class GameFetcher {
         if (!raw.clocks.isEmpty()) {
             raw.baseSeconds = control[0];
             raw.incrementSeconds = control[1];
+        }
+        JSONObject accuracies = game.optJSONObject("accuracies");
+        if (accuracies != null) {
+            raw.chesscomWhite = (float) accuracies.optDouble("white", Double.NaN);
+            raw.chesscomBlack = (float) accuracies.optDouble("black", Double.NaN);
         }
         long end = game.optLong("end_time", 0);
         raw.date = end > 0 ? pgnDate.format(new Date(end * 1000)) : PgnMoves.header(pgn, "Date");

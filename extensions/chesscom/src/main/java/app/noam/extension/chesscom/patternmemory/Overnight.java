@@ -38,7 +38,7 @@ public final class Overnight {
     /** What the screen and the notification show. Written by the worker, read from anywhere. */
     static volatile boolean running, stopping;
     static volatile int game, games, analysed;
-    static volatile String status = "", result = "";
+    public static volatile String status = "", result = "";
     static volatile float celsius = Float.NaN;
     static volatile long startedAt;
     /** Time spent working, without the breaks, for the estimate. */
@@ -55,7 +55,8 @@ public final class Overnight {
     /** Starts it unless it runs already; null, or why it cannot start. */
     static synchronized String start(Context context) {
         if (running) return null;
-        if (CoachSettings.username().isEmpty()) return "Trag zuerst deinen Chess.com-Namen ein.";
+        CoachUser.refresh(context);
+        if (CoachSettings.username().isEmpty()) return "Melde dich bei Chess.com an oder trag deinen Namen in den Coach-Einstellungen ein.";
         if (!CoachAnalyzer.engineAvailable()) {
             return "Es ist kein Stockfish eingerichtet. Wähl beim Patchen \"Stockfish analysis\" aus.";
         }
@@ -108,7 +109,8 @@ public final class Overnight {
     /** Returns why it ended early, or null. */
     private static String analyse(Context context, PowerManager power) {
         String note = null;
-        int limit = CoachSettings.nightGames(), depth = CoachSettings.nightDepth();
+        int limit = CoachSettings.nightGames() == 0 ? GameFetcher.ALL : CoachSettings.nightGames();
+        int depth = CoachSettings.nightDepth();
         Set<String> known = new HashSet<>();
         for (CoachGame g : CoachBridge.allGames(context)) known.add(CoachStore.key(g));
         Map<String, GameFetcher.Raw> seen = new HashMap<>();
@@ -116,7 +118,7 @@ public final class Overnight {
         try {
             jobs.addAll(GameFetcher.fetch(CoachSettings.username(), limit, CoachSettings.timeClasses(),
                 CoachSettings.ratedOnly(), known, seen, () -> stopping));
-            CoachStore.addClocks(context, seen);
+            CoachStore.update(context, seen);
         } catch (IOException e) {
             Utils.logError("The games could not be loaded", e);
             note = e.getMessage();

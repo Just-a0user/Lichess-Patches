@@ -57,6 +57,8 @@ import app.noam.extension.chesscom.gamereview.GameReview;
 import app.noam.extension.chesscom.patternmemory.CoachSettings;
 import app.noam.extension.chesscom.patternmemory.CoachStore;
 import app.noam.extension.chesscom.patternmemory.Overnight;
+import app.noam.extension.chesscom.patternmemory.CoachStyle;
+import app.noam.extension.chesscom.patternmemory.CoachUser;
 import app.noam.extension.chesscom.patternmemory.PatternMemoryScreen;
 import app.noam.extension.chesscom.home.HomeLayout;
 import app.noam.extension.chesscom.home.HomeTabs;
@@ -100,7 +102,7 @@ public final class SettingsScreen extends ContextWrapper {
     private boolean closed;
 
     private int backgroundColor, cardColor, lineColor, accent;
-    private String page;
+    private String page, startPage;
     private LinearLayout root, bar, list;
     private TextView titleView;
     private View restartBar;
@@ -147,6 +149,7 @@ public final class SettingsScreen extends ContextWrapper {
     /** Builds the screen for a page (null for the main list); the host adds the view to its window. */
     View create(String startPage, int startWelcomeStep) {
         page = startPage;
+        this.startPage = startPage;
         welcomeStep = startWelcomeStep;
 
         root = new LinearLayout(this);
@@ -169,7 +172,7 @@ public final class SettingsScreen extends ContextWrapper {
         welcomeButton = text("", 16, TEXT);
         welcomeButton.setTypeface(Typeface.DEFAULT_BOLD);
         welcomeButton.setGravity(Gravity.CENTER);
-        welcomeButton.setPadding(0, dp(14), 0, dp(14));
+        welcomeButton.setPadding(0, dp(13), 0, dp(17));
         welcomeBar.addView(welcomeButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(welcomeBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -209,10 +212,19 @@ public final class SettingsScreen extends ContextWrapper {
             render();
             return true;
         }
+        // In a dialog the pages share one window, so back leads to the page above.
+        if (pages == null && page != null && !page.equals(startPage) && !Features.PAGE_WELCOME.equals(page)) {
+            showPage(page.startsWith("coach_") ? Features.PAGE_PATTERN_MEMORY : null);
+            return true;
+        }
         return false;
     }
 
     private String title() {
+        return German.text(englishTitle());
+    }
+
+    private String englishTitle() {
         if (Features.PAGE_HOME.equals(page)) return "Home screen";
         if (Features.PAGE_TABS.equals(page)) return "Bottom bar";
         if (Features.PAGE_BOARD_COLORS.equals(page)) return "Board colors";
@@ -225,6 +237,11 @@ public final class SettingsScreen extends ContextWrapper {
         if (Features.PAGE_NETWORK_SCAN.equals(page)) return "Find the computer";
         if (Features.PAGE_GREAT_MOVES.equals(page)) return "Great and Brilliant moves";
         if (Features.PAGE_PATTERN_MEMORY.equals(page)) return "Pattern Memory Coach";
+        if (Features.PAGE_COACH_GAMES.equals(page)) return "Welche Partien";
+        if (Features.PAGE_COACH_ENGINE.equals(page)) return "Engine und Tiefe";
+        if (Features.PAGE_COACH_NIGHT.equals(page)) return "Nacht-Analyse";
+        if (Features.PAGE_COACH_PUZZLES.equals(page)) return "Puzzles und Stimme";
+        if (Features.PAGE_COACH_REPORT.equals(page)) return "Bericht";
         if (Features.PAGE_DISCORD.equals(page)) return "Discord Rich Presence";
         if (Features.PAGE_LOGS.equals(page)) return "App logs";
         if (Features.PAGE_WELCOME.equals(page)) return "Welcome";
@@ -244,15 +261,9 @@ public final class SettingsScreen extends ContextWrapper {
         restartBar.setVisibility(restartPending ? View.VISIBLE : View.GONE);
         welcomeBar.setBackgroundColor(backgroundColor);
         welcomeBar.setVisibility(Features.PAGE_WELCOME.equals(page) ? View.VISIBLE : View.GONE);
-        GradientDrawable next = new GradientDrawable();
-        next.setColor(accent | 0xFF000000);
-        next.setCornerRadius(dp(14));
-        welcomeButton.setBackground(next);
+        welcomeButton.setBackground(CoachStyle.button(accent | 0xFF000000, dp(10), dp(4)));
         welcomeButton.setTextColor(contrast(accent));
-        GradientDrawable button = new GradientDrawable();
-        button.setColor(accent | 0xFF000000);
-        button.setCornerRadius(dp(18));
-        restartButton.setBackground(button);
+        restartButton.setBackground(CoachStyle.button(accent | 0xFF000000, dp(8), dp(3)));
         restartButton.setTextColor(contrast(accent));
         if (window != null) {
             window.setStatusBarColor(backgroundColor);
@@ -273,6 +284,11 @@ public final class SettingsScreen extends ContextWrapper {
         else if (Features.PAGE_NETWORK_SCAN.equals(page)) renderNetworkScan();
         else if (Features.PAGE_GREAT_MOVES.equals(page)) renderGreatMoves();
         else if (Features.PAGE_PATTERN_MEMORY.equals(page)) renderPatternMemory();
+        else if (Features.PAGE_COACH_GAMES.equals(page)) renderCoachGames();
+        else if (Features.PAGE_COACH_ENGINE.equals(page)) renderCoachEngine();
+        else if (Features.PAGE_COACH_NIGHT.equals(page)) renderCoachNight();
+        else if (Features.PAGE_COACH_PUZZLES.equals(page)) renderCoachPuzzles();
+        else if (Features.PAGE_COACH_REPORT.equals(page)) renderCoachReport();
         else if (Features.PAGE_DISCORD.equals(page)) renderDiscord();
         else if (Features.PAGE_LOGS.equals(page)) renderLogs();
         else if (Features.PAGE_WELCOME.equals(page)) renderWelcome();
@@ -354,12 +370,13 @@ public final class SettingsScreen extends ContextWrapper {
             list.addView(caption("No features were selected when this app was patched."));
             return;
         }
+        if (Features.patternMemoryPatched() && Features.isEnabled(Features.PATTERN_MEMORY)) coachCard();
         for (String section : Features.SECTIONS) {
             LinearLayout group = null;
             for (Features.Feature feature : features) {
                 if (!section.equals(feature.section)) continue;
                 if (group == null) {
-                    list.addView(header(section));
+                    list.addView(header(German.text(section)));
                     group = card();
                     list.addView(group, cardParams());
                 } else {
@@ -368,7 +385,7 @@ public final class SettingsScreen extends ContextWrapper {
                 group.addView(featureRow(feature));
             }
         }
-        list.addView(caption("Only the features selected when the app was patched are listed."));
+        list.addView(caption(German.text("Only the features selected when the app was patched are listed.")));
     }
 
     private void renderHome() {
@@ -588,28 +605,111 @@ public final class SettingsScreen extends ContextWrapper {
     }
 
     /**
-     * Pattern Memory Coach: your name, which games and how they are analysed, how strict the marks are
-     * and what the report shows. Opening the report analyses new games on its own, after a game is over.
+     * The coach on top of the main list: what most people come for, one tap away.
      */
-    private void renderPatternMemory() {
-        String user = CoachSettings.username();
+    private void coachCard() {
+        LinearLayout card = card();
+        card.setPadding(dp(16), dp(16), dp(16), dp(14));
+        list.addView(card, cardParams(8));
+        TextView title = text("Dein Coach", 20, TEXT);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
         int stored = CoachSettings.storedGames();
+        TextView state = text(Overnight.isRunning() ? Overnight.status : stored == 0
+            ? "Findet die Fehler, die du immer wieder machst." : stored == 1 ? "1 Partie analysiert"
+            : stored + " Partien analysiert", 14, TEXT_SECONDARY);
+        state.setPadding(0, dp(2), 0, dp(12));
+        card.addView(state);
+        card.addView(raised("Öffnen", true, () -> PatternMemoryScreen.show(Utils.resumedActivity())),
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout row = new LinearLayout(this);
+        View puzzles = raised("Fehler-Puzzles", false, () -> PatternMemoryScreen.puzzles(Utils.resumedActivity(), null));
+        View night = raised("Nacht-Analyse", false, () -> Overnight.open(Utils.resumedActivity()));
+        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        left.setMarginEnd(dp(8));
+        row.addView(puzzles, left);
+        row.addView(night, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowParams.topMargin = dp(8);
+        card.addView(row, rowParams);
+    }
 
-        list.addView(header("Coach"));
+    /** A raised button as the app draws them. */
+    private TextView raised(String label, boolean main, Runnable click) {
+        TextView button = text(label, main ? 18 : 15, main ? CoachStyle.contrast(accent) : TEXT);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setSingleLine(true);
+        button.setBackground(CoachStyle.button(main ? accent | 0xFF000000 : CoachStyle.lighter(cardColor), dp(10), dp(4)));
+        button.setPadding(dp(8), dp(12), dp(8), dp(16));
+        button.setOnClickListener(view -> click.run());
+        return button;
+    }
+
+    /** The coach's main page: open it, your name, and one page for each kind of setting. */
+    private void renderPatternMemory() {
+        CoachUser.refresh(this);
+        int stored = CoachSettings.storedGames();
+        coachCard();
+
+        list.addView(header("Einstellungen"));
         LinearLayout main = card();
         list.addView(main, cardParams());
-        main.addView(actionRow("Fehlermuster und Puzzles öffnen",
-            stored == 1 ? "1 Partie analysiert" : stored + " Partien analysiert",
-            () -> PatternMemoryScreen.show(Utils.resumedActivity())));
+        String user = CoachSettings.username();
+        main.addView(actionRow("Dein Chess.com-Name", user.isEmpty() ? "Nicht gefunden, bitte eintippen"
+            : CoachSettings.typedName().isEmpty() ? user + " (automatisch)" : user, this::askCoachName));
         main.addView(divider(16));
-        main.addView(actionRow("Dein Chess.com-Name", user.isEmpty() ? "Nicht gesetzt" : user, this::askCoachName));
-        main.addView(divider(16));
-        main.addView(switchRow("Automatisch analysieren",
-            "Beim Öffnen werden neue Partien geladen und mit Stockfish analysiert.",
+        main.addView(switchRow("Automatisch analysieren", "Beim Öffnen kommen neue Partien dazu.",
             CoachSettings.autoAnalyze(), CoachSettings::setAutoAnalyze));
-        list.addView(caption("Nur fertige Partien. Während einer Partie gegen einen Menschen passiert nichts."));
+        String[][] targets = {
+            {"Welche Partien", "Anzahl, Zeitkontrollen, gewertet", Features.PAGE_COACH_GAMES},
+            {"Engine und Tiefe", "Handy oder Computer, wie gründlich, wie streng", Features.PAGE_COACH_ENGINE},
+            {"Nacht-Analyse", "Temperatur, Ladekabel, Bildschirmschoner", Features.PAGE_COACH_NIGHT},
+            {"Puzzles und Stimme", "Wie viele, welche, und was der Coach erklärt", Features.PAGE_COACH_PUZZLES},
+            {"Bericht", "Fehlermuster, Trend, Trainer", Features.PAGE_COACH_REPORT},
+        };
+        for (String[] target : targets) {
+            main.addView(divider(16));
+            main.addView(actionRow(target[0], target[1], () -> open(target[2])));
+        }
 
-        list.addView(header("Nacht-Analyse"));
+        list.addView(header("In der App"));
+        LinearLayout app = card();
+        list.addView(app, cardParams());
+        app.addView(switchRow("Warum? in der Partieanalyse",
+            "Ein Knopf unten in der Leiste erklärt den Zug auf dem Brett, mit Stimme.",
+            CoachSettings.reviewButton(), CoachSettings::setReviewButton));
+        app.addView(divider(16));
+        app.addView(switchRow("Genauigkeit im Spielverlauf",
+            "Von Stockfish, wo Chess.com keinen eigenen Wert hat.",
+            CoachSettings.historyAccuracy(), CoachSettings::setHistoryAccuracy));
+
+        list.addView(header("Akku und Daten"));
+        LinearLayout saving = card();
+        list.addView(saving, cardParams());
+        saving.addView(switchRow("Nur im WLAN", "Die automatische Analyse wartet im Mobilfunknetz.",
+            CoachSettings.wifiOnly(), CoachSettings::setWifiOnly));
+        saving.addView(divider(16));
+        saving.addView(switchRow("Nur beim Laden", "Die automatische Analyse wartet, bis das Handy lädt.",
+            CoachSettings.chargingOnly(), CoachSettings::setChargingOnly));
+        if (stored > 0) {
+            saving.addView(divider(16));
+            saving.addView(actionRow("Analysierte Partien löschen", stored == 1 ? "1 Partie" : stored + " Partien",
+                () -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Alle Analysen löschen?")
+                    .setMessage("Der Coach muss die Partien dann neu berechnen.")
+                    .setPositiveButton("Löschen", (dialog, which) -> {
+                        CoachStore.clear(this);
+                        render();
+                    })
+                    .setNegativeButton("Abbrechen", null).show()));
+        }
+        list.addView(caption("Nur fertige Partien. Sie kommen von der öffentlichen Chess.com-Schnittstelle, gesendet "
+            + "wird nur dein Name. Die Analyse läuft auf dem Handy oder deinem Computer."));
+    }
+
+    private void renderCoachNight() {
         LinearLayout night = card();
         list.addView(night, cardParams());
         night.addView(actionRow(Overnight.isRunning() ? "Nacht-Analyse läuft" : "Nacht-Analyse starten",
@@ -617,8 +717,10 @@ public final class SettingsScreen extends ContextWrapper {
                 : "Alle Kerne, tiefer, auch im Hintergrund. Am besten am Ladekabel.",
             () -> Overnight.open(Utils.resumedActivity())));
         night.addView(divider(16));
-        night.addView(actionRow("Partien pro Nacht", "Höchstens " + CoachSettings.nightGames(),
-            () -> askNumber("Wie viele Partien pro Nacht?", CoachSettings.nightGames(), CoachSettings::setNightGames)));
+        night.addView(actionRow("Partien pro Nacht", CoachSettings.nightGames() == 0 ? "Alle, ohne Limit"
+                : "Höchstens " + CoachSettings.nightGames(),
+            () -> askNumber("Wie viele Partien pro Nacht?", "0 = alle, ohne Limit", CoachSettings.nightGames(),
+                CoachSettings::setNightGames)));
         night.addView(divider(16));
         night.addView(switchRow("Ältere Partien gründlicher nachrechnen",
             "Nach den neuen Partien kommen die dran, die bisher weniger tief analysiert sind.",
@@ -627,28 +729,30 @@ public final class SettingsScreen extends ContextWrapper {
         night.addView(switchRow("Nur am Ladekabel", "Ohne Kabel macht sie Pause.",
             CoachSettings.nightChargingOnly(), CoachSettings::setNightChargingOnly));
         night.addView(divider(16));
-        night.addView(switchRow("Bildschirmschoner", "Bei offener App: fast schwarzes Display mit Uhr und Fortschritt.",
+        night.addView(switchRow("Bildschirmschoner", "Bei offener App: fast schwarz, Uhr und Fortschritt fliegen umher.",
             CoachSettings.nightScreensaver(), CoachSettings::setNightScreensaver));
-        list.addView(caption("Tiefe in der Nacht"));
+        list.addView(header("Tiefe"));
         list.addView(segments(labels(CoachSettings.NIGHT_DEPTHS, ""), CoachSettings.nightDepthIndex(),
             CoachSettings::setNightDepthIndex), cardParams());
-        list.addView(caption("Pause ab dieser Akku-Temperatur"));
+        list.addView(header("Pause ab dieser Akku-Temperatur"));
         list.addView(segments(labels(CoachSettings.NIGHT_HEATS, "°"), CoachSettings.nightHeatIndex(),
             CoachSettings::setNightHeatIndex), cardParams());
         list.addView(caption("Kurz davor rechnet sie mit halber Kraft. Nach einer Pause geht es weiter, wenn der Akku "
             + "4 Grad kühler ist. Leg das Handy frei hin, nicht unters Kissen."));
-        list.addView(caption("Längstens"));
+        list.addView(header("Längstens"));
         String[] hours = labels(CoachSettings.NIGHT_HOURS_CHOICES, " h");
         hours[hours.length - 1] = "Egal";
         list.addView(segments(hours, CoachSettings.nightHoursIndex(), CoachSettings::setNightHoursIndex), cardParams());
+    }
 
-        list.addView(header("Welche Partien"));
+    private void renderCoachGames() {
         LinearLayout count = card();
         list.addView(count, cardParams());
         count.addView(actionRow("Partien pro Analyse", CoachSettings.gameCount() + " neue Partien, die neuesten zuerst",
-            () -> askNumber("Wie viele Partien pro Analyse?", CoachSettings.gameCount(), CoachSettings::setGameCount)));
+            () -> askNumber("Wie viele Partien pro Analyse?", "1 bis " + CoachSettings.MAX_GAMES, CoachSettings.gameCount(),
+                CoachSettings::setGameCount)));
         list.addView(caption("Du tippst die Zahl selbst ein, von 1 bis 500. Auf dem Handy dauert eine Partie etwa "
-            + "eine halbe Minute, der Computer ist viel schneller."));
+            + "eine halbe Minute, der Computer ist viel schneller. Für alle Partien auf einmal nimm die Nacht-Analyse."));
         LinearLayout classes = card();
         list.addView(classes, cardParams(8));
         int[] bits = {CoachSettings.BULLET, CoachSettings.BLITZ, CoachSettings.RAPID, CoachSettings.DAILY};
@@ -662,7 +766,9 @@ public final class SettingsScreen extends ContextWrapper {
         classes.addView(divider(16));
         classes.addView(switchRow("Nur gewertete Partien", null, CoachSettings.ratedOnly(),
             CoachSettings::setRatedOnly));
+    }
 
+    private void renderCoachEngine() {
         list.addView(header("Engine"));
         list.addView(segments(new String[]{"Auto", "Handy", "Computer"}, CoachSettings.engine(),
             CoachSettings::setEngine), cardParams());
@@ -688,48 +794,37 @@ public final class SettingsScreen extends ContextWrapper {
         }
         list.addView(segments(hashes, CoachSettings.hashIndex(), CoachSettings::setHashIndex), cardParams());
         list.addView(caption("Auto richtet beides nach dem Handy aus. Für den Computer gelten die Werte unter "
-            + "Game Review on your computer."));
+            + "Analyse auf deinem Computer."));
 
         list.addView(header("Wie streng"));
         list.addView(segments(new String[]{"Streng", "Normal", "Locker"}, CoachSettings.sensitivityIndex(),
             CoachSettings::setSensitivityIndex), cardParams());
         list.addView(caption("Normal ist die Grenze, die Lichess für Ungenauigkeit, Fehler und Patzer benutzt. "
             + "Streng zählt mehr Züge, Locker weniger. Gilt für neu analysierte Partien."));
+    }
 
-        list.addView(header("Bericht"));
-        list.addView(segments(new String[]{"5", "8", "12"}, CoachSettings.patternCountIndex(),
-            CoachSettings::setPatternCountIndex), cardParams());
-        list.addView(caption("So viele Fehlermuster stehen oben im Bericht."));
+    private void renderCoachPuzzles() {
+        list.addView(header("Puzzles pro Runde"));
         list.addView(segments(new String[]{"10", "25", "50", "100"}, CoachSettings.puzzleCountIndex(),
-            CoachSettings::setPuzzleCountIndex), cardParams(8));
-        list.addView(caption("So viele Puzzles aus deinen Fehlern, die teuersten zuerst."));
-        list.addView(segments(new String[]{"5", "10", "20"}, CoachSettings.trendWindowIndex(),
-            CoachSettings::setTrendWindowIndex), cardParams(8));
-        list.addView(caption("Der Trend vergleicht diese letzten Partien mit den davor."));
+            CoachSettings::setPuzzleCountIndex), cardParams());
+        list.addView(caption("So viele auf einmal: fällige Wiederholungen zuerst, dann die teuersten Fehler."));
         LinearLayout puzzles = card();
-        list.addView(puzzles, cardParams(8));
+        list.addView(puzzles, cardParams());
         puzzles.addView(switchRow("Auch Ungenauigkeiten als Puzzle", null, CoachSettings.inaccuracyPuzzles(),
             CoachSettings::setInaccuracyPuzzles));
 
-        list.addView(header("Trainer"));
-        list.addView(segments(new String[]{"Alles", "Eröffnungen", "Fehler"}, CoachSettings.trainer(),
-            CoachSettings::setTrainer), cardParams());
-        list.addView(caption("Eröffnungen: nur Fehler aus den ersten 10 Zügen, also dein Repertoire. "
-            + "Fehler: alles danach. Das gilt für den Bericht und für die Puzzles im Puzzle-Tab."));
-
-        list.addView(header("Taktikaufgaben und Stimme"));
+        list.addView(header("Stimme"));
         if (Features.coachVoicePatched()) {
-            list.addView(caption("Stimme: Piper (läuft auf dem Handy, ohne Internet) oder die Sprachausgabe deines Handys"));
             list.addView(segments(new String[]{"Piper", "Handy"}, CoachSettings.voiceEngine(),
                 CoachSettings::setVoiceEngine), cardParams());
-            list.addView(caption("Sprechtempo"));
+            list.addView(caption("Piper läuft auf dem Handy, ohne Internet. Handy ist die Sprachausgabe von Android."));
             list.addView(segments(new String[]{"Langsam", "Normal", "Schnell"}, CoachSettings.voiceSpeedIndex(),
                 CoachSettings::setVoiceSpeedIndex), cardParams());
         }
         LinearLayout voice = card();
-        list.addView(voice, cardParams());
+        list.addView(voice, cardParams(8));
         voice.addView(switchRow("Coach erklärt mit Stimme",
-            "Nach jedem Fehler-Puzzle sagt er, was in deiner Partie schiefging und was der beste Zug war.",
+            "Nach jedem Fehler-Puzzle und bei Warum? in der Partieanalyse.",
             CoachSettings.voice(), CoachSettings::setVoice));
         int[] kindBits = {CoachSettings.INACCURACY, CoachSettings.MISTAKE, CoachSettings.BLUNDER};
         String[] kindNames = {"Ungenauigkeiten erklären", "Fehler erklären", "Patzer erklären"};
@@ -745,28 +840,24 @@ public final class SettingsScreen extends ContextWrapper {
                 CoachSettings.resetDonePuzzles();
                 render();
             }));
-        list.addView(caption("Deine Fehler-Puzzles findest du unter Taktikaufgaben als Kachel \"Meine Fehler-Puzzles\" "
-            + "und löst sie auf Chess.coms Brett. Im Bericht des Coaches übst du sie auf seinem eigenen Brett: Dort zählen auch gleich gute "
-            + "Züge. Falsch gelöste kommen nach 1, 3 und 7 Tagen wieder. Ob Ungenauigkeiten als Puzzle dabei sind, stellst du bei Bericht ein. "
-            + "Die Stimme braucht die Sprachausgabe deines Handys auf Deutsch."));
+        list.addView(caption("Du findest die Puzzles unter Taktikaufgaben, Kachel \"Meine Fehler-Puzzles\". Falsch "
+            + "gelöste kommen nach 1, 3 und 7 Tagen wieder."));
+    }
 
-        list.addView(header("Akku und Daten"));
-        LinearLayout saving = card();
-        list.addView(saving, cardParams());
-        saving.addView(switchRow("Nur im WLAN", "Die automatische Analyse wartet im Mobilfunknetz.",
-            CoachSettings.wifiOnly(), CoachSettings::setWifiOnly));
-        saving.addView(divider(16));
-        saving.addView(switchRow("Nur beim Laden", "Die automatische Analyse wartet, bis das Handy lädt.",
-            CoachSettings.chargingOnly(), CoachSettings::setChargingOnly));
-        if (stored > 0) {
-            saving.addView(divider(16));
-            saving.addView(actionRow("Analysierte Partien löschen", stored == 1 ? "1 Partie" : stored + " Partien", () -> {
-                CoachStore.clear(this);
-                render();
-            }));
-        }
-        list.addView(caption("Die Partien kommen von der öffentlichen Chess.com-Schnittstelle, nur dein Name wird "
-            + "gesendet. Die Analyse läuft auf dem Handy oder deinem Computer."));
+    private void renderCoachReport() {
+        list.addView(header("Fehlermuster"));
+        list.addView(segments(new String[]{"5", "8", "12"}, CoachSettings.patternCountIndex(),
+            CoachSettings::setPatternCountIndex), cardParams());
+        list.addView(caption("So viele Fehlermuster stehen oben im Bericht."));
+        list.addView(header("Trend"));
+        list.addView(segments(new String[]{"5", "10", "20"}, CoachSettings.trendWindowIndex(),
+            CoachSettings::setTrendWindowIndex), cardParams());
+        list.addView(caption("Der Trend vergleicht diese letzten Partien mit den davor."));
+        list.addView(header("Trainer"));
+        list.addView(segments(new String[]{"Alles", "Eröffnungen", "Fehler"}, CoachSettings.trainer(),
+            CoachSettings::setTrainer), cardParams());
+        list.addView(caption("Eröffnungen: nur Fehler aus den ersten 10 Zügen, also dein Repertoire. "
+            + "Fehler: alles danach. Das gilt für den Bericht und für die Puzzles im Puzzle-Tab."));
     }
 
     private static String[] labels(int[] values, String unit) {
@@ -775,12 +866,13 @@ public final class SettingsScreen extends ContextWrapper {
         return labels;
     }
 
-    private void askNumber(String title, int now, java.util.function.IntConsumer save) {
+    private void askNumber(String title, String hint, int now, java.util.function.IntConsumer save) {
         EditText field = dialogField(String.valueOf(now));
         field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        field.setHint("1 bis " + CoachSettings.MAX_GAMES);
+        field.setHint(hint);
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(title)
+            .setMessage(hint)
             .setView(inset(field))
             .setPositiveButton("Speichern", (dialog, which) -> {
                 try {
@@ -795,8 +887,8 @@ public final class SettingsScreen extends ContextWrapper {
     }
 
     private void askCoachName() {
-        EditText field = dialogField(CoachSettings.username());
-        field.setHint("Dein Chess.com-Name");
+        EditText field = dialogField(CoachSettings.typedName());
+        field.setHint("Leer lassen: automatisch aus der App");
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Chess.com-Name")
             .setView(inset(field))
@@ -1703,7 +1795,7 @@ public final class SettingsScreen extends ContextWrapper {
         if (icon != null) main.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
         LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         textParams.setMarginStart(icon != null ? dp(16) : 0);
-        main.addView(texts(feature.title, feature.summary), textParams);
+        main.addView(texts(German.text(feature.title), German.text(feature.summary)), textParams);
         if (feature.page != null) {
             View chevron = icon("glyph_arrow_chevron_right", TEXT_SECONDARY);
             if (chevron == null) chevron = text("›", 22, TEXT_SECONDARY);
@@ -1736,7 +1828,9 @@ public final class SettingsScreen extends ContextWrapper {
     private LinearLayout texts(String title, String summary) {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(text(title, 16, TEXT));
+        TextView name = text(title, 16, TEXT);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        texts.addView(name);
         if (summary != null) {
             TextView detail = text(summary, 13, TEXT_SECONDARY);
             detail.setPadding(0, dp(2), 0, 0);
@@ -1894,11 +1988,11 @@ public final class SettingsScreen extends ContextWrapper {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16), dp(10), dp(12), dp(10));
-        row.addView(text("Restart the app to apply your changes", 14, TEXT),
+        row.addView(text(German.text("Restart the app to apply your changes"), 14, TEXT),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        restartButton = text("Restart", 15, TEXT);
+        restartButton = text(German.text("Restart"), 15, TEXT);
         restartButton.setTypeface(Typeface.DEFAULT_BOLD);
-        restartButton.setPadding(dp(18), dp(8), dp(18), dp(8));
+        restartButton.setPadding(dp(18), dp(8), dp(18), dp(11));
         restartButton.setOnClickListener(view -> restartApp());
         row.addView(restartButton);
         return row;
@@ -1917,12 +2011,16 @@ public final class SettingsScreen extends ContextWrapper {
         back.setOnClickListener(view -> {
             if (!goBack()) close();
         });
-        content.addView(back, new LinearLayout.LayoutParams(dp(page == null ? 48 : 56), dp(56)));
+        content.addView(back, new LinearLayout.LayoutParams(dp(56), dp(56)));
 
         titleView = text(titleText, 20, TEXT);
         titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleView.setSingleLine(true);
+        titleView.setGravity(Gravity.CENTER);
         if (page == null) glow(titleView);
-        content.addView(titleView);
+        content.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // As wide as the back button, so the title sits in the middle as in the app.
+        content.addView(new View(this), new LinearLayout.LayoutParams(dp(56), dp(56)));
 
         toolbar.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1933,7 +2031,7 @@ public final class SettingsScreen extends ContextWrapper {
     private void glow(TextView title) {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         // Room around the text so the glow isn't cut off at the view's edges.
-        title.setPadding(dp(12), dp(12), dp(24), dp(12));
+        title.setPadding(dp(12), dp(12), dp(12), dp(12));
         float low = dp(3), high = dp(13);
         title.setShadowLayer(high, 0, 0, 0xFF000000 | (Accent.current() & 0xFFFFFF));
         glow = ValueAnimator.ofFloat(0f, 1f);
@@ -1984,10 +2082,7 @@ public final class SettingsScreen extends ContextWrapper {
     private LinearLayout card() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(cardColor);
-        shape.setCornerRadius(dp(14));
-        card.setBackground(shape);
+        card.setBackground(CoachStyle.card(cardColor, dp(10), dp(1)));
         card.setClipToOutline(true);
         return card;
     }
@@ -2008,9 +2103,9 @@ public final class SettingsScreen extends ContextWrapper {
     }
 
     private TextView header(String value) {
-        TextView header = text(value, 14, accent);
+        TextView header = text(value, 19, TEXT);
         header.setTypeface(Typeface.DEFAULT_BOLD);
-        header.setPadding(dp(28), dp(22), dp(16), dp(8));
+        header.setPadding(dp(16), dp(24), dp(16), dp(10));
         return header;
     }
 
@@ -2026,7 +2121,7 @@ public final class SettingsScreen extends ContextWrapper {
 
     private TextView caption(String value) {
         TextView caption = text(value, 13, TEXT_SECONDARY);
-        caption.setPadding(dp(28), dp(14), dp(28), dp(4));
+        caption.setPadding(dp(20), dp(10), dp(20), dp(6));
         return caption;
     }
 

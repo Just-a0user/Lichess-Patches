@@ -66,7 +66,8 @@ final class PuzzleScreen extends CoachUi {
         LinearLayout.LayoutParams verdictParams = wide();
         verdictParams.setMargins(dp(16), dp(12), dp(16), dp(4));
         column.addView(verdict, verdictParams);
-        explanation = text("", 15, SOFT);
+        explanation = text("", 16, TEXT);
+        explanation.setLineSpacing(0, 1.15f);
         LinearLayout.LayoutParams textParams = wide();
         textParams.setMargins(dp(16), 0, dp(16), dp(12));
         column.addView(explanation, textParams);
@@ -84,17 +85,6 @@ final class PuzzleScreen extends CoachUi {
         addButton(next);
         load();
         showFullScreen(root);
-    }
-
-    private TextView tool(LinearLayout into, String label, Runnable click) {
-        TextView view = button(label, false, click);
-        view.setTextSize(14);
-        view.setSingleLine(true);
-        view.setPadding(dp(2), dp(12), dp(2), dp(12));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        params.setMargins(dp(4), 0, dp(4), 0);
-        into.addView(view, params);
-        return view;
     }
 
     private void load() {
@@ -145,10 +135,10 @@ final class PuzzleScreen extends CoachUi {
             solved = true;
             boolean same = uci.equals(puzzle.solutionUci);
             board.play(uci, () -> verdict(puzzle, true, same ? "Richtig!" : "Richtig! Genauso gut wie "
-                + puzzle.solutionSan + "."));
+                + Texts.san(puzzle.solutionSan) + "."));
             return;
         }
-        String san = PatternMiner.san(puzzle.fen, uci);
+        String san = Texts.san(PatternMiner.san(puzzle.fen, uci));
         String text = uci.equals(puzzle.playedUci) ? san + " war dein Zug in der Partie. Such einen besseren."
             : san + " ist nicht der beste Zug. Versuch es noch mal.";
         board.play(uci, () -> {
@@ -170,7 +160,7 @@ final class PuzzleScreen extends CoachUi {
         handler.removeCallbacksAndMessages(null);
         count(puzzle, false);
         ask();
-        verdict(puzzle, false, "Lösung: " + puzzle.solutionSan);
+        verdict(puzzle, false, "Lösung: " + Texts.san(puzzle.solutionSan));
     }
 
     /** Only the first answer counts, as on chess.com's screen. */

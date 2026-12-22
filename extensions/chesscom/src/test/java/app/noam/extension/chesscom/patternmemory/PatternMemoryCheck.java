@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Plain self-check, no test framework. Run from the repo root:
- * javac -d out $(find extensions/chesscom/src -path '*gamereview/BoardUtil.java' -o -path '*lichesspuzzle/San.java' -o -path '*patternmemory/*.java') && java -cp out app.noam.extension.chesscom.patternmemory.PatternMemoryCheck
+ * javac -encoding UTF-8 -d out -sourcepath extensions/chesscom/src/main/java extensions/chesscom/src/test/java/app/noam/extension/chesscom/patternmemory/PatternMemoryCheck.java && java -cp out app.noam.extension.chesscom.patternmemory.PatternMemoryCheck
  */
 public final class PatternMemoryCheck {
     private static int failures;
@@ -28,6 +28,9 @@ public final class PatternMemoryCheck {
         heat();
         clock();
         board();
+        explanations();
+        saver();
+        printed();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
@@ -257,7 +260,134 @@ public final class PatternMemoryCheck {
         puzzle.solutionUci = "e2e4";
         puzzle.alternatives.add("d2d4");
         check("equal move solves", puzzle.solvedBy("e2e4") && puzzle.solvedBy("d2d4") && !puzzle.solvedBy("a2a3"));
-        check("speech", CoachSpeech.move("Nxe5+").equals("Springer  schlägt e5 Schach"));
+        check("speech", CoachSpeech.move("Nxe5+").equals("Springer schlägt e5 Schach")
+            && CoachSpeech.move("Sxe5+").equals("Springer schlägt e5 Schach")
+            && CoachSpeech.move("e8=D#").equals("e8 wird Dame Matt"));
+        check("spoken text", CoachSpeech.spoken("Nach Sf3 folgt exd5. Der f-Bauer auf e4 bleibt, dann O-O.")
+            .equals("Nach Springer f3 folgt e schlägt d5. Der f-Bauer auf e4 bleibt, dann kurze Rochade."));
+        check("German letters", Texts.san("Nxe5").equals("Sxe5") && Texts.san("e8=Q+").equals("e8=D+")
+            && Texts.san("bxc3").equals("bxc3") && Texts.san("O-O").equals("O-O") && Texts.san("Rab1").equals("Tab1"));
+    }
+
+    private static CoachPly ply(String fen, int index, String uci, String best, float before, float after, String... line) {
+        CoachPly p = new CoachPly();
+        p.fenBefore = fen;
+        p.index = index;
+        p.white = fen.contains(" w ");
+        p.uci = uci;
+        p.bestMove = best;
+        p.scoreBefore = before;
+        p.scoreAfter = after;
+        p.judgment = "mistake";
+        p.lineAfter.addAll(Arrays.asList(line));
+        return p;
+    }
+
+    private static void explains(String name, CoachPly ply, String... parts) {
+        String text = Explainer.explain(ply);
+        boolean ok = true;
+        for (String part : parts) ok &= part.startsWith("!") ? !text.contains(part.substring(1)) : text.contains(part);
+        check("explains " + name, ok);
+        System.out.println("      " + text);
+    }
+
+    private static void explanations() {
+        String italian = "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
+        explains("a king walk", ply(italian, 6, "e1e2", "e1g1", 0.3f, -1f, "d7d6"),
+            "darf er in dieser Partie nicht mehr rochieren", "Besser war O-O", "König in Sicherheit", "1,3 Bauern");
+        explains("castling left out", ply(italian, 6, "b1c3", "e1g1", 0.3f, -0.4f, "g8f6"), "König steht noch in der Mitte");
+        explains("a rook that gives up castling", ply(italian, 6, "h1g1", "d2d3", 0.3f, -0.5f, "g8f6"),
+            "nicht mehr rochieren", "greift den Bauern auf e4 an");
+        explains("an early queen", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", 2, "d1h5", "g1f3",
+            0.3f, -0.3f, "b8c6"), "Dame kommt zu früh", "Besser war Sf3", "greift den Bauer");
+        explains("a bishop in the way", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", 2, "f1d3",
+            "g1f3", 0.3f, -0.3f, "g8f6"), "d-Bauern im Weg");
+        explains("the f-pawn", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", 2, "f2f3", "g1f3",
+            0.3f, -0.4f, "d7d5"), "f-Bauer deckt deinen König");
+        explains("Black's castled pawns", ply("r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 b - - 0 7", 25,
+            "g7g5", "c8g4", 0f, 1.6f, "c1g5"), "Schutz vor deinem König");
+        explains("an endgame king", ply("8/5pk1/6p1/8/8/6P1/5PK1/8 w - - 0 40", 80, "f2f3", "g2f3", 0f, -0.5f, "g7f6"),
+            "König eine starke Figur", "König näher zur Mitte", "!rochieren");
+        explains("a hanging piece", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3", 4, "f3g5", "f3e5",
+            0.5f, -3f, "d8g5"), "dein Springer auf g5 nicht genug gedeckt", "gewinnt den Bauern", "Bauern wert");
+        explains("a mate without a price", ply("rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2", 2, "g2g4",
+            "e2e4", 0f, -99f, "d8h4"), "Matt erzwingen", "Dh4#. Das ist matt", "!Bauern wert");
+        CoachPly quiet = ply("4k3/8/8/8/8/8/8/R3K2R w - - 0 40", 80, "a1a2", "a1a3", 5f, 4f);
+        explains("nothing found is said", quiet, "im Endspiel war klar mehr drin");
+        check("no reasons without a rule", Strategy.reasons(quiet).isEmpty());
+        CoachPly noBest = ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", 2, "a2a3", null, 0.3f, -0.4f);
+        explains("no best move", noBest, "Randbauern", "!Besser war");
+    }
+
+    private static final class Row {
+        private final long id;
+        private final Double white;
+        private final String title;
+
+        Row(long id, Double white, String title) {
+            this.id = id;
+            this.white = white;
+            this.title = title;
+        }
+
+        @Override
+        public String toString() {
+            return "Game(gameId=" + id + ", whiteAccuracy=" + white + ", title=" + title + ")";
+        }
+    }
+
+    private static final class Extra {
+        private final int a = 5, b = 5;
+
+        @Override
+        public String toString() {
+            return "Extra(size=" + a + ")";
+        }
+    }
+
+    private static void printed() {
+        java.util.Map<String, String> parts = Printed.parts("A(x=1, y=B(p=2, q=[3, 4]), z=null)");
+        check("printed parts", parts.size() == 3 && parts.get("y").equals("B(p=2, q=[3, 4])") && parts.get("z").equals("null"));
+        check("not a data class", Printed.parts("java.lang.Object@12").isEmpty() && Printed.parts("[a, b]").isEmpty());
+        try {
+            java.util.Map<String, java.lang.reflect.Field> fields = Printed.fields(new Row(12345678, null, "x, y"));
+            check("fields by printed name", fields == null || fields.get("whiteAccuracy").getName().equals("white"));
+            fields = Printed.fields(new Shortened());
+            check("shortened names", fields != null && fields.get("accuracy").getName().equals("b"));
+            check("an unprinted field is not guessed", Printed.fields(new Extra()) == null);
+        } catch (IllegalAccessException e) {
+            check("fields readable", false);
+        }
+    }
+
+    private static final class Shortened {
+        private final long a = 7;
+        private final Double b = null;
+        private final String c = "t";
+
+        @Override
+        public String toString() {
+            return "Item(id=" + a + ", accuracy=" + b + ", title=" + c + ")";
+        }
+    }
+
+    private static void saver() {
+        Bounce box = new Bounce(7);
+        boolean inside = true;
+        java.util.Set<String> spots = new java.util.HashSet<>();
+        for (int i = 0; i < 60_000; i++) {
+            box.step(0.04f, 500, 1500, 180, false);
+            inside &= box.x >= 0 && box.x <= 500 && box.y >= 0 && box.y <= 1500;
+            spots.add((int) box.x / 50 + "/" + (int) box.y / 50);
+        }
+        check("the saver stays on the screen", inside && box.bounces > 100);
+        check("the saver visits the whole screen", spots.size() > 300);
+        for (int i = 0; i < 100; i++) box.step(0.04f, 500, 1500, 180, true);
+        check("moving the phone slows it down", box.speed() < 0.15f && box.speed() > 0.1f);
+        for (int i = 0; i < 100; i++) box.step(0.04f, 500, 1500, 180, false);
+        check("and it speeds up again", box.speed() > 0.95f);
+        box.step(0.04f, -5, -5, 180, false);
+        check("a screen without room is no crash", box.x == 0 && box.y == 0);
     }
 
     private static void check(String name, boolean ok) {

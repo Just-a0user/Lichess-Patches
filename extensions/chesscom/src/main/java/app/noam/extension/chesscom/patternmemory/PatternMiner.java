@@ -247,7 +247,7 @@ public final class PatternMiner {
         puzzle.playedSan = san(ply.fenBefore, ply.uci);
         puzzle.motif = why.motif;
         puzzle.loss = ply.loss();
-        puzzle.explanation = Texts.explain(why.motif, why.detail, puzzle.playedSan, puzzle.solutionSan, puzzle.loss);
+        puzzle.explanation = Explainer.explain(ply, why);
         puzzle.gameLink = game.link;
         puzzle.gameDate = game.date;
         puzzle.opponent = ply.white ? game.black : game.white;

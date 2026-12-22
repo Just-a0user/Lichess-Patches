@@ -2,37 +2,67 @@ package app.noam.extension.chesscom.patternmemory;
 
 import java.util.Locale;
 
-/** All wording in one place. The explanations are filled from facts the checks found. */
+/** The coach's wording. The explanations are filled from facts the checks found. */
 final class Texts {
     private Texts() {}
 
-    static String explain(Motif motif, String detail, String played, String best, float loss) {
-        String d = detail == null ? "" : detail;
-        String cost = String.format(Locale.GERMAN, "Das kostete etwa %.1f Bauern.", loss);
+    /** What went wrong on the board, for the motifs that name something concrete. */
+    static String what(Motif motif, String detail, String played) {
         switch (motif) {
             case MISSED_MATE:
-                return "Hier gab es ein erzwungenes Matt. Mit " + best + " hättest du es gehabt. " + cost;
+                return "Hier gab es ein erzwungenes Matt, und " + played + " lässt es aus. Schau bei jedem Zug zuerst alle Schachs an.";
             case ALLOWED_MATE:
-                return played + " lässt den Gegner ein erzwungenes Matt spielen. Vor jedem Zug prüfen: Welche Schachs und Mattdrohungen hat der Gegner? Besser war " + best + ".";
+                return "Nach " + played + " kann der Gegner Matt erzwingen. Prüf vor jedem Zug, welche Schachs er hat.";
             case HANGING_PIECE:
-                return "Nach " + played + " steht " + d + " ungeschützt oder zu schwach gedeckt und kann gewonnen werden. Frage dich vor jedem Zug: Ist alles gedeckt? Besser war " + best + ". " + cost;
+                return "Nach " + played + " ist " + piece(detail, "dein ", "deine ") + " nicht genug gedeckt und geht verloren. Frag dich vor jedem Zug: Ist alles gedeckt?";
             case IGNORED_THREAT:
-                return d + " wurde schon angegriffen und du hast die Drohung mit " + played + " nicht beachtet. Schau zuerst, was der Gegner mit seinem letzten Zug droht. Besser war " + best + ".";
+                return piece(detail, "Dein ", "Deine ") + " war schon angegriffen, und " + played + " tut nichts dagegen. Schau zuerst, was der letzte Zug des Gegners droht.";
             case MISSED_CAPTURE:
-                return "Du konntest " + d + " gewinnen und hast stattdessen " + played + " gespielt. Prüfe zuerst alle Schlagzüge. Richtig war " + best + ". " + cost;
+                return "Du konntest " + piece(detail, "den ", "die ").replace("Bauer ", "Bauern ") + " gewinnen und hast stattdessen " + played + " gespielt. Prüf zuerst alle Schlagzüge.";
             case ALLOWED_FORK:
-                return "Nach " + played + " kann der Gegner mit " + d + " zwei Figuren gleichzeitig angreifen (Gabel). Suche vor dem Ziehen Felder, von denen aus er zwei Ziele trifft. Besser war " + best + ".";
+                return "Nach " + played + " greift der Gegner mit " + piece(detail, "dem ", "der ").replace("Bauer ", "Bauern ") + " zwei Figuren gleichzeitig an (Gabel). Nur eine kannst du retten.";
             case ALLOWED_PIN:
-                return "Nach " + played + " kann der Gegner eine Fesselung spielen (" + d + "). Die vordere Figur darf sich nicht mehr bewegen. Besser war " + best + ".";
+                return "Nach " + played + " kann der Gegner fesseln (" + detail + "). Die vordere Figur darf nicht weg, weil sonst die hintere fällt.";
             case ALLOWED_SKEWER:
-                return "Nach " + played + " droht ein Spiess (" + d + "): die wertvolle Figur muss weichen und die dahinter geht verloren. Besser war " + best + ".";
-            case OPENING_MISTAKE:
-                return played + " schwächt deine Stellung schon in der Eröffnung. Besser war " + best + ". " + cost;
-            case ENDGAME_MISTAKE:
-                return played + " war im Endspiel ungenau. Besser war " + best + ". " + cost;
+                return "Nach " + played + " droht ein Spieß (" + detail + "): Die vordere Figur muss weichen, die dahinter geht verloren.";
             default:
-                return played + " verschlechtert die Stellung, ohne dass ein einzelnes Motiv dahintersteckt. Besser war " + best + ". " + cost;
+                return "";
         }
+    }
+
+    /** "Springer g5" as "dein Springer auf g5", with the words for a masculine piece and for the queen. */
+    private static String piece(String detail, String masculine, String feminine) {
+        String text = detail == null ? "" : detail.trim();
+        int space = text.indexOf(' ');
+        if (space < 0) return text;
+        return (text.startsWith("Dame") ? feminine : masculine) + text.substring(0, space) + " auf" + text.substring(space);
+    }
+
+    /** When no rule names a reason: say so instead of inventing one. */
+    static String nothingSharp(Motif motif, String played, float loss) {
+        String where = motif == Motif.OPENING_MISTAKE ? "in der Eröffnung" : motif == Motif.ENDGAME_MISTAKE ? "im Endspiel" : "hier";
+        if (loss >= 1.5f) {
+            return "Nach " + played + " wird deine Stellung deutlich schlechter. Der Schaden zeigt sich erst ein paar Züge später.";
+        }
+        return played + " verliert nichts sofort, aber " + where + " war klar mehr drin.";
+    }
+
+    /** The price in pawns; empty for mates, where the number means nothing, and for next to nothing. */
+    static String cost(float loss) {
+        if (loss < 0.3f || loss > 15f) return "";
+        return String.format(Locale.GERMAN, "Der Unterschied ist etwa %.1f Bauern wert.", loss);
+    }
+
+    /** A move in German letters: Nf3 is Sf3, and a promotion to =Q is =D. */
+    static String san(String san) {
+        if (san == null || san.isEmpty() || san.startsWith("O-O")) return san;
+        StringBuilder out = new StringBuilder(san);
+        for (int i = 0; i < out.length(); i++) {
+            if (i > 0 && out.charAt(i - 1) != '=') continue;
+            int at = "QRBN".indexOf(out.charAt(i));
+            if (at >= 0) out.setCharAt(i, "DTLS".charAt(at));
+        }
+        return out.toString();
     }
 
     static String trend(int recent, int earlier) {

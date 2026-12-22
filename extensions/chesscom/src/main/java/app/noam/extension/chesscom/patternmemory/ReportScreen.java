@@ -18,17 +18,19 @@ final class ReportScreen extends CoachUi {
     private final PatternMiner.Report report;
     private final String note;
     private final Runnable analyse;
+    private final List<CoachGame> games;
 
-    private ReportScreen(Activity activity, PatternMiner.Report report, String note, Runnable analyse) {
+    private ReportScreen(Activity activity, PatternMiner.Report report, List<CoachGame> games, String note, Runnable analyse) {
         super(activity);
+        this.games = games;
         this.report = report;
         this.note = note;
         this.analyse = analyse;
     }
 
-    static void show(Activity activity, PatternMiner.Report report, String note, Runnable analyse) {
-        ReportScreen screen = new ReportScreen(activity, report, note, analyse);
-        LinearLayout root = screen.page("Pattern Memory");
+    static void show(Activity activity, PatternMiner.Report report, List<CoachGame> games, String note, Runnable analyse) {
+        ReportScreen screen = new ReportScreen(activity, report, games, note, analyse);
+        LinearLayout root = screen.page("Coach");
         screen.fill();
         screen.showFullScreen(root);
     }
@@ -52,9 +54,14 @@ final class ReportScreen extends CoachUi {
         } else {
             addButton(button("Üben (" + practice.size() + ")", true, () -> practise(practice)));
         }
+        LinearLayout more = card();
+        row(more, "Alle Fehler-Puzzles", "Als Raster mit kleinen Brettern", () -> PuzzleGridScreen.show(activity, report,
+            null, () -> { }));
+        divider(more);
+        row(more, "Deine Partien", "Genauigkeit und jeder Fehler erklärt", () -> GamesScreen.show(activity, games));
 
         if (!report.patterns.isEmpty()) {
-            header("Deine häufigsten Fehler");
+            header("Deine häufigsten Fehler", report.mistakes);
             LinearLayout patterns = card();
             int shown = 0;
             for (PatternMiner.Pattern p : report.patterns) {
@@ -84,7 +91,7 @@ final class ReportScreen extends CoachUi {
                 if (o.deviations.isEmpty()) continue;
                 PatternMiner.Deviation d = o.deviations.get(0);
                 row(opening, "Hier weichst du ab: Zug " + d.moveNumber, String.format(Locale.GERMAN,
-                    "Du spielst %s, besser ist %s (%d×) · antippen für das Brett", d.playedSan, d.bestSan, d.count),
+                    "Du spielst %s, besser ist %s (%d×) · antippen für das Brett", Texts.san(d.playedSan), Texts.san(d.bestSan), d.count),
                     () -> practise(Collections.singletonList(d.puzzle)));
             }
         }

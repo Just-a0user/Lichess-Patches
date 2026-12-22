@@ -49,7 +49,7 @@ final class BoardView extends View {
     private char[] board = BoardUtil.parseBoard(FenReplay.START);
     private String fen = FenReplay.START;
     private List<String> legal = new ArrayList<>();
-    private boolean whiteAtBottom = true;
+    private boolean whiteAtBottom = true, small;
     private OnMove onMove;
     private int selected = -1, hint = -1, lastFrom = -1, lastTo = -1;
     /** The finger, while a piece is dragged; and whether this touch picked the piece up. */
@@ -149,6 +149,12 @@ final class BoardView extends View {
         invalidate();
     }
 
+    /** A small picture of a position: no coordinates, and touches go to what holds it. */
+    void small() {
+        small = true;
+        invalidate();
+    }
+
     void flip() {
         whiteAtBottom = !whiteAtBottom;
         selected = -1;
@@ -211,7 +217,7 @@ final class BoardView extends View {
                 canvas.drawRect(left, top, left + cell, top + cell, paint);
             }
         }
-        coordinates(canvas, cell);
+        if (!small) coordinates(canvas, cell);
         if (hint >= 0) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(cell * 0.08f);

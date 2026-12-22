@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.stockfish.Engine;
 import app.noam.extension.chesscom.stockfish.FishnetSearch;
 
@@ -380,6 +381,8 @@ final class LocalAnalysisFlow {
                 // Saved by an older version: its marks, link and settings entry are out of date.
                 SavedReviews.saveMeta(context, savedKey, data);
             }
+            CoachBridge.opened(data);
+            Accuracies.record(data.link, data.whiteAccuracy, data.blackAccuracy, data.white);
             // Where Lichess marked a move, chess.com shows Lichess's better move; Stockfish keeps off it.
             if (lichess) GameReview.setLichessReview(fens, data);
 

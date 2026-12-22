@@ -9,6 +9,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -33,9 +34,25 @@ public final class PatternMemoryScreen {
         open(activity, false);
     }
 
+    /** The puzzles from your mistakes as a grid, without analysing anything first. */
+    public static void puzzles(Activity activity, Runnable chesscom) {
+        if (activity == null) return;
+        CoachUser.refresh(activity);
+        load(activity, false, null, (report, games, note) -> {
+            if (report == null || report.games == 0) showEmpty(activity, note);
+            else PuzzleGridScreen.show(activity, report, chesscom, () -> show(activity));
+        });
+    }
+
+    /** What a finished load opens, on the main thread; no report when it failed. */
+    private interface Opened {
+        void open(PatternMiner.Report report, List<CoachGame> games, String note);
+    }
+
     /** {@code force}: analyse now, whatever the automatic analysis and its conditions say. */
     private static void open(Activity activity, boolean force) {
         if (activity == null) return;
+        CoachUser.refresh(activity);
         if (Overnight.isRunning()) {
             // One engine at a time: the report opens with what the night has finished so far.
             if (force) Overnight.open(activity);
@@ -75,13 +92,20 @@ public final class PatternMemoryScreen {
     }
 
     private static void run(Activity activity, boolean analyse, String firstNote) {
+        load(activity, analyse, firstNote, (report, games, note) -> {
+            if (report == null || report.games == 0) showEmpty(activity, note);
+            else ReportScreen.show(activity, report, games, note, () -> open(activity, true));
+        });
+    }
+
+    private static void load(Activity activity, boolean analyse, String firstNote, Opened opened) {
         AtomicBoolean cancel = new AtomicBoolean();
         TextView progress = new TextView(activity);
         progress.setTextSize(15);
         progress.setPadding(48, 24, 48, 0);
         progress.setText(analyse ? "Suche neue Partien auf Chess.com …" : "Lese gespeicherte Partien …");
         AlertDialog loading = new AlertDialog.Builder(activity)
-            .setTitle("Pattern Memory")
+            .setTitle("Coach")
             .setView(progress)
             .setCancelable(false)
             .setNegativeButton("Abbrechen", (d, w) -> cancel.set(true))
@@ -91,9 +115,11 @@ public final class PatternMemoryScreen {
         new Thread(() -> {
             String note = firstNote;
             PatternMiner.Report report = null;
+            List<CoachGame> loaded = new ArrayList<>();
             try {
                 if (analyse) note = analyseNew(activity, cancel, progress);
                 List<CoachGame> games = all(activity);
+                loaded = games;
                 String user = CoachSettings.username();
                 if (user.isEmpty()) user = PatternMiner.detectUser(games);
                 PatternMiner.Options options = CoachSettings.options();
@@ -106,14 +132,14 @@ public final class PatternMemoryScreen {
             }
             PatternMiner.Report result = report;
             String shownNote = note;
+            List<CoachGame> kept = loaded;
             activity.runOnUiThread(() -> {
                 try {
                     loading.dismiss();
                 } catch (RuntimeException ignored) {
                     // The screen is gone already.
                 }
-                if (result == null || result.games == 0) showEmpty(activity, shownNote);
-                else ReportScreen.show(activity, result, shownNote, () -> open(activity, true));
+                if (!activity.isFinishing() && !activity.isDestroyed()) opened.open(result, kept, shownNote);
             });
         }, "pattern-memory").start();
     }
@@ -131,7 +157,7 @@ public final class PatternMemoryScreen {
         try {
             raws = GameFetcher.fetch(CoachSettings.username(), CoachSettings.gameCount(), CoachSettings.timeClasses(),
                 CoachSettings.ratedOnly(), known, seen, cancel::get);
-            CoachStore.addClocks(activity, seen);
+            CoachStore.update(activity, seen);
         } catch (IOException e) {
             Utils.logError("The games could not be loaded", e);
             return e.getMessage();
@@ -166,7 +192,7 @@ public final class PatternMemoryScreen {
         String text = (note == null ? "" : note + "\n\n")
             + "Noch keine Partien. Der Coach analysiert deine letzten Chess.com-Partien selbst, sobald dein Name und "
             + "Stockfish eingerichtet sind (Einstellungen → Pattern Memory Coach).";
-        new AlertDialog.Builder(activity).setTitle("Pattern Memory").setMessage(text)
+        new AlertDialog.Builder(activity).setTitle("Coach").setMessage(text)
             .setPositiveButton("Jetzt analysieren", (d, w) -> open(activity, true))
             .setNegativeButton("Schließen", null).show();
     }

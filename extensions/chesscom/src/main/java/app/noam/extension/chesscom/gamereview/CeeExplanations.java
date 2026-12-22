@@ -15,6 +15,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import app.noam.extension.chesscom.Features;
+import app.noam.extension.chesscom.patternmemory.CoachGame;
+import app.noam.extension.chesscom.patternmemory.CoachPly;
+import app.noam.extension.chesscom.patternmemory.Explained;
+import app.noam.extension.chesscom.patternmemory.Explainer;
+
 /**
  * Feeds the review's Stockfish evaluations to chess.com's explanation engine and turns its speech
  * into coach lines and Explain steps. The review's own marks are ours; the engine only supplies the
@@ -1251,6 +1257,7 @@ public final class CeeExplanations {
     private static void buildExplainLines(ReviewData data, String[] playedLans, String[] fens) {
         lastExplain = new java.util.HashMap<>();
         if (data == null || data.plies == null || playedLans == null) return;
+        CoachGame coach = coachGame(data);
         for (int i = 0; i < data.plies.length && i < playedLans.length; i++) {
             ReviewData.Ply ply = data.plies[i];
             String played = playedLans[i];
@@ -1267,6 +1274,7 @@ public final class CeeExplanations {
                 String lan = line.get(k);
                 Object speech = speechByMove.get(lan);
                 java.util.List<Object> sentences = speechSentences(speech);
+                if (k == 0) addReason(sentences, coach, i);
                 Float score = k == 0 ? ply.scoreAfter : null;
                 Integer mate = k == 0 && ply.mateAfter != 0 ? ply.mateAfter : null;
                 try {
@@ -1281,6 +1289,34 @@ public final class CeeExplanations {
             if (!steps.isEmpty()) lastExplain.put(i + 1, steps);
         }
         Log.i(TAG, "our explain lines: " + lastExplain.size());
+    }
+
+    /** The game for the coach's own reasons; null without the coach, or when the app is not in German. */
+    private static CoachGame coachGame(ReviewData data) {
+        if (!Features.patternMemoryPatched() || !Features.isEnabled(Features.PATTERN_MEMORY)
+            || !coachLocale().startsWith("de")) return null;
+        try {
+            return CoachBridge.convert(data);
+        } catch (Throwable t) {
+            Log.w(TAG, "no coach reasons: " + t);
+            return null;
+        }
+    }
+
+    /** Adds why your move was a mistake (the principle, not only the line) to the Explain panel's first step. */
+    private static void addReason(java.util.List<Object> sentences, CoachGame game, int index) {
+        if (game == null || index >= game.plies.size()) return;
+        try {
+            CoachPly ply = game.plies.get(index);
+            if (!ply.isMistake() || !Explained.mine(game, ply)) return;
+            java.util.List<String> words = new java.util.ArrayList<>();
+            words.add((sentences.isEmpty() ? "" : " ") + Explainer.explain(ply));
+            sentences.add(newInstance("com.chess.compengine.entities.SpeechSentence",
+                new Class<?>[]{String.class, int.class, List.class, List.class, List.class},
+                new Object[]{null, -1, words, new java.util.ArrayList<>(), new java.util.ArrayList<>()}));
+        } catch (Throwable t) {
+            Log.w(TAG, "could not add the coach's reason: " + t);
+        }
     }
 
     // Tiny protobuf writer

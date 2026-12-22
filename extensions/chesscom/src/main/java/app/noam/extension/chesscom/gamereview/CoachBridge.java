@@ -44,7 +44,37 @@ public final class CoachBridge {
         return games;
     }
 
-    private static CoachGame convert(ReviewData data) {
+    /**
+     * Each side's accuracy in percent (white, black) from the coach's own search, worked out as a review on
+     * the phone does it; null for a game without moves.
+     */
+    public static float[] accuracy(CoachGame game) {
+        int n = game.plies.size();
+        if (n == 0) return null;
+        // The mating move leaves a position without an evaluation, so it does not count.
+        if (Math.abs(game.plies.get(n - 1).scoreAfter) >= LichessMath.MATE_SCORE) n--;
+        double[] after = new double[n];
+        for (int i = 0; i < n; i++) after[i] = LichessMath.winPercent(game.plies.get(i).scoreAfter, 0);
+        List<double[]> white = new ArrayList<>(), black = new ArrayList<>();
+        List<double[]> moves = LichessMath.weightedMoves(after, true);
+        for (int i = 0; i < moves.size(); i++) (i % 2 == 0 ? white : black).add(moves.get(i));
+        return new float[]{Math.round(LichessMath.accuracy(white)), Math.round(LichessMath.accuracy(black))};
+    }
+
+    /** The review on screen, when it was made on this phone or the computer. */
+    private static volatile ReviewData open;
+
+    static void opened(ReviewData data) {
+        open = data;
+    }
+
+    /** The game of the review on screen, or null when chess.com made that review itself. */
+    public static CoachGame openGame() {
+        ReviewData data = open;
+        return data == null ? null : convert(data);
+    }
+
+    static CoachGame convert(ReviewData data) {
         if (data.plies == null || data.sans == null) return null;
         int count = Math.min(data.plies.length, data.sans.length);
         List<String> moves = new ArrayList<>();

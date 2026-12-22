@@ -1,20 +1,37 @@
 package app.noam.patches.chesscom.patternmemory
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.noam.patches.chesscom.arrows.addString
+import app.noam.patches.chesscom.arrows.arrowsReviewsPatch
+import app.noam.patches.chesscom.home.HomeContentToStringFingerprint
 import app.noam.patches.chesscom.lichesspuzzle.lichessPuzzlesPatch
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.stockfish.stockfishPatch
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import java.util.logging.Logger
 import org.w3c.dom.Element
 
 private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 
 /** Runs the overnight analysis in the background; the class is in the extension. */
 private const val OVERNIGHT_SERVICE = "app.noam.extension.chesscom.patternmemory.OvernightService"
+
+private const val SESSION_STORE = "Lcom/chess/net/v1/users/SessionStore;"
+private const val COACH_USER = "${Constants.EXTENSION_PACKAGE}/patternmemory/CoachUser;"
+private const val ACCURACIES = "${Constants.EXTENSION_PACKAGE}/patternmemory/Accuracies;"
+
+private val logger = Logger.getLogger("PatternMemoryCoach")
 
 private val OVERNIGHT_PERMISSIONS = listOf(
     "android.permission.FOREGROUND_SERVICE",
@@ -29,12 +46,8 @@ private val patternMemoryResourcePatch = patch(
 ) {
     execute {
         document("res/values/strings.xml").use { document ->
-            document.documentElement.appendChild(
-                document.createElement("string").apply {
-                    setAttribute("name", "morphe_coach_puzzles")
-                    textContent = "Meine Fehler-Puzzles"
-                },
-            )
+            document.addString("morphe_coach_puzzles", "Meine Fehler-Puzzles")
+            document.addString("morphe_coach_why", "Warum?")
         }
         // Android 11+ hides other apps from an app unless it asks; the voice needs the speech engine.
         document("AndroidManifest.xml").use { document ->
@@ -94,7 +107,9 @@ private val patternMemoryResourcePatch = patch(
  * The coach hooks nothing in a running game. It loads your finished games from chess.com's public
  * API, analyses the new ones with Stockfish, shows what keeps going wrong, and puts your worst
  * mistakes into the Puzzles tab as a tile that plays on chess.com's own board. This patch switches
- * it on and brings what it needs: the engine, the Puzzles tab's hooks and the voice's permission.
+ * it on and brings what it needs: the engine, the Puzzles tab's hooks, Game Review's bottom bar for
+ * the coach's button and the voice's permission. Two smaller hooks may miss on another version without
+ * failing the patch: the signed-in name (else it is asked for) and the accuracy in the game history.
  */
 @Suppress("unused")
 val patternMemoryPatch = bytecodePatch(
@@ -106,16 +121,76 @@ val patternMemoryPatch = bytecodePatch(
         "a tile in the Puzzles tab plays them on chess.com's own board, and the coach can explain each one " +
         "out loud. Mistakes you repeat come back after 1, 3 and 7 days, on a board of its own that takes every " +
         "equally good move. An overnight analysis goes deeper with all of the phone's power, watches the " +
-        "temperature and runs in the background. Settings: More → Quwi's Patches → Pattern Memory Coach. " +
-        "Finished games only: nothing runs during a game, and a game against a person on screen stops it. Needs the Stockfish analysis and " +
-        "Lichess Puzzles patches, which come with it.",
+        "temperature and runs in the background. A button in Game Review's bottom bar explains the move on " +
+        "the board, and games without a review by chess.com show their accuracy from Stockfish. Settings: More → Quwi's Patches → Pattern Memory Coach. " +
+        "Finished games only: nothing runs during a game, and a game against a person on screen stops it. Needs the Stockfish analysis, " +
+        "Lichess Puzzles and Arrows in reviews patches, which come with it.",
     default = true,
 ) {
     compatibleWith(Constants.COMPATIBILITY)
 
-    dependsOn(settingsPatch, stockfishPatch, lichessPuzzlesPatch, patternMemoryResourcePatch)
+    dependsOn(settingsPatch, stockfishPatch, lichessPuzzlesPatch, arrowsReviewsPatch, patternMemoryResourcePatch)
 
     execute {
         markFeaturePatched("patternMemoryPatched")
+        if (!hookSession()) logger.warning("Pattern Memory Coach: the session was not found, the name may have to be typed in")
+        if (!hookHistory()) logger.warning("Pattern Memory Coach: the game history was not found, it stays without local accuracy")
     }
 }
+
+/** Hands the app's session to the extension as it is created, right after its super constructor. */
+context(context: BytecodePatchContext)
+private fun hookSession(): Boolean {
+    val stores = mutableListOf<String>()
+    context.classDefForEach { classDef -> if (SESSION_STORE in classDef.interfaces) stores += classDef.type }
+    var hooked = false
+    stores.forEach { type ->
+        val classDef = context.mutableClassDefBy(type)
+        classDef.methods.filter { it.name == "<init>" }.forEach { constructor ->
+            val instructions = constructor.implementation?.instructions?.toList() ?: return@forEach
+            val index = instructions.indexOfFirst { instruction ->
+                val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+                reference?.name == "<init>" && reference.definingClass == classDef.superclass
+            }
+            val register = when (val call = instructions.getOrNull(index)) {
+                is RegisterRangeInstruction -> call.startRegister
+                is FiveRegisterInstruction -> call.registerC
+                else -> return@forEach
+            }
+            constructor.addInstructions(
+                index + 1,
+                "invoke-static/range { v$register .. v$register }, $COACH_USER->session(Ljava/lang/Object;)V",
+            )
+            hooked = true
+        }
+    }
+    return hooked
+}
+
+/** Shows the extension the Home screen's game history before the redesigned Home draws it. */
+context(context: BytecodePatchContext)
+private fun hookHistory(): Boolean {
+    val content = HomeContentToStringFingerprint.matchOrNull()?.originalClassDef ?: return false
+    val constructor = context.mutableClassDefBy(content).methods.filter { it.name == "<init>" }
+        .maxByOrNull { it.parameterTypes.size } ?: return false
+    // long and double take two registers.
+    var register = 1
+    constructor.parameterTypes.map(CharSequence::toString).forEach { type ->
+        if (context.prints(type, "GameHistorySection(")) {
+            constructor.addInstructions(
+                0,
+                "invoke-static/range { p$register .. p$register }, $ACCURACIES->history(Ljava/lang/Object;)V",
+            )
+            return true
+        }
+        register += if (type == "J" || type == "D") 2 else 1
+    }
+    return false
+}
+
+/** Whether a class's toString() has a text that starts like this. */
+private fun BytecodePatchContext.prints(type: String, prefix: String): Boolean =
+    classDefByOrNull { it.type == type }?.methods?.firstOrNull { it.name == "toString" }
+        ?.implementation?.instructions?.any {
+            ((it as? ReferenceInstruction)?.reference as? StringReference)?.string?.startsWith(prefix) == true
+        } == true

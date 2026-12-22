@@ -16,7 +16,13 @@ public final class CoachGame {
     public int baseSeconds, incrementSeconds;
     /** The depth the coach searched at; 0 for games analysed before it was kept. */
     public int depth;
+    /** chess.com's own accuracy in percent when it reviewed the game, else NaN. */
+    public float chesscomWhite = Float.NaN, chesscomBlack = Float.NaN;
     public List<CoachPly> plies = new ArrayList<>();
+
+    public boolean chesscomReviewed() {
+        return !Float.isNaN(chesscomWhite) && !Float.isNaN(chesscomBlack);
+    }
 
     /** The same game under the same key whoever saved it: chess.com's own game number, else its moves. */
     public static String key(CoachGame game) {

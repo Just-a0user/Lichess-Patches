@@ -42,7 +42,7 @@ public final class CoachSettings {
     private static final String VOICE_KINDS = "coach_voice_kinds";
     private static final String DONE = "coach_puzzles_done";
     private static final String REPEAT = "coach_puzzles_repeat";
-    private static final String NIGHT_GAMES = "coach_night_games";
+    private static final String NIGHT_GAMES = "coach_night_limit";
     private static final String NIGHT_DEPTH = "coach_night_depth";
     private static final String NIGHT_HEAT = "coach_night_heat";
     private static final String NIGHT_HOURS = "coach_night_hours";
@@ -60,7 +60,14 @@ public final class CoachSettings {
 
     private CoachSettings() {}
 
+    /** The name typed in, else the one the app is signed in with. */
     public static String username() {
+        String typed = typedName();
+        return typed.isEmpty() ? CoachUser.found() : typed;
+    }
+
+    /** The name typed in by hand, or an empty text while the app's own is used. */
+    public static String typedName() {
         return string(USER, "").trim();
     }
 
@@ -327,13 +334,31 @@ public final class CoachSettings {
         if (preferences != null) preferences.edit().putInt("pm_trainer", clamp(trainer, 3)).apply();
     }
 
-    /** How many games one night takes at most: new ones first, then older ones analysed again. */
+    /** How many games one night takes: new ones first, then older ones analysed again. 0 is all of them. */
     public static int nightGames() {
-        return Math.max(MIN_GAMES, Math.min(MAX_GAMES, integer(NIGHT_GAMES, 100)));
+        return Math.max(0, integer(NIGHT_GAMES, 0));
     }
 
     public static void setNightGames(int count) {
-        putInt(NIGHT_GAMES, Math.max(MIN_GAMES, Math.min(MAX_GAMES, count)));
+        putInt(NIGHT_GAMES, Math.max(0, count));
+    }
+
+    /** Local accuracy in the Home screen's game history, where chess.com has none. */
+    public static boolean historyAccuracy() {
+        return bool("coach_history_accuracy", true);
+    }
+
+    public static void setHistoryAccuracy(boolean on) {
+        putBool("coach_history_accuracy", on);
+    }
+
+    /** The coach's button in Game Review's bottom bar. */
+    public static boolean reviewButton() {
+        return bool("coach_review_button", true);
+    }
+
+    public static void setReviewButton(boolean on) {
+        putBool("coach_review_button", on);
     }
 
     public static int nightDepthIndex() {

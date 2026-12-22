@@ -9,8 +9,8 @@ public enum Motif {
     MISSED_CAPTURE("Gewinn verpasst"),
     ALLOWED_FORK("Gabel zugelassen"),
     ALLOWED_PIN("Fesselung zugelassen"),
-    ALLOWED_SKEWER("Spiess zugelassen"),
-    OPENING_MISTAKE("Eroeffnungsfehler"),
+    ALLOWED_SKEWER("Spieß zugelassen"),
+    OPENING_MISTAKE("Eröffnungsfehler"),
     ENDGAME_MISTAKE("Endspielfehler"),
     POSITIONAL("Stellungsfehler");
 
