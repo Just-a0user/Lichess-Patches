@@ -153,6 +153,7 @@ public final class PatternMemoryScreen {
             + "Stockfish eingerichtet sind (Einstellungen → Pattern Memory Coach).";
         new AlertDialog.Builder(activity).setTitle("Pattern Memory").setMessage(text)
             .setPositiveButton("Jetzt analysieren", (d, w) -> open(activity, true))
+            .setNeutralButton("Sicherung", (d, w) -> DataBackup.show(activity))
             .setNegativeButton("Schließen", null).show();
     }
 
@@ -186,8 +187,15 @@ public final class PatternMemoryScreen {
         view.setText(text);
         view.setTextSize(15);
         view.setPadding(48, 24, 48, 24);
+        Button backup = new Button(activity);
+        backup.setText("Sicherung");
+        backup.setOnClickListener(v -> DataBackup.show(activity));
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.addView(view);
+        content.addView(backup);
         ScrollView scroll = new ScrollView(activity);
-        scroll.addView(view);
+        scroll.addView(content);
         AlertDialog.Builder builder = new AlertDialog.Builder(activity).setTitle("Pattern Memory")
             .setView(scroll).setNegativeButton("Schließen", null)
             .setNeutralButton("Jetzt analysieren", (d, w) -> open(activity, true));
