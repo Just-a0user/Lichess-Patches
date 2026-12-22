@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.patternmemory.CoachSettings;
+import app.noam.extension.chesscom.patternmemory.CoachSpeech;
 import app.noam.extension.chesscom.patternmemory.CoachVoice;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.settings.MorpheSettingsActivity;
@@ -603,7 +604,7 @@ public final class LichessPuzzles {
         Context app = Utils.context();
         if (target == null || app == null) return;
         if (!CoachPuzzleQueue.prepare(app)) {
-            Utils.toast("Noch keine Fehler-Puzzles. Öffne den Coach in Quwi's Patches, er analysiert deine Partien.");
+            Utils.toast("Gerade keine Fehler-Puzzles offen. Öffne den Coach in Quwi's Patches, er analysiert neue Partien.");
             return;
         }
         coachRequested = true;
@@ -794,7 +795,7 @@ public final class LichessPuzzles {
                 // Your own mistakes do not move the Lichess rating; the first try decides if it stays in the queue.
                 if (CoachPuzzleQueue.claim(number)) {
                     app.noam.extension.chesscom.patternmemory.Puzzle mine = CoachPuzzleQueue.puzzle(number);
-                    if (correct && mine != null) CoachSettings.addDonePuzzle(mine.key);
+                    if (mine != null) CoachSettings.answered(mine.key, correct);
                     give(repository, store, 1);
                 }
                 speakCoach(context, number, correct);
@@ -860,41 +861,7 @@ public final class LichessPuzzles {
         if (!CoachSettings.voice()) return;
         app.noam.extension.chesscom.patternmemory.Puzzle puzzle = CoachPuzzleQueue.puzzle(number);
         if (puzzle == null || !CoachSettings.voiceExplains(puzzle.judgment)) return;
-        StringBuilder text = new StringBuilder();
-        if (correct) text.append("Richtig. ");
-        else text.append("Das war es nicht. Der beste Zug war ").append(spoken(puzzle.solutionSan)).append(". ");
-        String kind = "blunder".equals(puzzle.judgment) ? "ein Patzer"
-            : "mistake".equals(puzzle.judgment) ? "ein Fehler" : "eine Ungenauigkeit";
-        text.append("In deiner Partie hast du hier ").append(spoken(puzzle.playedSan)).append(" gespielt. Das war ")
-            .append(kind).append(". ");
-        if (puzzle.explanation != null) text.append(puzzle.explanation);
-        CoachVoice.say(context, text.toString());
-    }
-
-    /** A move as it is said: pieces by their German names, captures and checks in words. */
-    private static String spoken(String san) {
-        if (san == null) return "";
-        if (san.startsWith("O-O-O")) return "lange Rochade";
-        if (san.startsWith("O-O")) return "kurze Rochade";
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < san.length(); i++) {
-            char c = san.charAt(i);
-            if (i == 0 && "KQRBN".indexOf(c) >= 0) {
-                out.append(c == 'K' ? "König " : c == 'Q' ? "Dame " : c == 'R' ? "Turm "
-                    : c == 'B' ? "Läufer " : "Springer ");
-            } else if (c == 'x') {
-                out.append(" schlägt ");
-            } else if (c == '+') {
-                out.append(" Schach");
-            } else if (c == '#') {
-                out.append(" Matt");
-            } else if (c == '=') {
-                out.append(" wird ");
-            } else {
-                out.append(c);
-            }
-        }
-        return out.toString().trim();
+        CoachVoice.say(context, CoachSpeech.afterPuzzle(puzzle, correct));
     }
 
     /** A default instance of one of the app's empty Wire messages, or null if it is gone. */

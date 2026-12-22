@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 
@@ -40,6 +41,26 @@ public final class GameFetcher {
         public String link, white, black, date, result, timeClass;
         public boolean rated;
         public List<String> uci = new ArrayList<>();
+        /** The mover's clock after every move, or empty; and the time control, 0 when unknown. */
+        public List<Float> clocks = new ArrayList<>();
+        public int baseSeconds, incrementSeconds;
+
+        /** An analysed game as it came in, to analyse it again. */
+        public static Raw of(CoachGame game) {
+            Raw raw = new Raw();
+            raw.link = game.link;
+            raw.white = game.white;
+            raw.black = game.black;
+            raw.date = game.date;
+            raw.result = game.result;
+            raw.baseSeconds = game.baseSeconds;
+            raw.incrementSeconds = game.incrementSeconds;
+            for (CoachPly ply : game.plies) {
+                raw.uci.add(ply.uci);
+                if (game.baseSeconds > 0) raw.clocks.add(ply.clock);
+            }
+            return raw;
+        }
     }
 
     public interface Cancel {
@@ -51,9 +72,10 @@ public final class GameFetcher {
      *
      * @param classes  the time classes wanted, as CoachSettings bits
      * @param known    the keys (CoachStore.key) of games that need no analysis
+     * @param seen     filled with the known games that came by, for their clocks
      */
     public static List<Raw> fetch(String user, int max, int classes, boolean ratedOnly, Set<String> known,
-                                  Cancel cancel) throws IOException {
+                                  Map<String, Raw> seen, Cancel cancel) throws IOException {
         List<Raw> found = new ArrayList<>();
         String name = URLEncoder.encode(user.toLowerCase(Locale.ROOT), "UTF-8");
         JSONArray archives;
@@ -79,7 +101,11 @@ public final class GameFetcher {
                 try {
                     Raw raw = convert(games.getJSONObject(g), user, classes, ratedOnly, pgnDate);
                     if (raw == null) continue;
-                    if (known.contains(CoachStore.key(raw.link, String.join(" ", raw.uci)))) continue;
+                    String key = CoachStore.key(raw.link, String.join(" ", raw.uci));
+                    if (known.contains(key)) {
+                        seen.put(key, raw);
+                        continue;
+                    }
                     found.add(raw);
                 } catch (JSONException | RuntimeException ignored) {
                     // One odd game is no reason to lose the others.
@@ -113,6 +139,12 @@ public final class GameFetcher {
         raw.timeClass = timeClass;
         raw.rated = rated;
         raw.uci = uci;
+        int[] control = PgnMoves.timeControl(game.optString("time_control", ""));
+        raw.clocks = PgnMoves.clocks(pgn, uci.size());
+        if (!raw.clocks.isEmpty()) {
+            raw.baseSeconds = control[0];
+            raw.incrementSeconds = control[1];
+        }
         long end = game.optLong("end_time", 0);
         raw.date = end > 0 ? pgnDate.format(new Date(end * 1000)) : PgnMoves.header(pgn, "Date");
         if ("win".equals(white.optString("result"))) raw.result = "1-0";

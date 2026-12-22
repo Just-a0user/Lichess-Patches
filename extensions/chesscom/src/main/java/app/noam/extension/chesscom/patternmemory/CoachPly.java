@@ -19,6 +19,10 @@ public final class CoachPly {
     public String judgment;
     /** The engine's better move in UCI, or null. */
     public String bestMove;
+    /** Other moves in UCI that were as good as the engine's; only looked up where a mistake was made. */
+    public List<String> alternatives = new ArrayList<>();
+    /** Seconds left on the mover's clock after the move, or -1 when unknown. */
+    public float clock = -1f;
     /** How the game goes on after the move (engine line, UCI); first entry is the opponent's reply. */
     public List<String> lineAfter = new ArrayList<>();
 

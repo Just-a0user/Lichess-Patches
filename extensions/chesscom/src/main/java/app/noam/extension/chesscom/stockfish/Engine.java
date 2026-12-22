@@ -189,6 +189,11 @@ public class Engine {
         send("ucinewgame");
     }
 
+    /** Changes how many cores the engine uses; only between searches. */
+    public void setThreads(int count) {
+        send("setoption name Threads value " + Math.max(1, count));
+    }
+
     /** Searches to the depth and until the node budget is spent, each only when above 0. */
     private Result search(String position, boolean whiteToMove, int depth, long nodes, int lines, Progress progress) {
         if (!ready()) return empty();

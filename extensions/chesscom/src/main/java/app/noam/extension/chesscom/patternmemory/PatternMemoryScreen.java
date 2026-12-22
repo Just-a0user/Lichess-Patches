@@ -2,25 +2,22 @@ package app.noam.extension.chesscom.patternmemory;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.graphics.Typeface;
-import android.view.View;
-import android.widget.Button;
+import android.os.SystemClock;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.noam.extension.chesscom.Utils;
-import app.noam.extension.chesscom.gamereview.BoardUtil;
 import app.noam.extension.chesscom.gamereview.CoachAnalyzer;
 import app.noam.extension.chesscom.gamereview.CoachBridge;
 
@@ -39,6 +36,12 @@ public final class PatternMemoryScreen {
     /** {@code force}: analyse now, whatever the automatic analysis and its conditions say. */
     private static void open(Activity activity, boolean force) {
         if (activity == null) return;
+        if (Overnight.isRunning()) {
+            // One engine at a time: the report opens with what the night has finished so far.
+            if (force) Overnight.open(activity);
+            else run(activity, false, "Die Nacht-Analyse läuft gerade: " + Overnight.status);
+            return;
+        }
         boolean analyse = force || CoachSettings.autoAnalyze();
         if (analyse && CoachSettings.username().isEmpty()) {
             askName(activity, () -> open(activity, force), () -> run(activity, false, null));
@@ -83,6 +86,8 @@ public final class PatternMemoryScreen {
             .setCancelable(false)
             .setNegativeButton("Abbrechen", (d, w) -> cancel.set(true))
             .show();
+        // A dark screen would slow the analysis down or end it.
+        if (analyse) loading.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         new Thread(() -> {
             String note = firstNote;
             PatternMiner.Report report = null;
@@ -91,7 +96,10 @@ public final class PatternMemoryScreen {
                 List<CoachGame> games = all(activity);
                 String user = CoachSettings.username();
                 if (user.isEmpty()) user = PatternMiner.detectUser(games);
-                report = PatternMiner.mine(games, user, CoachSettings.options());
+                PatternMiner.Options options = CoachSettings.options();
+                // The solved and the waiting ones are left out later, so the limit comes after that.
+                options.puzzleLimit = Integer.MAX_VALUE;
+                report = PatternMiner.mine(games, user, options);
             } catch (Throwable t) {
                 Utils.logError("The Pattern Memory report failed", t);
                 note = "Der Bericht ließ sich nicht erstellen.";
@@ -105,7 +113,7 @@ public final class PatternMemoryScreen {
                     // The screen is gone already.
                 }
                 if (result == null || result.games == 0) showEmpty(activity, shownNote);
-                else showReport(activity, result, shownNote);
+                else ReportScreen.show(activity, result, shownNote, () -> open(activity, true));
             });
         }, "pattern-memory").start();
     }
@@ -119,19 +127,26 @@ public final class PatternMemoryScreen {
         Set<String> known = new HashSet<>();
         for (CoachGame game : all(activity)) known.add(CoachStore.key(game));
         List<GameFetcher.Raw> raws;
+        Map<String, GameFetcher.Raw> seen = new HashMap<>();
         try {
             raws = GameFetcher.fetch(CoachSettings.username(), CoachSettings.gameCount(), CoachSettings.timeClasses(),
-                CoachSettings.ratedOnly(), known, cancel::get);
+                CoachSettings.ratedOnly(), known, seen, cancel::get);
+            CoachStore.addClocks(activity, seen);
         } catch (IOException e) {
             Utils.logError("The games could not be loaded", e);
             return e.getMessage();
         }
         if (raws.isEmpty()) return null;
+        long started = SystemClock.elapsedRealtime();
         CoachAnalyzer.Outcome outcome = CoachAnalyzer.analyse(activity, raws, new CoachAnalyzer.Listener() {
             @Override
             public void progress(int game, int games, int ply, int plies) {
+                double done = (game - 1 + (ply - 1) / (double) plies) / games;
+                long passed = SystemClock.elapsedRealtime() - started;
+                String left = done <= 0 || passed < 10_000 ? "" : String.format(Locale.GERMAN, "\nNoch etwa %d min",
+                    Math.max(1, Math.round(passed / done * (1 - done) / 60_000)));
                 activity.runOnUiThread(() -> progress.setText(String.format(Locale.GERMAN,
-                    "Analysiere Partie %d von %d\nStellung %d von %d", game, games, ply, plies)));
+                    "Analysiere Partie %d von %d\nStellung %d von %d%s", game, games, ply, plies, left)));
             }
 
             @Override
@@ -154,119 +169,5 @@ public final class PatternMemoryScreen {
         new AlertDialog.Builder(activity).setTitle("Pattern Memory").setMessage(text)
             .setPositiveButton("Jetzt analysieren", (d, w) -> open(activity, true))
             .setNegativeButton("Schließen", null).show();
-    }
-
-    private static void showReport(Activity activity, PatternMiner.Report report, String note) {
-        StringBuilder text = new StringBuilder();
-        if (note != null) text.append(note).append("\n\n");
-        text.append(String.format(Locale.GERMAN, "%s: %d Partien, %d Züge, %d Fehler\n\n",
-            report.user, report.games, report.moves, report.mistakes));
-        text.append("Deine häufigsten Fehler\n");
-        int shown = 0;
-        for (PatternMiner.Pattern p : report.patterns) {
-            if (shown++ >= CoachSettings.patternCount()) break;
-            text.append(String.format(Locale.GERMAN, "• %s (%s): %d× in %d Partien%s\n", p.motif.label, p.phase.label,
-                p.count, p.games, p.trend.isEmpty() ? "" : ", " + p.trend));
-        }
-        if (!report.openings.isEmpty()) {
-            text.append("\nDein Eröffnungs-Repertoire\n");
-            int n = 0;
-            for (PatternMiner.OpeningStat o : report.openings) {
-                if (n++ >= 5) break;
-                text.append(String.format(Locale.GERMAN, "• %s: %s\n  %d Partien (%d Siege, %d Remis, %d Niederlagen), %d Fehler in den ersten 10 Zügen\n",
-                    o.white ? "Weiß" : "Schwarz", o.moves, o.games, o.wins, o.draws, o.losses, o.mistakes));
-                if (!o.deviations.isEmpty()) {
-                    PatternMiner.Deviation d = o.deviations.get(0);
-                    text.append(String.format(Locale.GERMAN, "  Hier weichst du ab: Zug %d, du spielst %s, besser ist %s (%d×)\n",
-                        d.moveNumber, d.playedSan, d.bestSan, d.count));
-                }
-            }
-        }
-        TextView view = new TextView(activity);
-        view.setText(text);
-        view.setTextSize(15);
-        view.setPadding(48, 24, 48, 24);
-        ScrollView scroll = new ScrollView(activity);
-        scroll.addView(view);
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity).setTitle("Pattern Memory")
-            .setView(scroll).setNegativeButton("Schließen", null)
-            .setNeutralButton("Jetzt analysieren", (d, w) -> open(activity, true));
-        if (!report.puzzles.isEmpty()) {
-            builder.setPositiveButton("Puzzles (" + report.puzzles.size() + ")",
-                (d, w) -> showPuzzle(activity, report.puzzles, 0));
-        }
-        builder.show();
-    }
-
-    private static void showPuzzle(Activity activity, List<Puzzle> puzzles, int index) {
-        Puzzle puzzle = puzzles.get(index);
-        LinearLayout layout = new LinearLayout(activity);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 24);
-
-        TextView title = new TextView(activity);
-        title.setText((puzzle.whiteToMove ? "Weiß" : "Schwarz") + " am Zug. Finde den besten Zug.");
-        title.setTextSize(15);
-        layout.addView(title);
-
-        TextView board = new TextView(activity);
-        board.setTypeface(Typeface.MONOSPACE);
-        board.setTextSize(22);
-        board.setText(boardText(puzzle.fen, puzzle.whiteToMove));
-        layout.addView(board);
-
-        TextView answer = new TextView(activity);
-        answer.setTextSize(15);
-        answer.setVisibility(View.GONE);
-        answer.setText("Lösung: " + puzzle.solutionSan + "\n\n" + puzzle.explanation
-            + (puzzle.opponent == null ? "" : "\n\nPartie gegen " + puzzle.opponent
-            + (puzzle.gameDate == null ? "" : " (" + puzzle.gameDate + ")")));
-        layout.addView(answer);
-
-        Button reveal = new Button(activity);
-        reveal.setText("Lösung zeigen");
-        reveal.setOnClickListener(v -> {
-            answer.setVisibility(View.VISIBLE);
-            reveal.setVisibility(View.GONE);
-        });
-        layout.addView(reveal);
-
-        ScrollView scroll = new ScrollView(activity);
-        scroll.addView(layout);
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-            .setTitle("Puzzle " + (index + 1) + " / " + puzzles.size() + " · " + puzzle.motif.label)
-            .setView(scroll).setNegativeButton("Schließen", null);
-        if (index + 1 < puzzles.size()) {
-            builder.setPositiveButton("Weiter", (d, w) -> showPuzzle(activity, puzzles, index + 1));
-        }
-        builder.show();
-    }
-
-    /** The position as text, the side to move at the bottom. */
-    static String boardText(String fen, boolean whiteAtBottom) {
-        char[] board = BoardUtil.parseBoard(fen);
-        StringBuilder out = new StringBuilder();
-        for (int row = 0; row < 8; row++) {
-            int r = whiteAtBottom ? row : 7 - row;
-            out.append(whiteAtBottom ? 8 - row : row + 1).append(' ');
-            for (int col = 0; col < 8; col++) {
-                int f = whiteAtBottom ? col : 7 - col;
-                char p = board[r * 8 + f];
-                out.append(p == '.' ? '·' : symbol(p)).append(' ');
-            }
-            out.append('\n');
-        }
-        out.append("  ");
-        for (int col = 0; col < 8; col++) out.append((char) ((whiteAtBottom ? 'a' + col : 'h' - col))).append(' ');
-        return out.toString();
-    }
-
-    private static char symbol(char p) {
-        switch (p) {
-            case 'K': return '♔'; case 'Q': return '♕'; case 'R': return '♖';
-            case 'B': return '♗'; case 'N': return '♘'; case 'P': return '♙';
-            case 'k': return '♚'; case 'q': return '♛'; case 'r': return '♜';
-            case 'b': return '♝'; case 'n': return '♞'; default: return '♟';
-        }
     }
 }

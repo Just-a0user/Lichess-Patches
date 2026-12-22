@@ -119,9 +119,28 @@ Der Coach sucht die Fehler, die du immer wieder machst. Er arbeitet nur mit **fe
    davor) und die Eröffnungen, in denen du oft patzt.
 4. Aus deinen größten Fehlern entstehen Puzzles. Sie liegen als Kachel **Meine Fehler-Puzzles** im Tab
    **Taktikaufgaben** und werden auf Chess.coms echtem Puzzle-Brett gespielt, mit dem Zug des Gegners davor wie bei
-   jedem Puzzle. Dein Lichess-Rating ändert sich dadurch nicht. Gelöste Puzzles kommen nicht wieder.
+   jedem Puzzle. Dein Lichess-Rating ändert sich dadurch nicht. Im Bericht übst du sie auch auf einem eigenen Brett:
+   Dort zählt jeder Zug, der genauso gut ist wie der beste, und du kannst gezielt ein Fehlermuster antippen und üben.
+   Chess.coms Brett kennt nur eine Lösung, deshalb liegen Puzzles mit mehreren guten Zügen nur auf dem eigenen Brett.
+   Falsch gelöste Puzzles kommen nach 1, 3 und 7 Tagen wieder, bis sie sitzen. Auf Anhieb gelöste kommen nicht wieder.
 5. Nach jedem Puzzle kann der Coach mit Stimme erklären, was in deiner Partie schiefging und was der beste Zug war.
-   Du wählst, ob er Ungenauigkeiten, Fehler und Patzer erklärt. Das nutzt die deutsche Sprachausgabe deines Handys.
+   Du wählst, ob er Ungenauigkeiten, Fehler und Patzer erklärt. Mit dem Patch **Coach voice (Piper)** spricht eine
+   eigene Offline-Stimme, sonst die deutsche Sprachausgabe deines Handys.
+6. Der Bericht zeigt auch, ob deine Fehler an der Uhr liegen: in Zeitnot, bei sofort gespielten oder bei ruhigen Zügen.
+
+### Nacht-Analyse
+
+Für viele Partien auf einmal: tiefer als sonst, mit allen Kernen des Handys. Du startest sie auf der Einstellungsseite
+des Coaches oder im Bericht. Sie nimmt zuerst neue Partien und rechnet dann ältere gründlicher nach.
+
+- **Temperatur:** Vor jeder Stellung schaut sie auf die Akku-Temperatur und Androids eigene Hitzewarnung. Kurz vor deiner
+  Grenze (36 bis 42 °C, Standard 40) rechnet sie mit halber Kraft, ab der Grenze macht sie Pause, bis es 4 Grad kühler ist.
+- **Akku:** Standardmäßig läuft sie nur am Ladekabel. Bei wenig Akku macht sie Pause.
+- **Im Hintergrund:** Eine Benachrichtigung zeigt Fortschritt, Temperatur und Restzeit und hat einen Knopf zum Beenden.
+  Am Ende kommt das Ergebnis, ohne Ton. Bei einer Root-Installation (Mount) läuft sie nur bei offener App.
+- **Im Vordergrund:** Ein Bildschirmschoner (an- und abschaltbar) zeigt fast schwarz Uhr und Fortschritt und wandert
+  über das Display, damit nichts einbrennt.
+- Jede fertige Partie wird sofort gespeichert. Während einer Live-Partie gegen einen Menschen macht sie Pause.
 
 Alles ist auf der Einstellungsseite des Coaches einstellbar: Name, automatische Analyse, Anzahl Partien, Zeitkontrollen,
 nur gewertete Partien, Engine (Auto, Handy oder Computer), Tiefe, Threads, Hash, wie streng Fehler gezählt werden, wie

@@ -56,6 +56,7 @@ import app.noam.extension.chesscom.discord.DiscordSettings;
 import app.noam.extension.chesscom.gamereview.GameReview;
 import app.noam.extension.chesscom.patternmemory.CoachSettings;
 import app.noam.extension.chesscom.patternmemory.CoachStore;
+import app.noam.extension.chesscom.patternmemory.Overnight;
 import app.noam.extension.chesscom.patternmemory.PatternMemoryScreen;
 import app.noam.extension.chesscom.home.HomeLayout;
 import app.noam.extension.chesscom.home.HomeTabs;
@@ -608,11 +609,44 @@ public final class SettingsScreen extends ContextWrapper {
             CoachSettings.autoAnalyze(), CoachSettings::setAutoAnalyze));
         list.addView(caption("Nur fertige Partien. Während einer Partie gegen einen Menschen passiert nichts."));
 
+        list.addView(header("Nacht-Analyse"));
+        LinearLayout night = card();
+        list.addView(night, cardParams());
+        night.addView(actionRow(Overnight.isRunning() ? "Nacht-Analyse läuft" : "Nacht-Analyse starten",
+            Overnight.isRunning() ? "Antippen für den Fortschritt"
+                : "Alle Kerne, tiefer, auch im Hintergrund. Am besten am Ladekabel.",
+            () -> Overnight.open(Utils.resumedActivity())));
+        night.addView(divider(16));
+        night.addView(actionRow("Partien pro Nacht", "Höchstens " + CoachSettings.nightGames(),
+            () -> askNumber("Wie viele Partien pro Nacht?", CoachSettings.nightGames(), CoachSettings::setNightGames)));
+        night.addView(divider(16));
+        night.addView(switchRow("Ältere Partien gründlicher nachrechnen",
+            "Nach den neuen Partien kommen die dran, die bisher weniger tief analysiert sind.",
+            CoachSettings.nightAgain(), CoachSettings::setNightAgain));
+        night.addView(divider(16));
+        night.addView(switchRow("Nur am Ladekabel", "Ohne Kabel macht sie Pause.",
+            CoachSettings.nightChargingOnly(), CoachSettings::setNightChargingOnly));
+        night.addView(divider(16));
+        night.addView(switchRow("Bildschirmschoner", "Bei offener App: fast schwarzes Display mit Uhr und Fortschritt.",
+            CoachSettings.nightScreensaver(), CoachSettings::setNightScreensaver));
+        list.addView(caption("Tiefe in der Nacht"));
+        list.addView(segments(labels(CoachSettings.NIGHT_DEPTHS, ""), CoachSettings.nightDepthIndex(),
+            CoachSettings::setNightDepthIndex), cardParams());
+        list.addView(caption("Pause ab dieser Akku-Temperatur"));
+        list.addView(segments(labels(CoachSettings.NIGHT_HEATS, "°"), CoachSettings.nightHeatIndex(),
+            CoachSettings::setNightHeatIndex), cardParams());
+        list.addView(caption("Kurz davor rechnet sie mit halber Kraft. Nach einer Pause geht es weiter, wenn der Akku "
+            + "4 Grad kühler ist. Leg das Handy frei hin, nicht unters Kissen."));
+        list.addView(caption("Längstens"));
+        String[] hours = labels(CoachSettings.NIGHT_HOURS_CHOICES, " h");
+        hours[hours.length - 1] = "Egal";
+        list.addView(segments(hours, CoachSettings.nightHoursIndex(), CoachSettings::setNightHoursIndex), cardParams());
+
         list.addView(header("Welche Partien"));
         LinearLayout count = card();
         list.addView(count, cardParams());
         count.addView(actionRow("Partien pro Analyse", CoachSettings.gameCount() + " neue Partien, die neuesten zuerst",
-            this::askGameCount));
+            () -> askNumber("Wie viele Partien pro Analyse?", CoachSettings.gameCount(), CoachSettings::setGameCount)));
         list.addView(caption("Du tippst die Zahl selbst ein, von 1 bis 500. Auf dem Handy dauert eine Partie etwa "
             + "eine halbe Minute, der Computer ist viel schneller."));
         LinearLayout classes = card();
@@ -707,12 +741,13 @@ public final class SettingsScreen extends ContextWrapper {
         }
         voice.addView(divider(16));
         voice.addView(actionRow("Gelöste Fehler-Puzzles zurücksetzen",
-            CoachSettings.donePuzzles().size() + " gelöst", () -> {
+            CoachSettings.donePuzzles().size() + " gelöst, " + CoachSettings.repetition().size() + " in Wiederholung", () -> {
                 CoachSettings.resetDonePuzzles();
                 render();
             }));
         list.addView(caption("Deine Fehler-Puzzles findest du unter Taktikaufgaben als Kachel \"Meine Fehler-Puzzles\" "
-            + "und löst sie auf Chess.coms Brett. Ob Ungenauigkeiten als Puzzle dabei sind, stellst du bei Bericht ein. "
+            + "und löst sie auf Chess.coms Brett. Im Bericht des Coaches übst du sie auf seinem eigenen Brett: Dort zählen auch gleich gute "
+            + "Züge. Falsch gelöste kommen nach 1, 3 und 7 Tagen wieder. Ob Ungenauigkeiten als Puzzle dabei sind, stellst du bei Bericht ein. "
             + "Die Stimme braucht die Sprachausgabe deines Handys auf Deutsch."));
 
         list.addView(header("Akku und Daten"));
@@ -734,16 +769,22 @@ public final class SettingsScreen extends ContextWrapper {
             + "gesendet. Die Analyse läuft auf dem Handy oder deinem Computer."));
     }
 
-    private void askGameCount() {
-        EditText field = dialogField(String.valueOf(CoachSettings.gameCount()));
+    private static String[] labels(int[] values, String unit) {
+        String[] labels = new String[values.length];
+        for (int i = 0; i < values.length; i++) labels[i] = values[i] + unit;
+        return labels;
+    }
+
+    private void askNumber(String title, int now, java.util.function.IntConsumer save) {
+        EditText field = dialogField(String.valueOf(now));
         field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         field.setHint("1 bis " + CoachSettings.MAX_GAMES);
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Wie viele Partien pro Analyse?")
+            .setTitle(title)
             .setView(inset(field))
             .setPositiveButton("Speichern", (dialog, which) -> {
                 try {
-                    CoachSettings.setGameCount(Integer.parseInt(field.getText().toString().trim()));
+                    save.accept(Integer.parseInt(field.getText().toString().trim()));
                 } catch (NumberFormatException ignored) {
                     Utils.toast("Bitte eine Zahl eintippen");
                 }

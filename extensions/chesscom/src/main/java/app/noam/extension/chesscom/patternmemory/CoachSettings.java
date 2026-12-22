@@ -41,6 +41,19 @@ public final class CoachSettings {
     private static final String VOICE = "coach_voice";
     private static final String VOICE_KINDS = "coach_voice_kinds";
     private static final String DONE = "coach_puzzles_done";
+    private static final String REPEAT = "coach_puzzles_repeat";
+    private static final String NIGHT_GAMES = "coach_night_games";
+    private static final String NIGHT_DEPTH = "coach_night_depth";
+    private static final String NIGHT_HEAT = "coach_night_heat";
+    private static final String NIGHT_HOURS = "coach_night_hours";
+    private static final String NIGHT_CHARGING = "coach_night_charging";
+    private static final String NIGHT_AGAIN = "coach_night_again";
+    private static final String NIGHT_SAVER = "coach_night_screensaver";
+
+    /** The overnight analysis: depth, the battery temperature it pauses at, and its longest run (0: none). */
+    public static final int[] NIGHT_DEPTHS = {14, 16, 18, 20, 22};
+    public static final int[] NIGHT_HEATS = {36, 38, 40, 42};
+    public static final int[] NIGHT_HOURS_CHOICES = {4, 6, 8, 0};
 
     /** The kinds of move the voice explains, as bits. */
     public static final int INACCURACY = 1, MISTAKE = 2, BLUNDER = 4;
@@ -244,24 +257,39 @@ public final class CoachSettings {
         return false;
     }
 
-    /** Puzzle keys solved on the first try; they stay out of the next session. */
+    /** Puzzle keys that are finished: solved on the first try, or solved again after every wait. */
     public static java.util.Set<String> donePuzzles() {
         SharedPreferences preferences = Features.preferences();
         java.util.Set<String> done = preferences == null ? null : preferences.getStringSet(DONE, null);
         return done == null ? new java.util.HashSet<>() : new java.util.HashSet<>(done);
     }
 
-    public static void addDonePuzzle(String key) {
+    /** Puzzles you got wrong and when they come back. */
+    public static Repetition repetition() {
+        return Repetition.decode(string(REPEAT, ""));
+    }
+
+    /** Today as a day number in the phone's time zone. */
+    public static long today() {
+        long now = System.currentTimeMillis();
+        return Math.floorDiv(now + java.util.TimeZone.getDefault().getOffset(now), 86_400_000L);
+    }
+
+    /** Keeps the first answer to a puzzle in a session: wrong ones come back after 1, 3 and 7 days. */
+    public static synchronized void answered(String key, boolean correct) {
         SharedPreferences preferences = Features.preferences();
         if (preferences == null || key == null) return;
         java.util.Set<String> done = donePuzzles();
-        done.add(key);
-        preferences.edit().putStringSet(DONE, done).apply();
+        Repetition repetition = repetition();
+        boolean finished = repetition.answer(key, correct, today());
+        if (finished) done.add(key);
+        else if (!correct) done.remove(key);
+        preferences.edit().putStringSet(DONE, done).putString(REPEAT, repetition.encode()).apply();
     }
 
     public static void resetDonePuzzles() {
         SharedPreferences preferences = Features.preferences();
-        if (preferences != null) preferences.edit().remove(DONE).apply();
+        if (preferences != null) preferences.edit().remove(DONE).remove(REPEAT).apply();
     }
 
     /** 0: the Piper voice (when the patch is in), 1: the phone's own speech engine. */
@@ -297,6 +325,75 @@ public final class CoachSettings {
     public static void setTrainer(int trainer) {
         SharedPreferences preferences = Features.preferences();
         if (preferences != null) preferences.edit().putInt("pm_trainer", clamp(trainer, 3)).apply();
+    }
+
+    /** How many games one night takes at most: new ones first, then older ones analysed again. */
+    public static int nightGames() {
+        return Math.max(MIN_GAMES, Math.min(MAX_GAMES, integer(NIGHT_GAMES, 100)));
+    }
+
+    public static void setNightGames(int count) {
+        putInt(NIGHT_GAMES, Math.max(MIN_GAMES, Math.min(MAX_GAMES, count)));
+    }
+
+    public static int nightDepthIndex() {
+        return indexOf(NIGHT_DEPTHS, integer(NIGHT_DEPTH, 18), 2);
+    }
+
+    public static int nightDepth() {
+        return NIGHT_DEPTHS[nightDepthIndex()];
+    }
+
+    public static void setNightDepthIndex(int index) {
+        putInt(NIGHT_DEPTH, NIGHT_DEPTHS[clamp(index, NIGHT_DEPTHS.length)]);
+    }
+
+    public static int nightHeatIndex() {
+        return indexOf(NIGHT_HEATS, integer(NIGHT_HEAT, 40), 2);
+    }
+
+    public static int nightHeat() {
+        return NIGHT_HEATS[nightHeatIndex()];
+    }
+
+    public static void setNightHeatIndex(int index) {
+        putInt(NIGHT_HEAT, NIGHT_HEATS[clamp(index, NIGHT_HEATS.length)]);
+    }
+
+    public static int nightHoursIndex() {
+        return indexOf(NIGHT_HOURS_CHOICES, integer(NIGHT_HOURS, 8), 2);
+    }
+
+    public static int nightHours() {
+        return NIGHT_HOURS_CHOICES[nightHoursIndex()];
+    }
+
+    public static void setNightHoursIndex(int index) {
+        putInt(NIGHT_HOURS, NIGHT_HOURS_CHOICES[clamp(index, NIGHT_HOURS_CHOICES.length)]);
+    }
+
+    public static boolean nightChargingOnly() {
+        return bool(NIGHT_CHARGING, true);
+    }
+
+    public static void setNightChargingOnly(boolean on) {
+        putBool(NIGHT_CHARGING, on);
+    }
+
+    public static boolean nightAgain() {
+        return bool(NIGHT_AGAIN, true);
+    }
+
+    public static void setNightAgain(boolean on) {
+        putBool(NIGHT_AGAIN, on);
+    }
+
+    public static boolean nightScreensaver() {
+        return bool(NIGHT_SAVER, true);
+    }
+
+    public static void setNightScreensaver(boolean on) {
+        putBool(NIGHT_SAVER, on);
     }
 
     /** The report's options, from these settings. */

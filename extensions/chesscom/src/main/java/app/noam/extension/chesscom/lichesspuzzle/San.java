@@ -96,6 +96,18 @@ public final class San {
         return line;
     }
 
+    /** Every legal move in UCI, a promotion once without its piece ("a7a8"). */
+    public static List<String> legal(String fen) {
+        List<String> moves = new ArrayList<>();
+        try {
+            San position = new San(fen);
+            for (int move : position.legalMoves(position.whiteToMove)) moves.add(name(move / 64) + name(move % 64));
+        } catch (RuntimeException ignored) {
+            // An unreadable position has no moves.
+        }
+        return moves;
+    }
+
     /** The side to move is checkmated. */
     public static boolean checkmate(String fen) {
         try {

@@ -12,6 +12,10 @@ public final class CoachGame {
     public String id;
     public String white, black, date, result, link;
     public String startFen;
+    /** The time control; 0 when unknown or a daily game. */
+    public int baseSeconds, incrementSeconds;
+    /** The depth the coach searched at; 0 for games analysed before it was kept. */
+    public int depth;
     public List<CoachPly> plies = new ArrayList<>();
 
     /** The same game under the same key whoever saved it: chess.com's own game number, else its moves. */

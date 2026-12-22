@@ -91,6 +91,18 @@ final class LichessMath {
     }
 
     /**
+     * Whether a line is as good as the best one for the side to move: at most 2.5% fewer expected points,
+     * and a forced mate only equals another forced mate.
+     */
+    static boolean asGood(float best, float other, boolean moverWhite) {
+        int sign = moverWhite ? 1 : -1;
+        int bestMate = mate(best, 0) * sign, otherMate = mate(other, 0) * sign;
+        if (bestMate > 0 || otherMate > 0) return otherMate > 0;
+        if (otherMate < 0) return bestMate < 0;
+        return (winningChances(best * 100.0) - winningChances(other * 100.0)) * sign <= .05;
+    }
+
+    /**
      * chess.com's mark for a move Lichess doesn't judge that isn't the engine's own: Excellent while
      * the mover loses at most 2% of expected points (0.04 of Lichess's winning chances), Good up
      * to Lichess's inaccuracy at 5%, where chess.com's starts too. Keeping or facing a mate is Excellent.

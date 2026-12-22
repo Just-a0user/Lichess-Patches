@@ -6,8 +6,10 @@ public final class Puzzle {
     public boolean whiteToMove;
     /** The engine's move in UCI (the solution) and in SAN. */
     public String solutionUci, solutionSan;
-    /** What you played instead, in SAN. */
-    public String playedSan;
+    /** Other moves in UCI that are as good as the solution. */
+    public java.util.List<String> alternatives = new java.util.ArrayList<>();
+    /** What you played instead, in UCI and in SAN. */
+    public String playedUci, playedSan;
     public Motif motif;
     public String explanation;
     public float loss;
@@ -21,6 +23,11 @@ public final class Puzzle {
     public String setupFen, setupUci;
     /** The same puzzle under the same key across analyses: the game and the move. */
     public String key;
+    /** Whether a move in UCI solves the puzzle: the engine's own, or one just as good. */
+    public boolean solvedBy(String uci) {
+        return uci != null && (uci.equals(solutionUci) || alternatives.contains(uci));
+    }
+
     /** Half-move number (0-based) in the game. */
     public int ply;
 }

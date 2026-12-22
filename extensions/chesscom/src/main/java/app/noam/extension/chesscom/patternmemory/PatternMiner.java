@@ -79,6 +79,8 @@ public final class PatternMiner {
         public final List<Pattern> patterns = new ArrayList<>();
         public final List<OpeningStat> openings = new ArrayList<>();
         public final List<Puzzle> puzzles = new ArrayList<>();
+        /** Mistakes against the clock. */
+        public final TimeStats time = new TimeStats();
     }
 
     /** The name that appears in the most games: that is you. */
@@ -123,6 +125,7 @@ public final class PatternMiner {
             Boolean userIsWhite = sideOf(game, user);
             if (userIsWhite == null) continue;
             report.games++;
+            report.time.add(game, userIsWhite);
             boolean recent = gameIndex >= total - options.recentGames;
             gameIndex++;
 
@@ -239,6 +242,8 @@ public final class PatternMiner {
         puzzle.whiteToMove = ply.white;
         puzzle.solutionUci = ply.bestMove;
         puzzle.solutionSan = san(ply.fenBefore, ply.bestMove);
+        puzzle.alternatives.addAll(ply.alternatives);
+        puzzle.playedUci = ply.uci;
         puzzle.playedSan = san(ply.fenBefore, ply.uci);
         puzzle.motif = why.motif;
         puzzle.loss = ply.loss();

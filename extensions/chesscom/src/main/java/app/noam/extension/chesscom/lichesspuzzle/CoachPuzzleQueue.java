@@ -34,7 +34,7 @@ final class CoachPuzzleQueue {
         return number >= NUMBER_BASE;
     }
 
-    /** Builds the queue from the games on the phone, worst mistakes first; false when it is empty. */
+    /** Builds the queue from the games on the phone, those due again first, then the worst mistakes; false when it is empty. */
     static synchronized boolean prepare(Context context) {
         puzzles.clear();
         claimed.clear();
@@ -46,14 +46,16 @@ final class CoachPuzzleQueue {
             PatternMiner.Options options = CoachSettings.options();
             // The report keeps its own limit; the queue takes the worst ones left after the solved are dropped.
             options.puzzleLimit = Integer.MAX_VALUE;
-            Set<String> done = CoachSettings.donePuzzles();
+            List<Puzzle> playable = new ArrayList<>();
             for (Puzzle puzzle : PatternMiner.mine(games, user, options).puzzles) {
                 // The puzzle screen plays the opponent's move first, so the first move of a game has none.
                 if (puzzle.setupFen == null || puzzle.setupUci == null || puzzle.solutionUci == null) continue;
-                if (puzzle.key != null && done.contains(puzzle.key)) continue;
-                puzzles.add(puzzle);
+                // It accepts one move only, so a puzzle with equally good ones stays on the coach's own board.
+                if (!puzzle.alternatives.isEmpty()) continue;
+                playable.add(puzzle);
             }
-            while (puzzles.size() > CoachSettings.puzzleCount()) puzzles.remove(puzzles.size() - 1);
+            puzzles.addAll(CoachSettings.repetition().today(playable, CoachSettings.donePuzzles(),
+                CoachSettings.today(), CoachSettings.puzzleCount()));
         } catch (RuntimeException e) {
             Utils.logError("The coach puzzles could not be built", e);
         }

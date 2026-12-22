@@ -38,7 +38,26 @@ public final class CoachAnalyzer {
         void progress(int game, int games, int ply, int plies);
 
         boolean cancelled();
+
+        /**
+         * Called before every search, with nothing running. It may wait or change the engine's threads;
+         * false stops the analysis, and then {@link #cancelled()} must be true.
+         */
+        default boolean ready(Engine engine) {
+            return true;
+        }
     }
+
+    /** How to analyse: the coach's settings, or the overnight ones. */
+    public static final class Plan {
+        public int depth = CoachSettings.depth();
+        public int engine = CoachSettings.engine();
+        /** 0 sizes them for the phone. */
+        public int threads = CoachSettings.threads();
+    }
+
+    /** Lines looked at to find moves as good as the engine's own, where a mistake was made. */
+    private static final int ALTERNATIVE_LINES = 3;
 
     public static final class Outcome {
         public int analysed;
@@ -76,15 +95,18 @@ public final class CoachAnalyzer {
 
     /** Analyses the games one after the other and keeps each as soon as it is done. */
     public static Outcome analyse(Context context, List<GameFetcher.Raw> raws, Listener listener) {
+        return analyse(context, raws, new Plan(), listener);
+    }
+
+    public static Outcome analyse(Context context, List<GameFetcher.Raw> raws, Plan plan, Listener listener) {
         Outcome outcome = new Outcome();
         if (raws.isEmpty()) return outcome;
-        Engine engine = start(context);
+        Engine engine = start(context, plan);
         if (engine == null) {
             outcome.problem = "Stockfish ließ sich nicht starten. Prüf in den Coach-Einstellungen, welche Engine gewählt ist.";
             return outcome;
         }
         try {
-            int depth = CoachSettings.depth();
             double scale = CoachSettings.sensitivity();
             for (int g = 0; g < raws.size(); g++) {
                 if (listener.cancelled()) break;
@@ -93,7 +115,7 @@ public final class CoachAnalyzer {
                     outcome.problem = "Eine Live-Partie läuft. Die Analyse wartet, bis sie vorbei ist.";
                     break;
                 }
-                CoachGame game = analyseGame(engine, raws.get(g), depth, scale, g + 1, raws.size(), listener);
+                CoachGame game = analyseGame(engine, raws.get(g), plan.depth, scale, g + 1, raws.size(), listener);
                 if (game == null) {
                     if (listener.cancelled()) break;
                     outcome.problem = "Stockfish hat aufgehört zu antworten.";
@@ -111,8 +133,8 @@ public final class CoachAnalyzer {
     }
 
     /** The computer or the phone, as the settings ask; the other one when the first does not answer. */
-    private static Engine start(Context context) {
-        int source = CoachSettings.engine();
+    private static Engine start(Context context, Plan plan) {
+        int source = plan.engine;
         if (source != CoachSettings.ENGINE_PHONE && computerReady()) {
             Engine computer = new NetEngine();
             if (computer.start(context)) return computer;
@@ -120,7 +142,7 @@ public final class CoachAnalyzer {
             if (source == CoachSettings.ENGINE_COMPUTER) return null;
         }
         if (source != CoachSettings.ENGINE_COMPUTER && Features.stockfishPatched()) {
-            Engine phone = new Engine(CoachSettings.threads(), CoachSettings.hashMb());
+            Engine phone = new Engine(plan.threads, CoachSettings.hashMb());
             if (phone.start(context)) return phone;
             phone.quit();
         }
@@ -145,7 +167,7 @@ public final class CoachAnalyzer {
         List<String>[] line = new List[n + 1];
         engine.newGame();
         for (int i = 0; i <= n; i++) {
-            if (listener.cancelled()) return null;
+            if (listener.cancelled() || !listener.ready(engine)) return null;
             listener.progress(number, total, i + 1, n + 1);
             String fen = fens.get(i);
             Engine.Result result = engine.analyseGame(FenReplay.START, moves.subList(0, i), fen, depth, 0, 1);
@@ -170,6 +192,13 @@ public final class CoachAnalyzer {
         game.result = raw.result;
         game.link = raw.link;
         game.startFen = FenReplay.START;
+        game.depth = depth;
+        game.baseSeconds = raw.baseSeconds;
+        game.incrementSeconds = raw.incrementSeconds;
+        boolean clocks = raw.clocks.size() == n;
+        // Only your own mistakes become puzzles; without a name it could be either side.
+        String user = CoachSettings.username();
+        boolean userWhite = user.equalsIgnoreCase(raw.white), userBlack = user.equalsIgnoreCase(raw.black);
         for (int i = 0; i < n; i++) {
             boolean white = i % 2 == 0;
             CoachPly ply = new CoachPly();
@@ -184,11 +213,32 @@ public final class CoachAnalyzer {
             if (!ply.uci.equals(best[i])) {
                 ply.judgment = LichessMath.judgment(score[i], mate[i], score[i + 1], mate[i + 1], white, scale);
             }
+            if (clocks) ply.clock = raw.clocks.get(i);
+            if (ply.isMistake() && best[i] != null && (white ? !userBlack || userWhite : !userWhite || userBlack)) {
+                if (listener.cancelled() || !listener.ready(engine)) return null;
+                Engine.Result lines = engine.analyseGame(FenReplay.START, moves.subList(0, i), fens.get(i), depth, 0,
+                    ALTERNATIVE_LINES);
+                if (!lines.valid()) return null;
+                ply.alternatives.addAll(alternatives(lines, ply));
+            }
             List<String> after = line[i + 1];
             for (int k = 0; after != null && k < after.size() && k < LINE_MOVES; k++) ply.lineAfter.add(after.get(k));
             game.plies.add(ply);
         }
         game.id = CoachStore.key(game);
         return game;
+    }
+
+    /** The other moves of a search with several lines that are as good as its best one. */
+    private static List<String> alternatives(Engine.Result lines, CoachPly ply) {
+        List<String> good = new ArrayList<>();
+        // The moves only match the scores while the best move leads the best line.
+        if (lines.moves.isEmpty() || lines.pv.isEmpty() || !lines.pv.get(0).equals(lines.moves.get(0))) return good;
+        for (int k = 0; k < lines.moves.size() && k < lines.lineScores.length; k++) {
+            String move = lines.moves.get(k);
+            if (move.equals(ply.bestMove) || move.equals(ply.uci)) continue;
+            if (LichessMath.asGood(lines.lineScores[0], lines.lineScores[k], ply.white)) good.add(move);
+        }
+        return good;
     }
 }

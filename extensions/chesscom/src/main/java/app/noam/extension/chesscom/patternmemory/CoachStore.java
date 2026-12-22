@@ -56,13 +56,33 @@ public final class CoachStore {
         return games;
     }
 
-    /** Adds games to the ones already kept, each key once. */
+    /** Adds games to the ones already kept; a game analysed again replaces its older analysis. */
     public static synchronized void add(Context context, List<CoachGame> added) {
         List<CoachGame> all = load(context);
-        List<String> keys = new ArrayList<>();
-        for (CoachGame game : all) keys.add(key(game));
-        for (CoachGame game : added) if (!keys.contains(key(game))) all.add(game);
+        for (CoachGame game : added) {
+            String key = key(game);
+            int at = -1;
+            for (int i = 0; i < all.size() && at < 0; i++) if (key(all.get(i)).equals(key)) at = i;
+            if (at < 0) all.add(game);
+            else all.set(at, game);
+        }
         write(context, all);
+    }
+
+    /** Fills in the clocks of games analysed before the coach kept them. */
+    public static synchronized void addClocks(Context context, java.util.Map<String, GameFetcher.Raw> raws) {
+        if (raws.isEmpty()) return;
+        List<CoachGame> all = load(context);
+        boolean changed = false;
+        for (CoachGame game : all) {
+            GameFetcher.Raw raw = game.baseSeconds > 0 ? null : raws.get(key(game));
+            if (raw == null || raw.baseSeconds <= 0 || raw.clocks.size() != game.plies.size()) continue;
+            game.baseSeconds = raw.baseSeconds;
+            game.incrementSeconds = raw.incrementSeconds;
+            for (int i = 0; i < raw.clocks.size(); i++) game.plies.get(i).clock = raw.clocks.get(i);
+            changed = true;
+        }
+        if (changed) write(context, all);
     }
 
     public static synchronized void clear(Context context) {
@@ -94,6 +114,9 @@ public final class CoachStore {
         json.putOpt("date", game.date);
         json.putOpt("result", game.result);
         json.putOpt("link", game.link);
+        json.put("depth", game.depth);
+        json.put("base", game.baseSeconds);
+        json.put("inc", game.incrementSeconds);
         JSONArray plies = new JSONArray();
         for (CoachPly ply : game.plies) {
             JSONObject p = new JSONObject();
@@ -102,6 +125,8 @@ public final class CoachStore {
             p.put("a", (double) ply.scoreAfter);
             p.putOpt("j", ply.judgment);
             p.putOpt("best", ply.bestMove);
+            if (ply.clock >= 0) p.put("c", (double) ply.clock);
+            if (!ply.alternatives.isEmpty()) p.put("alt", new JSONArray(ply.alternatives));
             JSONArray line = new JSONArray();
             for (int i = 0; i < ply.lineAfter.size() && i < LINE_MOVES; i++) line.put(ply.lineAfter.get(i));
             p.put("l", line);
@@ -125,6 +150,9 @@ public final class CoachStore {
         game.result = json.has("result") ? json.getString("result") : null;
         game.link = json.has("link") ? json.getString("link") : null;
         game.startFen = FenReplay.START;
+        game.depth = json.optInt("depth", 0);
+        game.baseSeconds = json.optInt("base", 0);
+        game.incrementSeconds = json.optInt("inc", 0);
         for (int i = 0; i < plies.length(); i++) {
             JSONObject p = plies.getJSONObject(i);
             CoachPly ply = new CoachPly();
@@ -136,6 +164,9 @@ public final class CoachStore {
             ply.scoreAfter = (float) p.getDouble("a");
             ply.judgment = p.has("j") ? p.getString("j") : null;
             ply.bestMove = p.has("best") ? p.getString("best") : null;
+            ply.clock = (float) p.optDouble("c", -1);
+            JSONArray alternatives = p.optJSONArray("alt");
+            for (int k = 0; alternatives != null && k < alternatives.length(); k++) ply.alternatives.add(alternatives.getString(k));
             JSONArray line = p.getJSONArray("l");
             for (int k = 0; k < line.length(); k++) ply.lineAfter.add(line.getString(k));
             game.plies.add(ply);

@@ -24,6 +24,10 @@ public final class PatternMemoryCheck {
         pgn();
         mining();
         options();
+        repetition();
+        heat();
+        clock();
+        board();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
@@ -170,6 +174,90 @@ public final class PatternMemoryCheck {
         check("trend window", report.patterns.get(0).recent == 1 && report.patterns.get(0).earlier == 2);
         strict.puzzleLimit = 0;
         check("puzzle limit", PatternMiner.mine(games, "me", strict).puzzles.isEmpty());
+    }
+
+    private static void repetition() {
+        Repetition r = new Repetition();
+        check("solved at once is finished", r.answer("a", true, 100) && !r.scheduled("a"));
+        check("wrong waits a day", !r.answer("b", false, 100) && !r.due("b", 100) && r.due("b", 101));
+        check("too early does not count", !r.answer("b", true, 100) && r.daysLeft("b", 100) == 1);
+        r = Repetition.decode(r.encode());
+        check("then three days", !r.answer("b", true, 101) && r.daysLeft("b", 101) == 3);
+        check("then seven days", !r.answer("b", true, 104) && r.daysLeft("b", 104) == 7);
+        check("wrong again starts over", !r.answer("b", false, 111) && r.daysLeft("b", 111) == 1);
+        r.answer("b", true, 112);
+        r.answer("b", true, 115);
+        check("finished after the last wait", r.answer("b", true, 122) && !r.scheduled("b"));
+        check("damaged text is dropped", Repetition.decode("x\ty\n\nz\t1\t5\n").size() == 1);
+
+        List<Puzzle> puzzles = new ArrayList<>();
+        for (String key : new String[]{"new", "waiting", "due", "done"}) {
+            Puzzle puzzle = new Puzzle();
+            puzzle.key = key;
+            puzzles.add(puzzle);
+        }
+        r.answer("waiting", false, 200);
+        r.answer("due", false, 190);
+        List<Puzzle> today = r.today(puzzles, new java.util.HashSet<>(Arrays.asList("done")), 200, 10);
+        check("due first, then new", today.size() == 2 && today.get(0).key.equals("due") && today.get(1).key.equals("new"));
+        check("practice limit", r.today(puzzles, new java.util.HashSet<>(), 200, 1).size() == 1 && r.dueCount(puzzles, 200) == 1);
+    }
+
+    private static void heat() {
+        HeatGuard g = new HeatGuard(40, true);
+        check("cool is full power", g.update(30, 0, true, 80) == HeatGuard.Mode.FULL);
+        check("warm is half power", g.update(38.5f, 0, true, 80) == HeatGuard.Mode.SLOW);
+        check("stays slow until cool", g.update(37, 0, true, 80) == HeatGuard.Mode.SLOW
+            && g.update(36, 0, true, 80) == HeatGuard.Mode.FULL);
+        check("hot pauses", g.update(40, 0, true, 80) == HeatGuard.Mode.PAUSE && g.reason() == HeatGuard.Reason.HEAT);
+        check("pause holds until cool", g.update(37, 0, true, 80) == HeatGuard.Mode.PAUSE
+            && g.update(35.9f, 2, true, 80) == HeatGuard.Mode.PAUSE && g.update(35.9f, 1, true, 80) == HeatGuard.Mode.FULL);
+        check("Android's warning pauses", g.update(30, 3, true, 80) == HeatGuard.Mode.PAUSE);
+        check("unplugged pauses", new HeatGuard(40, true).update(30, 0, false, 80) == HeatGuard.Mode.PAUSE);
+        HeatGuard free = new HeatGuard(40, false);
+        check("low battery pauses until charged", free.update(30, 0, false, 19) == HeatGuard.Mode.PAUSE
+            && free.reason() == HeatGuard.Reason.BATTERY && free.update(30, 0, false, 25) == HeatGuard.Mode.PAUSE
+            && free.update(30, 0, false, 30) == HeatGuard.Mode.FULL);
+        check("no sensor is never full power", free.update(Float.NaN, -1, true, 80) == HeatGuard.Mode.SLOW);
+        check("hard limit", new HeatGuard(60, false).update(45, 0, true, 80) == HeatGuard.Mode.PAUSE);
+    }
+
+    private static void clock() {
+        List<Float> clocks = PgnMoves.clocks("1. e4 {[%clk 0:02:59.9]} 1... e5 {[%clk 1:00:01]}", 2);
+        check("clocks", clocks.size() == 2 && clocks.get(0) == 179.9f && clocks.get(1) == 3601f);
+        check("missing clock", PgnMoves.clocks("1. e4 {[%clk 0:02:59]} 1... e5", 2).isEmpty());
+        check("time control", PgnMoves.timeControl("180+2")[0] == 180 && PgnMoves.timeControl("180+2")[1] == 2
+            && PgnMoves.timeControl("1/86400")[0] == 0 && PgnMoves.timeControl("")[0] == 0);
+        check("time groups", TimeStats.group(600, 50, 10) == TimeStats.TROUBLE
+            && TimeStats.group(600, 300, 2) == TimeStats.FAST && TimeStats.group(600, 300, 10) == TimeStats.CALM);
+        CoachGame game = new CoachGame();
+        game.baseSeconds = 600;
+        for (int i = 0; i < 80; i++) {
+            CoachPly p = new CoachPly();
+            p.index = i;
+            p.white = i % 2 == 0;
+            p.clock = 600 - (i / 2 + 1) * 10;
+            if (i == 20 || i == 21) p.judgment = "blunder";
+            game.plies.add(p);
+        }
+        TimeStats stats = new TimeStats();
+        stats.add(game, true);
+        check("time stats count one side", stats.games == 1 && stats.moves[TimeStats.CALM] == 35
+            && stats.mistakes[TimeStats.CALM] == 1 && stats.moves[TimeStats.TROUBLE] == 0);
+        game.baseSeconds = 0;
+        stats.add(game, true);
+        check("no clock, no stats", stats.games == 1);
+    }
+
+    private static void board() {
+        List<String> legal = app.noam.extension.chesscom.lichesspuzzle.San.legal(FenReplay.START);
+        check("legal moves", legal.size() == 20 && legal.contains("g1f3") && !legal.contains("e1e2"));
+        for (char piece : "PNBRQKpnbrqk".toCharArray()) check("art " + piece, PieceArt.layers(piece).length > 0);
+        Puzzle puzzle = new Puzzle();
+        puzzle.solutionUci = "e2e4";
+        puzzle.alternatives.add("d2d4");
+        check("equal move solves", puzzle.solvedBy("e2e4") && puzzle.solvedBy("d2d4") && !puzzle.solvedBy("a2a3"));
+        check("speech", CoachSpeech.move("Nxe5+").equals("Springer  schlägt e5 Schach"));
     }
 
     private static void check(String name, boolean ok) {

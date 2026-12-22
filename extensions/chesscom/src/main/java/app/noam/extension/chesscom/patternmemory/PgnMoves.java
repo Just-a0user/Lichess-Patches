@@ -10,7 +10,30 @@ public final class PgnMoves {
     private static final Pattern HEADER = Pattern.compile("^\\[(\\w+)\\s+\"(.*)\"\\]\\s*$");
     private static final Pattern NUMBER = Pattern.compile("^\\d+\\.+");
 
+    private static final Pattern CLOCK = Pattern.compile("\\[%clk (\\d+):(\\d+):(\\d+(?:\\.\\d+)?)\\]");
+
     private PgnMoves() {}
+
+    /** Seconds left on the mover's clock after every move; empty unless each of the moves has one. */
+    public static List<Float> clocks(String pgn, int moves) {
+        List<Float> clocks = new ArrayList<>();
+        Matcher m = CLOCK.matcher(pgn == null ? "" : pgn);
+        while (m.find()) {
+            clocks.add(Integer.parseInt(m.group(1)) * 3600 + Integer.parseInt(m.group(2)) * 60 + Float.parseFloat(m.group(3)));
+        }
+        return clocks.size() == moves ? clocks : new ArrayList<>();
+    }
+
+    /** Base time and increment in seconds from "600" or "180+2"; zeros for a daily game ("1/86400"). */
+    public static int[] timeControl(String text) {
+        try {
+            if (text == null || text.isEmpty() || text.contains("/")) return new int[]{0, 0};
+            String[] parts = text.split("\\+");
+            return new int[]{Integer.parseInt(parts[0].trim()), parts.length > 1 ? Integer.parseInt(parts[1].trim()) : 0};
+        } catch (NumberFormatException e) {
+            return new int[]{0, 0};
+        }
+    }
 
     /** The value of a header such as "Link", or null. */
     public static String header(String pgn, String name) {
