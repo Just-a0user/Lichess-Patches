@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Two releases at once would fight over the version and the push.
+concurrency:
+  group: build-${{ github.ref }}
+
 permissions:
   contents: write
   packages: read
@@ -14,6 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pick the version
+        id: plan
+        run: python3 tools/release.py plan
 
       - uses: actions/setup-java@v4
         with:
@@ -53,6 +63,13 @@ jobs:
           name: ChessCoach-Patches
           path: dist/ChessCoach-Patches.mpp
 
+      - name: Write the manifest for Morphe Manager
+        if: steps.plan.outputs.release == 'true'
+        run: |
+          python3 tools/release.py manifest
+          cat patches-bundle.json
+          git status --short
+
       - name: Publish the latest build
         if: github.ref == 'refs/heads/main'
         env:
@@ -62,3 +79,24 @@ jobs:
             --prerelease --title "Latest build" \
             --notes "Built from main by GitHub Actions. Import ChessCoach-Patches.mpp into Morphe Manager."
           gh release upload latest-build dist/ChessCoach-Patches.mpp --clobber
+
+      # The bundle first, then the manifest: Manager must never see a version it cannot download.
+      - name: Release it to Morphe Manager
+        if: github.ref == 'refs/heads/main' && steps.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          cp dist/ChessCoach-Patches.mpp "dist/ChessCoach-Patches-$VERSION.mpp"
+          gh release create "v$VERSION" "dist/ChessCoach-Patches-$VERSION.mpp" \
+            --target "$GITHUB_SHA" --title "v$VERSION" --notes-file dist/notes.md --latest
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patches-bundle.json patches-list.json gradle.properties CHANGELOG.md
+          git commit -m "Release v$VERSION [skip ci]"
+          for try in 1 2 3 4 5; do
+            git push origin HEAD:main && exit 0
+            sleep 5
+            git pull --rebase --autostash origin main
+          done
+          exit 1

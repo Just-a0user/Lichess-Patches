@@ -10,6 +10,7 @@ Stand: 22.12.2026 · Version 1.18.0 auf `main`.
 ## Projekt
 - Repo: `Just-a0user/Lichess-Patches` (Kopie von quwi26/Quwis-Patches, GPL-3.0), Morphe-Patch-Bundle für Chess.com Android (`com.chess`). Branch `main`.
 - Fertiges Bundle: https://github.com/Just-a0user/Lichess-Patches/releases/download/latest-build/ChessCoach-Patches.mpp (GitHub Actions baut bei jedem Push auf main; Bundle-Name darf nicht "Morphe" enthalten).
+- Als Quelle in Morphe Manager: https://morphe.software/add-source?github=Just-a0user/Lichess-Patches. `tools/release.py` und `build.yml` machen bei jeder Änderung an `patches/` oder `extensions/` auf main ein Release `vX.Y.Z` und schreiben `patches-bundle.json`. Ist die Version schon vergeben, zählt der Build sie selbst hoch und committet das auf main: vor der Arbeit also `git fetch` und main einmergen.
 - Regeln: Coach nur NACH der Partie, nie Live-Hilfe, kein Hook während einer laufenden Partie.
 
 ## Fertig (auf main, CI grün)

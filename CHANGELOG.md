@@ -1,4 +1,4 @@
-# [1.18.0](https://github.com/Just-a0user/Lichess-Patches/compare/945bb33...main) (2026-12-22)
+# [1.18.0](https://github.com/Just-a0user/Lichess-Patches/compare/945bb33...v1.18.0) (2026-12-22)
 
 ### Features
 
@@ -9,6 +9,8 @@
 * **Pattern Memory Coach:** an overnight analysis of all your games without a limit, with all cores, a temperature guard, a notification and a screensaver that bounces and slows down when the phone is moved
 * **Pattern Memory Coach:** your name comes from the app
 * **Settings:** drawn like chess.com's own screens, the coach on top and its settings on pages of their own; the main list is in German on a German phone
+
+* **Morphe Manager:** the repository can be added as a patch source by its link and offers its updates there
 
 ### Bug Fixes
 

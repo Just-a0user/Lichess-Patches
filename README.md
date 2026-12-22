@@ -24,9 +24,17 @@
 
 ## Install
 
-1. Download `ChessCoach-Patches.mpp` from the
-   [latest build](https://github.com/Just-a0user/Lichess-Patches/releases/tag/latest-build) (GitHub Actions builds it
-   from `main`) and import it into [Morphe](https://morphe.software) Manager as a local patch bundle.
+1. On your phone, tap the button and Morphe Manager adds this repository as a patch source. It then finds new versions
+   by itself.
+
+   <a href="https://morphe.software/add-source?github=Just-a0user/Lichess-Patches"><img alt="Add to Morphe" src="docs/add-to-morphe.svg" width="200"></a>
+
+   By hand: in [Morphe](https://morphe.software) Manager open the patch sources, tap **+**, keep **Remote** and enter
+   `https://github.com/Just-a0user/Lichess-Patches`. If you imported the `.mpp` as a file before, remove that source, or
+   every patch is listed twice. An update of the patches reaches chess.com once you patch it again.
+
+   The bare file is still there too:
+   [ChessCoach-Patches.mpp](https://github.com/Just-a0user/Lichess-Patches/releases/download/latest-build/ChessCoach-Patches.mpp).
 
 2. Patch chess.com **4.10.33**, **4.10.31**, **4.10.29**, **4.10.28** or **4.10.27**. **Unlimited Game Review** and its
    two add-ons are selected by default; uncheck the add-ons for a plain Unlimited Game Review.
@@ -110,8 +118,9 @@ Der Coach sucht die Fehler, die du immer wieder machst, erklärt sie und macht P
 
 ![Puzzle-Raster, erklärter Fehler, Partien mit Genauigkeit und Bildschirmschoner](docs/coach.png)
 
-**[Neueste Version laden (.mpp)](https://github.com/Just-a0user/Lichess-Patches/releases/download/latest-build/ChessCoach-Patches.mpp)**
-und in Morphe Manager importieren.
+**[In Morphe Manager hinzufügen](https://morphe.software/add-source?github=Just-a0user/Lichess-Patches)**, dann findet er
+neue Versionen selbst. Danach Chess.com neu patchen. Ohne Quelle geht auch die
+[Datei (.mpp)](https://github.com/Just-a0user/Lichess-Patches/releases/download/latest-build/ChessCoach-Patches.mpp).
 
 ### So geht's
 
@@ -288,4 +297,5 @@ The bundle lands in `patches/build/libs/patches-<version>.mpp`. Building needs J
 `~/.gradle/gradle.properties`).
 
 Without a local setup, the **Build patches** workflow (`.github/workflows/build.yml`) does all of it on every push to
-`main` and publishes `ChessCoach-Patches.mpp` under the `latest-build` release.
+`main` and publishes `ChessCoach-Patches.mpp` under the `latest-build` release. When the patches changed, it also makes a
+versioned release and updates `patches-bundle.json`, which Morphe Manager reads (`tools/release.py`).
