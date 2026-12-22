@@ -32,25 +32,33 @@ const path = require('path');
 /** The only port: what the patched app connects to. Nothing else listens. */
 const TCP_PORT = Number(process.env.TCP_PORT || 7892);
 const TOKEN_FILE = path.join(__dirname, 'token.txt');
-const SF_PATH = process.env.SF_PATH || path.join(__dirname, 'stockfish.exe');
+const DEFAULT_ENGINE = process.platform === 'win32' ? 'stockfish.exe' : 'stockfish';
+const SF_PATH = process.env.SF_PATH || path.join(__dirname, DEFAULT_ENGINE);
 /** A connection that never authenticates is dropped, so a port scan does not tie up sockets. */
 const AUTH_TIMEOUT_MS = 10_000;
+/** The longest unfinished line kept, so nobody can fill the memory by never sending a newline. */
+const MAX_LINE_BEFORE_AUTH = 1024;
+const MAX_LINE = 1024 * 1024;
+const MAX_CONNECTIONS = 64;
 
 // The token: generated on first start and kept in token.txt next to this file, so the phone only
 // has to be told it once. Delete the file to get a new one (and re-enter it on the phone).
-let TOKEN;
-if (fs.existsSync(TOKEN_FILE)) {
-  TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
-} else {
+let TOKEN = '';
+if (fs.existsSync(TOKEN_FILE)) TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
+if (!TOKEN) {
   TOKEN = crypto.randomBytes(16).toString('hex');
-  fs.writeFileSync(TOKEN_FILE, TOKEN, 'utf8');
+  fs.writeFileSync(TOKEN_FILE, TOKEN, { encoding: 'utf8', mode: 0o600 });
 }
 
 if (!fs.existsSync(SF_PATH)) {
   console.error(`No Stockfish at ${SF_PATH}.`);
-  console.error('Put stockfish.exe next to server.js (see README.md), or set SF_PATH to it.');
+  console.error(`Put ${DEFAULT_ENGINE} next to server.js (see README.md), or set SF_PATH to it.`);
   process.exit(1);
 }
+
+/** Compares in constant time; hashing first makes both sides the same length. */
+const sha256 = (text) => crypto.createHash('sha256').update(text).digest();
+const tokenMatches = (given) => crypto.timingSafeEqual(sha256(given), sha256(TOKEN));
 
 const uciServer = net.createServer((socket) => {
   const remote = `${socket.remoteAddress}:${socket.remotePort}`;
@@ -87,6 +95,13 @@ const uciServer = net.createServer((socket) => {
     // Stockfish's banner goes to stderr: swallowed, so the client only ever sees UCI.
     engine.stderr.setEncoding('utf8');
     engine.stderr.on('data', () => {});
+    // Without these two, a Stockfish that cannot start or dies mid-write takes the whole bridge down.
+    engine.stdin.on('error', () => {});
+    engine.on('error', (error) => {
+      console.error(`[tcp] ${remote} stockfish failed: ${error.message}`);
+      engine = null;
+      socket.destroy();
+    });
     engine.on('exit', (code) => {
       engine = null;
       if (!socket.destroyed && socket.writable) {
@@ -97,6 +112,7 @@ const uciServer = net.createServer((socket) => {
   };
 
   socket.on('data', (chunk) => {
+    if (socket.writableEnded) return;
     buffer += chunk;
     let idx;
     while ((idx = buffer.indexOf('\n')) >= 0) {
@@ -105,21 +121,25 @@ const uciServer = net.createServer((socket) => {
 
       if (!authed) {
         const match = /^auth\s+(\S+)$/.exec(line.trim());
-        if (match && match[1] === TOKEN) {
+        if (match && tokenMatches(match[1])) {
           authed = true;
           clearTimeout(authTimer);
           socket.write('auth ok\n');
           console.log(`[tcp] ${remote} authenticated`);
           startEngine();
         } else {
-          socket.write('auth fail\n');
-          socket.end();
+          socket.end('auth fail\n');
           console.log(`[tcp] ${remote} — wrong token`);
+          return; // no further guesses from the same packet
         }
         continue;
       }
       if (!engine) continue; // the engine has already exited; nowhere to send this
       engine.stdin.write(line + '\n');
+    }
+    if (buffer.length > (authed ? MAX_LINE : MAX_LINE_BEFORE_AUTH)) {
+      console.log(`[tcp] ${remote} sent an over-long line`);
+      socket.destroy();
     }
   });
 
@@ -139,6 +159,8 @@ const uciServer = net.createServer((socket) => {
   socket.on('close', shutdown);
   socket.on('error', shutdown);
 });
+
+uciServer.maxConnections = MAX_CONNECTIONS;
 
 uciServer.listen(TCP_PORT, '0.0.0.0', () => {
   const addresses = [];
