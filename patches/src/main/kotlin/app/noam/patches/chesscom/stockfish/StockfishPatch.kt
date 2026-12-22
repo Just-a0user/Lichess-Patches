@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.filePathOption
 import app.morphe.patcher.patch.listApkEntries
+import app.noam.patches.chesscom.shared.patchingSocketFactory
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.noam.patches.chesscom.misc.settings.settingsPatch
@@ -31,7 +32,7 @@ import java.security.MessageDigest
 import java.util.logging.Logger
 import java.util.zip.GZIPInputStream
 import javax.net.ssl.SSLSocket
-import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.HttpsURLConnection
 
 private const val ANALYSIS = "${Constants.EXTENSION_PACKAGE}/stockfish/Analysis;"
 private const val BOARD_STATE = "Lcom/chess/chessboard/vm/movesinput/CBViewModelStateImpl;"
@@ -498,7 +499,7 @@ private fun unpack(archive: File, engine: File, build: Build) {
  * the source's own name in the caller's list, so the message says which source failed, not the
  * server it was redirected to.
  */
-private fun open(from: Long, source: String): Download {
+internal fun open(from: Long, source: String): Download {
     var url = URL(source)
     repeat(5) {
         val answer = fetch(url, from)
@@ -522,6 +523,7 @@ private fun open(from: Long, source: String): Download {
  */
 private fun fetch(url: URL, from: Long): Answer {
     val connection = url.openConnection() as HttpURLConnection
+    (connection as? HttpsURLConnection)?.sslSocketFactory = patchingSocketFactory
     connection.instanceFollowRedirects = false
     connection.connectTimeout = CONNECT_TIMEOUT_MS
     connection.readTimeout = READ_TIMEOUT_MS
@@ -551,7 +553,7 @@ private class Answer(val code: Int, val location: String?, val body: InputStream
 }
 
 /** A connection and where in the archive it starts: 0 when the server ignored the Range request. */
-private class Download(val body: InputStream, val offset: Long, private val closeConnection: () -> Unit) {
+internal class Download(val body: InputStream, val offset: Long, private val closeConnection: () -> Unit) {
     fun close() = closeConnection()
 }
 
@@ -569,6 +571,7 @@ private fun lookUpOverHttps(host: String): List<InetAddress> {
     for (server in DNS_OVER_HTTPS) {
         try {
             val connection = URL(server + URLEncoder.encode(host, "UTF-8")).openConnection() as HttpURLConnection
+            (connection as? HttpsURLConnection)?.sslSocketFactory = patchingSocketFactory
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
             connection.setRequestProperty("Accept", "application/dns-json")
@@ -616,7 +619,7 @@ private fun fetchOverResolvedAddress(url: URL, from: Long): Answer {
         try {
             raw.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
             raw.soTimeout = READ_TIMEOUT_MS
-            val socket = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, url.host, port, true) as SSLSocket
+            val socket = patchingSocketFactory.createSocket(raw, url.host, port, true) as SSLSocket
             socket.sslParameters = socket.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
             socket.startHandshake()
             val path = (url.path.ifEmpty { "/" }) + (url.query?.let { "?$it" } ?: "")

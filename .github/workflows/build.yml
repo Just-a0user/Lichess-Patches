@@ -58,6 +58,7 @@ jobs:
           path: dist/ChessCoach-Patches.mpp
 
       - name: Publish the latest build
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

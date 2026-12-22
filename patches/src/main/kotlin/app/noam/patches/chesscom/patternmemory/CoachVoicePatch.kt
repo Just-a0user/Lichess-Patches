@@ -6,10 +6,10 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.noam.patches.chesscom.shared.Constants
 import app.noam.patches.chesscom.shared.markFeaturePatched
+import app.noam.patches.chesscom.stockfish.open
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.logging.Logger
 import java.util.zip.ZipInputStream
@@ -104,37 +104,39 @@ private fun cachedOrDownloaded(): File {
         return file
     }
     file.delete()
+    // Kept after a failure, so the next try or the next patch run continues where this one stopped.
+    val partial = File(directory, file.name + ".part")
     val problems = ArrayList<String>()
     for (url in VOICE_URLS) {
         try {
             logger.info("Downloading the voice package (130 MB) from $url")
-            download(url, file)
-            if (file.length() != VOICE_SIZE) throw IOException("size ${file.length()}, expected $VOICE_SIZE")
-            val digest = sha256(file)
-            if (digest != VOICE_SHA256) throw IOException("SHA-256 $digest, expected $VOICE_SHA256")
+            if (partial.length() > VOICE_SIZE) partial.delete()
+            if (partial.length() < VOICE_SIZE) download(url, partial)
+            if (partial.length() != VOICE_SIZE) throw IOException("stopped at ${partial.length()} of $VOICE_SIZE bytes")
+            val digest = sha256(partial)
+            if (digest != VOICE_SHA256) {
+                partial.delete()
+                throw IOException("SHA-256 $digest, expected $VOICE_SHA256")
+            }
+            if (!partial.renameTo(file)) partial.copyTo(file, overwrite = true)
             return file
         } catch (e: IOException) {
             problems.add("$url: ${e.message}")
-            file.delete()
         }
     }
     throw app.morphe.patcher.patch.PatchException(
         "The voice package could not be downloaded:\n" + problems.joinToString("\n") +
-            "\nIs the release \"voice-assets\" published? Run the workflow \"Voice package\" in the repository, " +
-            "or turn off the patch \"Coach voice (Piper)\".",
+            "\nPatch again to continue the download, or turn off the patch \"Coach voice (Piper)\".",
     )
 }
 
+/** Appends what [target] is still missing, with the Stockfish patch's redirects and DNS fallback. */
 private fun download(address: String, target: File) {
-    val connection = URL(address).openConnection() as HttpURLConnection
-    connection.connectTimeout = 20_000
-    connection.readTimeout = 60_000
-    connection.instanceFollowRedirects = true
+    val answer = open(target.length(), address)
     try {
-        if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
-        connection.inputStream.use { input -> target.outputStream().use { out -> input.copyTo(out, BUFFER) } }
+        FileOutputStream(target, answer.offset > 0L).use { out -> answer.body.copyTo(out, BUFFER) }
     } finally {
-        connection.disconnect()
+        answer.close()
     }
 }
 
