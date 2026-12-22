@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 22.12.2026 · Repo-Stand: `main` @ `83f88d5`.
+Stand: 22.12.2026 · Code-Stand: `65dabae` auf `main` (CI grün).
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -17,24 +17,18 @@ Stand: 22.12.2026 · Repo-Stand: `main` @ `83f88d5`.
 - Auto-Analyse nicht analysierter Partien mit Stockfish (Handy oder PC), Partien über Chess.com-PubAPI, lokal gespeichert (`pattern_memory_games.json`).
 - Volle Einstellungsseite (Partienanzahl per Eingabe 1–500, Zeitkontrollen, gewertet, Engine, Tiefe, Threads, Hash, Strenge, Bericht, Puzzle-Anzahl, Trendfenster, WLAN/Laden, Daten löschen).
 - Coach-Puzzles als Kachel "Meine Fehler-Puzzles" im Taktikaufgaben-Menü, lösbar auf Chess.com's echtem Brett.
-- Stimme nach Coach-Puzzles (Android `TextToSpeech`, Deutsch), wählbar welche Zugarten erklärt werden.
+- Stimme nach Coach-Puzzles, wählbar welche Zugarten erklärt werden.
+- Open-Source-TTS (20.12.): Patch "Coach voice (Piper)" (`CoachVoicePatch.kt`) mit sherpa-onnx v2.0.4 + Piper Thorsten (medium), Java-Binding in `com/k2fsa/sherpa/onnx`, `PiperVoice.java`, Fallback auf Handy-TTS, Einstellungen für Engine und Tempo. Paket `coach-voice.zip` (130 MB) liegt im Release `voice-assets` (Workflow `voice-package.yml`, Skript `tools/build_voice_zip.py`, SHA-256 im Patch gepinnt).
+- Eröffnungs-Repertoire im Bericht und Trainer-Wahl (Alles / Eröffnungen / Fehler).
 - README aufgeräumt. Lokaler Check `PatternMemoryCheck` ALL OK.
 
 ## Offen
-1. **Open-Source-TTS (aktuelle Anfrage, noch KEIN Code).** Plan:
-   - sherpa-onnx (Apache-2.0) + Piper-Stimme Deutsch (z. B. `vits-piper-de_DE-thorsten-medium`, ~63 MB, MIT).
-   - Native Libs (`libsherpa-onnx-jni.so`, `libonnxruntime.so`) beim Patchen nach `lib/<abi>/` legen, wie `patches/.../stockfish/StockfishPatch.kt` (Download, Cache, sha256, Mirror, ABI-Erkennung).
-   - Java-Binding im Paket `com.k2fsa.sherpa.onnx` (Extension-Modul ist Java, kein Kotlin): `Tts.kt` der zur Lib passenden Version nach Java portieren. Klassen- und Feldnamen müssen zur JNI-Lib passen.
-   - Modell zur Laufzeit laden (Fortschritt in den Coach-Einstellungen), Wiedergabe über `AudioTrack` aus Float-PCM, Fallback auf Handy-TTS. Einbau in `CoachVoice.java`.
-   - Stolperstein: Modelle und Android-Libs liegen als `.tar.bz2` (Android hat kein bz2). Idee: eigener CI-Workflow, der Libs und Modell (inkl. `espeak-ng-data`) einmal lädt und als Einzeldateien/zip in ein eigenes Release (z. B. `tts-assets`) hochlädt. Echte Dateinamen und Größen vorher im sherpa-onnx-Release prüfen. espeak-ng-data ist GPL, passt zum GPL-3.0-Repo.
-   - Zuletzt ging `gh api repos/k2-fsa/sherpa-onnx/...` nicht (403, Repo nicht freigeschaltet): vorher `add_repo` (read) oder Web nutzen. Bash hatte kein freies Netz; `gh api` (REST) geht, `gh release` (GraphQL) nicht.
-   - Dem Nutzer ehrlich sagen: Laufzeit nicht testbar. Vorher kurz ankündigen: ca. +20 MB Libs in der App, ~60 MB Stimme einmalig.
-   - Danach: README, push, CI abwarten, neues `.mpp` schicken.
+1. **Auf dem Handy testen (Nutzer):** neu patchen mit dem aktuellen `.mpp`. Ungeprüft ist vor allem, ob die Piper-Stimme lädt und spricht. Fehler anhand seiner Screenshots/Logs fixen.
 2. **Coach-Eintrag im "Anschauen"-Tab:** blockiert ohne den Chess.com-APK-Code. Nur angehen, wenn der Nutzer die APK schickt.
 3. **Stimme in Chess.com's eigener Partieanalyse (Katzen-Sprechblasen):** blind nicht machbar (Compose-UI, kein Hook für den aktuellen Zug).
 
 ## Bekannte Grenzen
-- Auf dem Gerät nicht von mir geprüft: Puzzle-Kachel, Coach-Session, Stimme, echtes Partien-Laden.
+- Auf dem Gerät nicht von mir geprüft: Puzzle-Kachel, Coach-Session, Stimme, echtes Partien-Laden, Piper-Stimme.
 - Coach-Puzzles haben genau eine Lösung (Setup-Zug + bester Zug); gleichwertige Alternativzüge zählen als falsch.
 - Toast "Loading explanation engine…" kommt aus dem bestehenden Quwi-Patch (`LocalAnalysisFlow.java:443`), nicht vom Coach.
 
@@ -48,4 +42,7 @@ Stand: 22.12.2026 · Repo-Stand: `main` @ `83f88d5`.
 - CI: `.github/workflows/build.yml`
 
 ## Nächster Schritt
-TTS umsetzen (Punkt 1), dann README, push, CI abwarten, neues `.mpp` schicken.
+Rückmeldung vom Gerätetest abwarten und Fehler fixen. Anschauen-Tab nur, falls der Nutzer die APK liefert.
+
+## Umgebung
+Kein Android SDK, Bash ohne freies Netz; gebaut wird in GitHub Actions. `gh api` (REST) geht, `gh release` (GraphQL) nicht. Vor Arbeitsbeginn immer `git fetch`, es arbeiten auch andere Sessions am Repo.
