@@ -23,6 +23,8 @@ import app.noam.extension.chesscom.Utils;
  */
 public final class CoachStore {
     private static final String FILE = "pattern_memory_games.json";
+    /** A copy of a store that could not be read completely, kept before it is written over. */
+    private static final String BACKUP = FILE + ".corrupt";
     /** The part of a line after a move that is worth keeping. */
     private static final int LINE_MOVES = 8;
 
@@ -36,10 +38,25 @@ public final class CoachStore {
         return CoachGame.key(link, moves);
     }
 
+    /** What was read, and whether any saved game had to be left out. */
+    private static final class Loaded {
+        final List<CoachGame> games = new ArrayList<>();
+        boolean damaged;
+    }
+
     public static synchronized List<CoachGame> load(Context context) {
-        List<CoachGame> games = new ArrayList<>();
+        try {
+            return read(context).games;
+        } catch (IOException | JSONException | RuntimeException e) {
+            Utils.logError("The Pattern Memory games could not be read", e);
+            return new ArrayList<>();
+        }
+    }
+
+    private static Loaded read(Context context) throws IOException, JSONException {
+        Loaded loaded = new Loaded();
         File file = new File(context.getFilesDir(), FILE);
-        if (!file.exists()) return games;
+        if (!file.exists()) return loaded;
         try (FileInputStream in = new FileInputStream(file)) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             byte[] buffer = new byte[1 << 16];
@@ -47,27 +64,56 @@ public final class CoachStore {
             while ((read = in.read(buffer)) > 0) bytes.write(buffer, 0, read);
             JSONArray array = new JSONArray(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
             for (int i = 0; i < array.length(); i++) {
-                CoachGame game = fromJson(array.getJSONObject(i));
-                if (game != null) games.add(game);
+                try {
+                    CoachGame game = fromJson(array.getJSONObject(i));
+                    if (game != null) loaded.games.add(game);
+                    else loaded.damaged = true;
+                } catch (JSONException | RuntimeException e) {
+                    loaded.damaged = true;
+                    Utils.logError("One Pattern Memory game could not be read", e);
+                }
             }
-        } catch (IOException | JSONException | RuntimeException e) {
-            Utils.logError("The Pattern Memory games could not be read", e);
         }
-        return games;
+        return loaded;
     }
 
     /** Adds games to the ones already kept, each key once. */
     public static synchronized void add(Context context, List<CoachGame> added) {
-        List<CoachGame> all = load(context);
+        Loaded loaded;
+        try {
+            loaded = read(context);
+        } catch (IOException e) {
+            // Possibly temporary: leave the file alone rather than replace it with only the new games.
+            Utils.logError("The Pattern Memory games could not be read, so nothing was saved", e);
+            return;
+        } catch (JSONException | RuntimeException e) {
+            Utils.logError("The Pattern Memory games are damaged; keeping a copy", e);
+            loaded = new Loaded();
+            loaded.damaged = true;
+        }
+        if (loaded.damaged) {
+            File file = new File(context.getFilesDir(), FILE);
+            if (!file.renameTo(new File(context.getFilesDir(), BACKUP))) {
+                Utils.log("The damaged Pattern Memory games could not be backed up, so nothing was saved");
+                return;
+            }
+        }
+        List<CoachGame> all = loaded.games;
         List<String> keys = new ArrayList<>();
         for (CoachGame game : all) keys.add(key(game));
-        for (CoachGame game : added) if (!keys.contains(key(game))) all.add(game);
+        for (CoachGame game : added) {
+            if (keys.contains(key(game))) continue;
+            keys.add(key(game));
+            all.add(game);
+        }
         write(context, all);
     }
 
     public static synchronized void clear(Context context) {
-        File file = new File(context.getFilesDir(), FILE);
-        if (file.exists() && !file.delete()) Utils.log("The Pattern Memory games could not be deleted");
+        for (String name : new String[] {FILE, FILE + ".tmp", BACKUP}) {
+            File file = new File(context.getFilesDir(), name);
+            if (file.exists() && !file.delete()) Utils.log("The Pattern Memory games could not be deleted");
+        }
         CoachSettings.setStoredGames(0);
     }
 
@@ -78,9 +124,13 @@ public final class CoachStore {
             File file = new File(context.getFilesDir(), FILE + ".tmp");
             try (FileOutputStream out = new FileOutputStream(file)) {
                 out.write(array.toString().getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();
             }
             File target = new File(context.getFilesDir(), FILE);
-            if (!file.renameTo(target)) Utils.log("The Pattern Memory games could not be saved");
+            if (!file.renameTo(target)) {
+                Utils.log("The Pattern Memory games could not be saved");
+                return;
+            }
             CoachSettings.setStoredGames(games.size());
         } catch (IOException | JSONException e) {
             Utils.logError("The Pattern Memory games could not be saved", e);
