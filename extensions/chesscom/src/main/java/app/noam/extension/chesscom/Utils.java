@@ -184,11 +184,21 @@ public final class Utils {
             } catch (Throwable throwable) {
                 logError("Discord presence failed", throwable);
             }
+            try {
+                OledGuard.onResumed(activity);
+            } catch (Throwable throwable) {
+                logError("The OLED protector failed", throwable);
+            }
         }
 
         @Override
         public void onActivityPaused(Activity activity) {
             if (resumedActivity.get() == activity) resumedActivity = new WeakReference<>(null);
+            try {
+                OledGuard.onPaused(activity);
+            } catch (Throwable throwable) {
+                logError("The OLED protector failed", throwable);
+            }
         }
 
         @Override

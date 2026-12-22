@@ -18,6 +18,7 @@ public final class Features {
     public static final String ARROWS_REVIEWS = "arrows_reviews";
     public static final String BOARD_COLORS = "board_colors";
     public static final String AMOLED = "amoled";
+    public static final String OLED_GUARD = "oled_guard";
     public static final String ACCENT = "accent";
     public static final String NO_ADS = "no_ads";
     public static final String NO_RATING_PROMPTS = "no_rating_prompts";
@@ -100,6 +101,10 @@ public final class Features {
         new Feature(AMOLED, "Look", "glyph_circle_fill_contrast", "AMOLED black",
             "Pure black instead of dark grey.",
             null, Features::amoledPatched),
+        // No patch of its own: it comes with the extension.
+        new Feature(OLED_GUARD, "Look", "glyph_circle_fill_contrast", "OLED burn-in protector",
+            "Shifts the picture, dims when idle.",
+            null, () -> true),
         new Feature(ACCENT, "Look", "glyph_element_droplet", "Accent color",
             "In place of chess.com's green.",
             PAGE_ACCENT, Features::accentPatched),
