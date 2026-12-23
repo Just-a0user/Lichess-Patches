@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T09:15:07",
-  "description": "### Bug Fixes\n\n* **Fix posts from notifications:** a member's post opened from the notifications no longer ends in \"Webpage not available\" (`file:///member/…`). The app leaves the host out of the link; a new patch, on by default, adds it",
-  "download_url": "https://github.com/Just-a0user/Lichess-Patches/releases/download/v1.23.1/ChessCoach-Patches-1.23.1.mpp",
+  "created_at": "2026-12-23T09:55:21",
+  "description": "### Features\n\n* **Pattern Memory Coach:** a recap after a game: once you have left a finished game against a person, the coach analyses it and offers what went well, your costliest mistake and one thing to take along, with one tap to practise that position. It can be switched off and never runs while a game is on screen\n* **Pattern Memory Coach:** \"Rate den Zug\": find the best move yourself at up to five important moments of your own game\n* **Pattern Memory Coach:** badges: eight goals in bronze, silver and gold, such as five games in a row without hanging the queen\n\n### Bug Fixes\n\n* **Coach voice:** stopping it while it speaks can no longer leave everything after it silent. A voice that hangs or fails is tried again with the next tap on \"Vorlesen\", and the phone's voice steps in meanwhile\n* **Diagnostics:** the report also says what the coach's voice did",
+  "download_url": "https://github.com/Just-a0user/Lichess-Patches/releases/download/v1.24.0/ChessCoach-Patches-1.24.0.mpp",
   "signature_download_url": "",
-  "version": "1.23.1"
+  "version": "1.24.0"
 }
