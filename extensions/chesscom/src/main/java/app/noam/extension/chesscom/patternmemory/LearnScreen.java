@@ -79,7 +79,8 @@ final class LearnScreen extends CoachUi {
         divider(top);
         row(top, step.passed ? "Geschafft" + (step.slipping() ? ", aber zuletzt wieder schwächer" : "")
             : step.samples.isEmpty() ? "Noch keine passende Partie" : step.count(),
-            step.samples.isEmpty() ? "Lass den Coach zuerst Partien analysieren." : "Gezählt werden nur deine echten Partien.", null);
+            step.samples.isEmpty() ? games.isEmpty() ? "Lass den Coach zuerst Partien analysieren."
+                : "In deinen analysierten Partien kam das noch nicht vor." : "Gezählt werden nur deine echten Partien.", null);
 
         header("Darum geht es");
         LinearLayout lesson = card();

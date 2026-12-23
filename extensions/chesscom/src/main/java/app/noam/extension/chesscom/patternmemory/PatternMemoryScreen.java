@@ -1,12 +1,9 @@
 package app.noam.extension.chesscom.patternmemory;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.os.SystemClock;
 import android.view.WindowManager;
-import android.widget.EditText;
-import android.widget.FrameLayout;
-import android.widget.TextView;
+import android.widget.LinearLayout;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -28,10 +25,18 @@ import app.noam.extension.chesscom.gamereview.CoachBridge;
  * (as far as the settings allow) and shows the report. Nothing here runs during a game.
  */
 public final class PatternMemoryScreen {
+    /** The wait on screen, so a second tap does not start everything twice; main thread only. */
+    private static CoachDialog waiting;
+
     private PatternMemoryScreen() {}
 
     public static void show(Activity activity) {
         open(activity, false);
+    }
+
+    /** Analyses the new games now, whatever the automatic analysis is set to. */
+    public static void analyse(Activity activity) {
+        open(activity, true);
     }
 
     /** The puzzles from your mistakes as a grid, without analysing anything first. */
@@ -66,29 +71,26 @@ public final class PatternMemoryScreen {
         }
         String wait = analyse && !force ? CoachAnalyzer.waitReason(activity) : null;
         if (wait != null) {
-            run(activity, false, wait + " Die automatische Analyse wartet. Über \"Jetzt analysieren\" startest du sie trotzdem.");
+            run(activity, false, wait + " Die automatische Analyse wartet. Im Reiter Partien startest du sie trotzdem.");
             return;
         }
         run(activity, analyse, null);
     }
 
     private static void askName(Activity activity, Runnable done, Runnable skip) {
-        EditText field = new EditText(activity);
-        field.setSingleLine(true);
-        field.setHint("Dein Chess.com-Name");
-        field.setText(CoachSettings.username());
-        FrameLayout box = new FrameLayout(activity);
-        box.setPadding(48, 16, 48, 0);
-        box.addView(field);
-        new AlertDialog.Builder(activity).setTitle("Wie heißt du auf Chess.com?")
-            .setMessage("Damit lädt der Coach deine Partien und analysiert die neuen. Gesendet wird nur dieser Name, an die öffentliche Chess.com-Schnittstelle.")
-            .setView(box)
-            .setPositiveButton("Weiter", (d, w) -> {
-                CoachSettings.setUsername(field.getText().toString());
-                if (CoachSettings.username().isEmpty()) skip.run(); else done.run();
+        CoachDialog dialog = CoachDialog.of(activity, "Wie heißt du auf Chess.com?");
+        if (dialog == null) return;
+        dialog.message("Damit lädt der Coach deine Partien und analysiert die neuen. Gesendet wird nur dieser Name, an die "
+                + "öffentliche Chess.com-Schnittstelle.")
+            .field(CoachSettings.username(), "Dein Chess.com-Name", false, "Weiter", typed -> {
+                String name = CoachUser.clean(typed);
+                if (name == null) return "Das ist kein Chess.com-Name. Er hat keine Leerzeichen.";
+                CoachSettings.setUsername(name);
+                // After this dialog has closed.
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(done);
+                return null;
             })
-            .setNegativeButton("Ohne Analyse öffnen", (d, w) -> skip.run())
-            .show();
+            .other("Ohne Analyse", skip).open();
     }
 
     private static void run(Activity activity, boolean analyse, String firstNote) {
@@ -99,25 +101,21 @@ public final class PatternMemoryScreen {
     }
 
     private static void load(Activity activity, boolean analyse, String firstNote, Opened opened) {
+        if (waiting != null && waiting.isShowing()) return;
         AtomicBoolean cancel = new AtomicBoolean();
-        TextView progress = new TextView(activity);
-        progress.setTextSize(15);
-        progress.setPadding(48, 24, 48, 0);
-        progress.setText(analyse ? "Suche neue Partien auf Chess.com …" : "Lese gespeicherte Partien …");
-        AlertDialog loading = new AlertDialog.Builder(activity)
-            .setTitle("Coach")
-            .setView(progress)
-            .setCancelable(false)
-            .setNegativeButton("Abbrechen", (d, w) -> cancel.set(true))
-            .show();
+        CoachDialog loading = CoachDialog.loading(activity, "Coach",
+            analyse ? "Suche neue Partien auf Chess.com …" : "Lese gespeicherte Partien …", "Abbrechen", () -> cancel.set(true));
+        if (loading == null) return;
+        waiting = loading;
         // A dark screen would slow the analysis down or end it.
         if (analyse) loading.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else loading.later();
         new Thread(() -> {
             String note = firstNote;
             PatternMiner.Report report = null;
             List<CoachGame> loaded = new ArrayList<>();
             try {
-                if (analyse) note = analyseNew(activity, cancel, progress);
+                if (analyse) note = analyseNew(activity, cancel, loading);
                 List<CoachGame> games = all(activity);
                 loaded = games;
                 String user = CoachSettings.username();
@@ -138,18 +136,17 @@ public final class PatternMemoryScreen {
             String shownNote = note;
             List<CoachGame> kept = loaded;
             activity.runOnUiThread(() -> {
-                try {
-                    loading.dismiss();
-                } catch (RuntimeException ignored) {
-                    // The screen is gone already.
-                }
+                loading.dismiss();
+                waiting = null;
+                // Without an analysis there is nothing worth showing after "Abbrechen".
+                if (!analyse && cancel.get()) return;
                 if (!activity.isFinishing() && !activity.isDestroyed()) opened.open(result, kept, shownNote);
             });
         }, "pattern-memory").start();
     }
 
     /** Loads the games with no analysis yet and analyses them. Returns a note for the report, or null. */
-    private static String analyseNew(Activity activity, AtomicBoolean cancel, TextView progress) {
+    private static String analyseNew(Activity activity, AtomicBoolean cancel, CoachDialog loading) {
         if (!CoachAnalyzer.engineAvailable()) {
             return "Es ist kein Stockfish eingerichtet, deshalb werden neue Partien nicht analysiert. "
                 + "Wähl beim Patchen \"Stockfish analysis\" aus oder richte den Computer ein.";
@@ -175,8 +172,10 @@ public final class PatternMemoryScreen {
                 long passed = SystemClock.elapsedRealtime() - started;
                 String left = done <= 0 || passed < 10_000 ? "" : String.format(Locale.GERMAN, "\nNoch etwa %d min",
                     Math.max(1, Math.round(passed / done * (1 - done) / 60_000)));
-                activity.runOnUiThread(() -> progress.setText(String.format(Locale.GERMAN,
-                    "Analysiere Partie %d von %d\nStellung %d von %d%s", game, games, ply, plies, left)));
+                activity.runOnUiThread(() -> {
+                    loading.say(String.format(Locale.GERMAN, "Analysiere Partie %d von %d%s", game, games, left));
+                    loading.fraction((float) done);
+                });
             }
 
             @Override
@@ -193,11 +192,40 @@ public final class PatternMemoryScreen {
     }
 
     private static void showEmpty(Activity activity, String note) {
-        String text = (note == null ? "" : note + "\n\n")
-            + "Noch keine Partien. Der Coach analysiert deine letzten Chess.com-Partien selbst, sobald dein Name und "
-            + "Stockfish eingerichtet sind (Einstellungen → Pattern Memory Coach).";
-        new AlertDialog.Builder(activity).setTitle("Coach").setMessage(text)
-            .setPositiveButton("Jetzt analysieren", (d, w) -> open(activity, true))
-            .setNegativeButton("Schließen", null).show();
+        new Empty(activity).open(note);
+    }
+
+    /** The coach before it knows a single game: what it needs, and the two ways on. */
+    private static final class Empty extends CoachUi {
+        Empty(Activity activity) {
+            super(activity);
+        }
+
+        void open(String note) {
+            LinearLayout root = page("Coach");
+            String name = CoachSettings.username();
+            empty("coach", "Noch keine Partien", "Der Coach schaut sich deine letzten Partien an und zeigt dir, welche Fehler "
+                + "du immer wieder machst.");
+            if (note != null) row(card(), "info", "Hinweis", note, null);
+            addButton(button("Jetzt analysieren", true, () -> {
+                dismiss();
+                analyse(activity);
+            }));
+            LinearLayout more = card();
+            row(more, "person", name.isEmpty() ? "Dein Chess.com-Name fehlt noch" : name, name.isEmpty()
+                ? "Tipp hier, um ihn einzugeben" : "Dein Chess.com-Name. Tipp hier, um ihn zu ändern.", () ->
+                askName(activity, () -> {
+                    dismiss();
+                    PatternMemoryScreen.show(activity);
+                }, () -> { }));
+            divider(more);
+            row(more, "tune", "Einrichtung", "Partien, Stimme und Aussehen in zwei Minuten einstellen", () -> {
+                dismiss();
+                app.noam.extension.chesscom.settings.MorpheSettingsActivity.show(activity,
+                    app.noam.extension.chesscom.Features.PAGE_WELCOME);
+            });
+            note("Nur fertige Partien. Die Analyse läuft auf dem Handy oder deinem Computer.");
+            showFullScreen(root);
+        }
     }
 }

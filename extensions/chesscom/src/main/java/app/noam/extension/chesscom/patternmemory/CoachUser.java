@@ -116,6 +116,18 @@ public final class CoachUser {
         return 0;
     }
 
+    /** The name out of what people type or paste: "@Name", or the address of a profile; null when it is none. */
+    public static String clean(String typed) {
+        String name = typed == null ? "" : typed.trim();
+        int member = name.toLowerCase(Locale.ROOT).indexOf("/member/");
+        if (member >= 0) name = name.substring(member + 8);
+        int end = 0;
+        while (end < name.length() && "/?#".indexOf(name.charAt(end)) < 0) end++;
+        name = name.substring(0, end);
+        if (name.startsWith("@")) name = name.substring(1);
+        return valid(name) ? name : null;
+    }
+
     static boolean valid(String name) {
         return NAME.matcher(name).matches() && !name.equalsIgnoreCase("guest") && !name.equalsIgnoreCase("null");
     }

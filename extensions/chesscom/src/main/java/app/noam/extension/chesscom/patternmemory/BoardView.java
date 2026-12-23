@@ -30,6 +30,7 @@ final class BoardView extends View {
         void tapped(int square);
     }
 
+    private static final String[] NAMES = {"König", "Dame", "Turm", "Läufer", "Springer", "Bauer"};
     static final int GREEN = 0xCC81B64C, RED = 0xCCE0443E;
     private static final int LIGHT = 0xFFEBECD0, DARK = 0xFF739552, LAST = 0x80FFFF33;
 
@@ -63,6 +64,8 @@ final class BoardView extends View {
     /** The finger, while a piece is dragged; and whether this touch picked the piece up. */
     private float dragX, dragY;
     private boolean dragging, freshSelection;
+    /** Where a tap on a {@link #tappable} board began. */
+    private int pressed = -1;
     private ValueAnimator animator;
     private int animTo = -1, animFrom = -1;
     private float animProgress = 1f;
@@ -194,11 +197,15 @@ final class BoardView extends View {
     }
 
     private void describe() {
-        StringBuilder text = new StringBuilder("Schachbrett. ");
+        // "Weiß: König e1, Dame d1. Schwarz: …", not the letters of the position's notation.
+        StringBuilder white = new StringBuilder(), black = new StringBuilder();
         for (int s = 0; s < 64; s++) {
-            if (board[s] != '.') text.append(board[s]).append(' ').append(BoardUtil.squareName(s)).append(". ");
+            int kind = "kqrbnp".indexOf(Character.toLowerCase(board[s]));
+            if (kind < 0) continue;
+            StringBuilder side = Character.isUpperCase(board[s]) ? white : black;
+            side.append(side.length() == 0 ? "" : ", ").append(NAMES[kind]).append(' ').append(BoardUtil.squareName(s));
         }
-        setContentDescription(text);
+        setContentDescription("Schachbrett. Weiß: " + white + ". Schwarz: " + black + ".");
     }
 
     @Override
@@ -409,9 +416,12 @@ final class BoardView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (onSquare != null) {
-            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                pressed = squareAt(event.getX(), event.getY());
+            } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                // A tap, not the end of a swipe that began on another square.
                 int tapped = squareAt(event.getX(), event.getY());
-                if (tapped >= 0) onSquare.tapped(tapped);
+                if (tapped >= 0 && tapped == pressed) onSquare.tapped(tapped);
                 performClick();
             }
             return true;
@@ -453,7 +463,10 @@ final class BoardView extends View {
                 performClick();
                 return true;
             case MotionEvent.ACTION_CANCEL:
+            case MotionEvent.ACTION_POINTER_DOWN:
+                // A second finger ends the drag: the piece must not jump over to it.
                 dragging = false;
+                if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) selected = -1;
                 invalidate();
                 return true;
             default:

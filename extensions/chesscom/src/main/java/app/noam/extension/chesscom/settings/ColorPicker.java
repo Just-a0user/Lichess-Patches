@@ -2,7 +2,6 @@ package app.noam.extension.chesscom.settings;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ComposeShader;
@@ -22,7 +21,8 @@ import android.widget.LinearLayout;
 
 import java.util.Locale;
 
-import app.noam.extension.chesscom.theme.Accent;
+import app.noam.extension.chesscom.patternmemory.CoachDialog;
+import app.noam.extension.chesscom.patternmemory.CoachStyle;
 
 final class ColorPicker {
     interface Listener {
@@ -32,19 +32,21 @@ final class ColorPicker {
     private ColorPicker() {}
 
     static void show(Activity activity, String title, int initial, Listener listener) {
+        CoachDialog dialog = CoachDialog.of(activity, title);
+        if (dialog == null) return;
         float density = activity.getResources().getDisplayMetrics().density;
         float[] hsv = new float[3];
         Color.colorToHSV(initial | 0xFF000000, hsv);
 
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(20 * density);
-        content.setPadding(pad, Math.round(12 * density), pad, 0);
-
         Swatch preview = new Swatch(activity);
-        EditText hex = new EditText(activity);
+        EditText hex = CoachDialog.field(activity, CoachStyle.look(activity), "", "#81B64C");
         SaturationValue square = new SaturationValue(activity, hsv);
         Hue hue = new Hue(activity, hsv);
+        // Dragging says nothing to a screen reader; the code in the field does the same.
+        square.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        hue.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         boolean[] typing = {false};
         Runnable changed = () -> {
             int color = Color.HSVToColor(hsv);
@@ -56,22 +58,21 @@ final class ColorPicker {
         square.onChange = changed;
         hue.onChange = changed;
 
-        content.addView(square, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round(200 * density)));
-        LinearLayout.LayoutParams hueParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round(28 * density));
-        hueParams.topMargin = Math.round(14 * density);
+        // Lying down, the square leaves room for the buttons.
+        boolean low = activity.getResources().getConfiguration().screenHeightDp < 480;
+        content.addView(square, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round((low ? 130 : 200) * density)));
+        LinearLayout.LayoutParams hueParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round(32 * density));
+        hueParams.topMargin = Math.round(12 * density);
         content.addView(hue, hueParams);
 
         LinearLayout row = new LinearLayout(activity);
-        row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         rowParams.topMargin = Math.round(14 * density);
-        row.addView(preview, new LinearLayout.LayoutParams(Math.round(56 * density), Math.round(36 * density)));
-        hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        hex.setSingleLine(true);
-        hex.setTextColor(0xFFFFFFFF);
+        row.addView(preview, new LinearLayout.LayoutParams(Math.round(56 * density), Math.round(40 * density)));
+        hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         LinearLayout.LayoutParams hexParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        hexParams.leftMargin = Math.round(16 * density);
+        hexParams.setMarginStart(Math.round(12 * density));
         row.addView(hex, hexParams);
         content.addView(row, rowParams);
 
@@ -87,30 +88,22 @@ final class ColorPicker {
                 String text = editable.toString().trim();
                 if (!text.startsWith("#")) text = "#" + text;
                 if (text.length() != 7) return;
+                int typed;
                 try {
-                    Color.colorToHSV(Color.parseColor(text), hsv);
+                    typed = Color.parseColor(text);
                 } catch (IllegalArgumentException e) {
                     return;
                 }
+                if (typed == Color.HSVToColor(hsv)) return;
+                Color.colorToHSV(typed, hsv);
                 typing[0] = true;
                 changed.run();
                 typing[0] = false;
             }
         });
         changed.run();
-
-        AlertDialog dialog = new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(title)
-            .setView(content)
-            .setPositiveButton(android.R.string.ok, (shown, which) -> listener.onColor(Color.HSVToColor(hsv)))
-            .setNegativeButton(android.R.string.cancel, null)
-            .create();
-        dialog.setOnShowListener(shown -> {
-            int accent = Accent.current();
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(accent);
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(accent);
-        });
-        dialog.show();
+        dialog.view(content).main(German.text("Save"), () -> listener.onColor(Color.HSVToColor(hsv)))
+            .other(German.text("Cancel"), null).open();
     }
 
     private static final class Swatch extends View {
