@@ -51,6 +51,11 @@ public final class CoachSpeech {
         return out;
     }
 
+    /** How long the sound that is written but not yet played still takes, with some time for the phone's own buffers. */
+    static long leftMs(int written, int played, int rate) {
+        return rate <= 0 ? 0 : Math.min(3_000, Math.max(0, written - played) * 1000L / rate + 250);
+    }
+
     static String kind(String judgment) {
         return "blunder".equals(judgment) ? "ein Patzer" : "mistake".equals(judgment) ? "ein Fehler" : "eine Ungenauigkeit";
     }
