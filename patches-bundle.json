@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T08:24:17",
-  "description": "### Features\n\n* **Coach voice:** ten natural German voices (Supertonic 3) to choose from, each with a sample; replaces Piper\n\n### Bug Fixes\n\n* **Coach voice:** the coach's own voice never spoke, because sherpa-onnx 2 dropped what Piper voices need; the phone's voice stood in without a word. A failure is now shown with its reason",
-  "download_url": "https://github.com/Just-a0user/Lichess-Patches/releases/download/v1.22.0/ChessCoach-Patches-1.22.0.mpp",
+  "created_at": "2026-12-23T08:55:56",
+  "description": "### Features\n\n* **Diagnostics:** a new patch, off by default, for tracking down posts that end in \"Webpage not available\" and an empty Verification screen. It writes down which screens and web pages the app opens, with which link and error, and shows the report behind an app icon of its own that works without signing in. Names, mail addresses and values in links are left out; nothing is sent by itself",
+  "download_url": "https://github.com/Just-a0user/Lichess-Patches/releases/download/v1.23.0/ChessCoach-Patches-1.23.0.mpp",
   "signature_download_url": "",
-  "version": "1.22.0"
+  "version": "1.23.0"
 }
