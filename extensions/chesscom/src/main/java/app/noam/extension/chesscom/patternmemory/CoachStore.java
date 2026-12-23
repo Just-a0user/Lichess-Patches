@@ -272,7 +272,9 @@ public final class CoachStore {
     }
 
     private static String shared(String text) {
-        String known = MOVES.putIfAbsent(text, text);
+        // Map.putIfAbsent is not there before Android 7.
+        String known = MOVES.get(text);
+        if (known == null) MOVES.put(text, text);
         return known == null ? text : known;
     }
 }

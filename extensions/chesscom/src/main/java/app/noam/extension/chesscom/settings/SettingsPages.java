@@ -18,11 +18,13 @@ import android.widget.ProgressBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
@@ -54,6 +56,7 @@ import app.noam.extension.chesscom.stockfish.Analysis;
 import app.noam.extension.chesscom.stockfish.BridgeBenchmark;
 import app.noam.extension.chesscom.stockfish.BridgeDiscovery;
 import app.noam.extension.chesscom.stockfish.BridgeSettings;
+import app.noam.extension.chesscom.stockfish.EngineTest;
 import app.noam.extension.chesscom.stockfish.NetEngine;
 import app.noam.extension.chesscom.theme.Accent;
 
@@ -918,8 +921,7 @@ abstract class SettingsPages extends SettingsViews {
         add(count, pageRow("board", "Partien pro Analyse", CoachSettings.gameCount() + " neue Partien, die neuesten zuerst",
             () -> askNumber("Wie viele Partien pro Analyse?", CoachSettings.MIN_GAMES + " bis " + CoachSettings.MAX_GAMES,
                 CoachSettings.gameCount(), CoachSettings.MIN_GAMES, CoachSettings.MAX_GAMES, CoachSettings::setGameCount)));
-        list.addView(caption("Auf dem Handy dauert eine Partie etwa eine halbe Minute, der Computer ist viel schneller. Für alle "
-            + "Partien auf einmal nimm die Nacht-Analyse."));
+        list.addView(caption("Für alle Partien auf einmal nimm die Nacht-Analyse."));
 
         list.addView(header("Zeitkontrollen"));
         list.addView(timeClasses(), cardParams());
@@ -967,8 +969,7 @@ abstract class SettingsPages extends SettingsViews {
 
         list.addView(header("Tiefe"));
         list.addView(segments(labels(CoachSettings.DEPTHS, ""), CoachSettings.depthIndex(), CoachSettings::setDepthIndex), cardParams());
-        list.addView(caption("Tiefer ist genauer, aber langsamer. 12 reicht für die Muster; auf dem Handy dauert "
-            + "eine Partie dann etwa eine halbe Minute."));
+        list.addView(caption("Tiefer ist genauer, aber langsamer. 12 reicht für die Muster."));
 
         list.addView(header("Wie streng"));
         list.addView(segments(new String[]{"Streng", "Normal", "Locker"}, CoachSettings.sensitivityIndex(),
@@ -976,12 +977,74 @@ abstract class SettingsPages extends SettingsViews {
         list.addView(caption("Normal ist die Grenze, die Lichess für Ungenauigkeit, Fehler und Patzer benutzt. "
             + "Streng zählt mehr Züge, Locker weniger. Gilt für neu analysierte Partien."));
 
-        list.addView(header("Threads (Handy)"));
+        list.addView(header("Stockfish auf deinem Handy"));
+        EngineTest.Report tested = EngineTest.last();
+        LinearLayout test = card();
+        list.addView(test, cardParams());
+        add(test, actionRow("play", "Stockfish-Test", tested == null
+            ? "Misst etwa zehn Sekunden, wie viele Stockfish gleichzeitig auf deinem Handy am besten laufen. Auto richtet sich danach."
+            : tested.text(), this::testEngine));
+        if (tested != null) add(test, actionRow("restart", "Ergebnis vergessen", "Auto richtet sich wieder nach den Kernen.", () -> {
+            EngineTest.forget();
+            render();
+        }));
+
+        list.addView(header("Kerne (Handy)"));
         list.addView(segments(labels(CoachSettings.THREADS, ""), CoachSettings.threadsIndex(), CoachSettings::setThreadsIndex), cardParams());
+        list.addView(caption("Auf jedem Kern läuft ein eigenes Stockfish. Auto nimmt die schnellen Kerne und lässt einen für die App frei."));
         list.addView(header("Hash in MB (Handy)"));
         list.addView(segments(labels(CoachSettings.HASHES, ""), CoachSettings.hashIndex(), CoachSettings::setHashIndex), cardParams());
-        list.addView(caption("Auto richtet beides nach dem Handy aus. Für den Computer gelten die Werte unter "
+        list.addView(caption("Alle Stockfish teilen sich das. Auto passt es an die Tiefe an. Für den Computer gelten die Werte unter "
             + "Analyse auf deinem Computer."));
+    }
+
+    private void testEngine() {
+        String problem = EngineTest.problem();
+        if (problem != null) {
+            Utils.toast(problem);
+            return;
+        }
+        Activity owner = activity();
+        AtomicBoolean cancel = new AtomicBoolean();
+        CoachDialog wait = CoachDialog.loading(owner, "Stockfish-Test", "Stockfish startet …", "Abbrechen", () -> cancel.set(true));
+        if (wait == null) return;
+        Context app = owner.getApplicationContext();
+        new Thread(() -> {
+            String wrong = null;
+            boolean measured = false;
+            try {
+                measured = EngineTest.run(app, new EngineTest.Listener() {
+                    @Override
+                    public void step(int step, int steps, String text) {
+                        owner.runOnUiThread(() -> {
+                            wait.say(text);
+                            wait.fraction((step - 1f) / steps);
+                        });
+                    }
+
+                    @Override
+                    public boolean cancelled() {
+                        return cancel.get() || owner.isDestroyed();
+                    }
+                }) != null;
+            } catch (Throwable t) {
+                Utils.logError("The Stockfish test failed", t);
+                wrong = t instanceof IOException && t.getMessage() != null ? t.getMessage() : "Der Test hat nicht geklappt.";
+            }
+            String told = wrong;
+            boolean done = measured;
+            owner.runOnUiThread(() -> {
+                if (owner.isDestroyed()) return;
+                try {
+                    wait.dismiss();
+                } catch (RuntimeException ignored) {
+                    // The screen is gone already.
+                }
+                if (cancel.get()) return;
+                if (told != null) Utils.toast(told);
+                else if (done && alive()) render();
+            });
+        }, "coach-engine-test").start();
     }
 
     private void coachNight() {

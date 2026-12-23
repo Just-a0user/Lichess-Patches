@@ -21,6 +21,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import app.noam.extension.chesscom.Utils;
 
@@ -37,7 +41,27 @@ import app.noam.extension.chesscom.Utils;
 public class Engine {
     /** Loading the network embedded in the binary takes a few seconds on slow phones. */
     private static final int READY_TIMEOUT_MS = 30_000;
-    private static final int SEARCH_TIMEOUT_MS = 60_000;
+    /** After this a search ends with what it has; the longer one is for deep searches nobody watches. */
+    private static final int SEARCH_TIMEOUT_MS = 60_000, LONG_TIMEOUT_MS = 120_000;
+    /** How long it may take to answer a stop before the engine counts as hung. */
+    private static final int STOP_TIMEOUT_MS = 10_000;
+    /**
+     * Every engine gives way to the app, and one in the background to one somebody waits for. Both stay below
+     * Android's own background priority (10), which would also put them on a slower footing with the scheduler.
+     */
+    private static final int WATCHED_NICE = 4, BACKGROUND_NICE = 9;
+    private static final Pattern MOVE = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
+    /** Ends searches and engines that take too long; reading from an engine that hangs would wait forever. */
+    private static final ScheduledThreadPoolExecutor WATCHDOG = new ScheduledThreadPoolExecutor(1, runnable -> {
+        Thread thread = new Thread(runnable, "MorpheEngineWatch");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    static {
+        WATCHDOG.setRemoveOnCancelPolicy(true);
+    }
+
     /** Mates are scored as +/-(99 - moves) pawns so they stay ordered. */
     public static final float MATE_SCORE = 99f;
     /** Results while a search deepens are published from this depth on, at most this often. */
@@ -46,6 +70,11 @@ public class Engine {
 
     public interface Progress {
         void onProgress(Result partial);
+
+        /** False ends the search early; asked with every line the engine sends. */
+        default boolean wanted() {
+            return true;
+        }
     }
 
     public static final class Result {
@@ -64,9 +93,11 @@ public class Engine {
         public final List<String> secondPv;
         /** Every requested line's score in pawns from White's side, in line order. */
         public final float[] lineScores;
+        /** Positions looked at. */
+        public final long nodes;
 
         Result(List<String> moves, float score, int mate, int depth, boolean over, List<String> pv,
-               List<String> secondPv, float[] lineScores) {
+               List<String> secondPv, float[] lineScores, long nodes) {
             this.moves = moves;
             this.score = score;
             this.mate = mate;
@@ -75,6 +106,7 @@ public class Engine {
             this.pv = pv;
             this.secondPv = secondPv;
             this.lineScores = lineScores;
+            this.nodes = nodes;
         }
 
         public boolean valid() {
@@ -82,22 +114,31 @@ public class Engine {
         }
     }
 
-    private Process process;
-    private PrintWriter stdin;
+    private volatile Process process;
+    private volatile PrintWriter stdin;
     private BufferedReader stdout;
     private volatile boolean ready;
     private int multiPv = -1;
     /** Threads, and hash in MB; 0 sizes them for the phone. */
     private final int threads, hash;
+    private final boolean background;
+    /** How the engine on this phone was built ("armv8-dotprod, 64bit NEON_DOTPROD POPCNT"), once one has said so. */
+    private static volatile String build;
 
-    /** Sized for the phone: half the cores and a hash from its memory. */
+    /** Sized for the phone: one thread, and a hash from its memory. */
     public Engine() {
         this(0, 0);
     }
 
     public Engine(int threads, int hashMb) {
+        this(threads, hashMb, false);
+    }
+
+    /** {@code background}: nobody waits for it, so it gives way to everything else. */
+    public Engine(int threads, int hashMb, boolean background) {
         this.threads = threads;
         this.hash = hashMb;
+        this.background = background;
     }
 
     public boolean start(Context context) {
@@ -111,7 +152,7 @@ public class Engine {
         try {
             ProcessBuilder builder = new ProcessBuilder(binary.getAbsolutePath());
             builder.redirectErrorStream(true);
-            process = builder.start();
+            process = launch(builder);
             BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()), 1 << 16);
             PrintWriter writer = new PrintWriter(new OutputStreamWriter(process.getOutputStream()), true);
             return handshake(context, reader, writer);
@@ -119,6 +160,33 @@ public class Engine {
             Utils.logError("Stockfish did not start", e);
             return failed();
         }
+    }
+
+    /** A new process has the priority of the thread that starts it, so that is lowered for a moment. */
+    private Process launch(ProcessBuilder builder) throws IOException {
+        int before = 0;
+        boolean lowered = false;
+        try {
+            before = android.os.Process.getThreadPriority(android.os.Process.myTid());
+            android.os.Process.setThreadPriority(background ? BACKGROUND_NICE : WATCHED_NICE);
+            lowered = true;
+        } catch (RuntimeException e) {
+            Utils.logError("Stockfish keeps the app's priority", e);
+        }
+        try {
+            return builder.start();
+        } finally {
+            try {
+                if (lowered) android.os.Process.setThreadPriority(before);
+            } catch (RuntimeException ignored) {
+                // The thread stays a bit slower.
+            }
+        }
+    }
+
+    /** See {@link #build}; null before the first engine ran. */
+    public static String build() {
+        return build;
     }
 
     /**
@@ -130,12 +198,15 @@ public class Engine {
         stdout = reader;
         stdin = writer;
         multiPv = -1;
+        Future<?> hung = WATCHDOG.schedule(this::quit, READY_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         try {
             send("uci");
             if (!waitFor("uciok")) return failed();
             // Threads before Hash, as Stockfish asks.
             send("setoption name Threads value " + (threads > 0 ? threads : autoThreads(context)));
             send("setoption name Hash value " + (hash > 0 ? hash : autoHashMb(context)));
+            // Not UCI, but Stockfish says with it which of its builds the phone's processor got.
+            if (process != null && build == null) send("compiler");
             send("isready");
             if (!waitFor("readyok")) return failed();
             ready = true;
@@ -143,6 +214,8 @@ public class Engine {
         } catch (IOException e) {
             Utils.logError("Stockfish did not answer UCI", e);
             return failed();
+        } finally {
+            hung.cancel(false);
         }
     }
 
@@ -189,11 +262,6 @@ public class Engine {
         send("ucinewgame");
     }
 
-    /** Changes how many cores the engine uses; only between searches. */
-    public void setThreads(int count) {
-        send("setoption name Threads value " + Math.max(1, count));
-    }
-
     /** Plays like a player of this rating (Stockfish's lowest is 1320); 0 is full strength again. */
     public void setStrength(int elo) {
         send("setoption name UCI_LimitStrength value " + (elo > 0));
@@ -203,6 +271,8 @@ public class Engine {
     /** Searches to the depth and until the node budget is spent, each only when above 0. */
     private Result search(String position, boolean whiteToMove, int depth, long nodes, int lines, Progress progress) {
         if (!ready()) return empty();
+        boolean deep = progress == null && (depth > 16 || depth == 0 && nodes > 2_000_000);
+        Limit limit = new Limit(deep ? LONG_TIMEOUT_MS : SEARCH_TIMEOUT_MS);
         try {
             while (stdout.ready()) {
                 if (stdout.readLine() == null) break;
@@ -217,6 +287,40 @@ public class Engine {
         } catch (IOException e) {
             ready = false;
             return empty();
+        } finally {
+            limit.cancel();
+        }
+    }
+
+    /** Asks a search that takes too long to stop, and ends the engine when it does not even do that. */
+    private final class Limit implements Runnable {
+        private Future<?> next;
+        private boolean asked, cancelled;
+
+        Limit(long delayMs) {
+            schedule(delayMs);
+        }
+
+        private synchronized void schedule(long delayMs) {
+            next = WATCHDOG.schedule(this, delayMs, TimeUnit.MILLISECONDS);
+        }
+
+        @Override
+        public synchronized void run() {
+            if (cancelled) return;
+            if (asked) {
+                Utils.log("Stockfish hangs and is ended");
+                quit();
+                return;
+            }
+            asked = true;
+            stopSearch();
+            schedule(STOP_TIMEOUT_MS);
+        }
+
+        synchronized void cancel() {
+            cancelled = true;
+            next.cancel(false);
         }
     }
 
@@ -234,7 +338,10 @@ public class Engine {
         }
         Process current = process;
         process = null;
-        if (current != null) current.destroy();
+        if (current != null) {
+            if (Build.VERSION.SDK_INT >= 26) current.destroyForcibly();
+            else current.destroy();
+        }
         closeTransport();
     }
 
@@ -250,27 +357,25 @@ public class Engine {
         int mate = 0, reached = 0, reported = 0;
         boolean over = false, stopSent = false;
         String bestmove = null;
-        long deadline = System.currentTimeMillis() + SEARCH_TIMEOUT_MS, lastReport = 0;
+        long nodes = 0, lastReport = 0;
 
         while (true) {
-            if (System.currentTimeMillis() > deadline) {
-                if (stopSent) {
-                    quit();
-                    break;
-                }
-                send("stop");
-                stopSent = true;
-                deadline = System.currentTimeMillis() + READY_TIMEOUT_MS;
-            }
             String line = stdout.readLine();
             if (line == null) {
                 ready = false;
                 break;
             }
+            // A search nobody wants any more ends here, also when the stop came before it had begun.
+            if (!stopSent && progress != null && !progress.wanted()) {
+                stopSearch();
+                stopSent = true;
+            }
             if (line.startsWith("bestmove")) {
-                String[] parts = line.split(" ");
-                if (parts.length > 1 && !"(none)".equals(parts[1])) bestmove = parts[1];
-                else over = true;
+                String[] parts = line.trim().split(" +");
+                if (parts.length > 1 && isMove(parts[1])) bestmove = parts[1];
+                else if (parts.length > 1 && parts[1].equals("(none)")) over = true;
+                // Anything else is no answer: without a move the result is not valid.
+                else return empty();
                 break;
             }
             if (!line.startsWith("info ") || line.startsWith("info string") || !line.contains(" score ")) continue;
@@ -293,6 +398,9 @@ public class Engine {
                             scored = true;
                             i += 2;
                         }
+                        break;
+                    case "nodes":
+                        if (i + 1 < t.length) nodes = Math.max(nodes, count(t[++i]));
                         break;
                     case "lowerbound":
                     case "upperbound":
@@ -323,7 +431,7 @@ public class Engine {
             }
             scores[index] = score;
             if (!bound) exact[index] = true;
-            if (pvStart > 0 && pvStart < t.length) {
+            if (pvStart > 0 && pvStart < t.length && isMove(t[pvStart])) {
                 firstMoves[index] = t[pvStart];
                 if (!bound) {
                     List<String> fullLine = new ArrayList<>(t.length - pvStart);
@@ -342,15 +450,17 @@ public class Engine {
                 if (now - lastReport >= PROGRESS_INTERVAL_MS) {
                     reported = depth;
                     lastReport = now;
-                    progress.onProgress(result(firstMoves, scores, mate, depth, false, null, pvs));
+                    progress.onProgress(result(firstMoves, scores, mate, depth, false, null, pvs, nodes));
                 }
             }
         }
-        return result(firstMoves, scores, mate, reached, over, bestmove, pvs);
+        // An engine that died did not finish: what it had said so far is not a result.
+        if (!over && bestmove == null) return empty();
+        return result(firstMoves, scores, mate, reached, over, bestmove, pvs, nodes);
     }
 
     private static Result result(String[] firstMoves, float[] scores, int mate, int depth, boolean over,
-                                  String bestmove, List<String>[] pvs) {
+                                  String bestmove, List<String>[] pvs, long nodes) {
         String[] moves = firstMoves.clone();
         if (bestmove != null) moves[0] = bestmove;
         List<String> list = new ArrayList<>();
@@ -361,19 +471,20 @@ public class Engine {
         List<String> pv = pvs.length > 0 && pvs[0] != null ? pvs[0]
             : list.isEmpty() ? new ArrayList<>() : new ArrayList<>(Collections.singletonList(list.get(0)));
         List<String> secondPv = pvs.length > 1 && pvs[1] != null ? pvs[1] : new ArrayList<>();
-        return new Result(list, scores[0], mate, depth, finished, pv, secondPv, scores.clone());
+        return new Result(list, scores[0], mate, depth, finished, pv, secondPv, scores.clone(), nodes);
     }
 
     private static Result empty() {
-        return new Result(new ArrayList<>(), 0f, 0, 0, false, new ArrayList<>(), new ArrayList<>(), new float[0]);
+        return new Result(new ArrayList<>(), 0f, 0, 0, false, new ArrayList<>(), new ArrayList<>(), new float[0], 0);
     }
 
     /**
-     * Threads when the settings say Auto: half the phone's cores, so the phone stays cool and
-     * smooth. A review on the computer has your computer's cores to spend instead.
+     * Threads when the settings say Auto: one on the phone, where every search goes to a set depth and more
+     * threads only make it later and hotter (see {@link EngineSetup}). A review on the computer has a node budget
+     * and your computer's cores to spend on it.
      */
     protected int autoThreads(Context context) {
-        return Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
+        return 1;
     }
 
     /** The transposition table when the settings say Auto: the phone's own memory. */
@@ -383,16 +494,25 @@ public class Engine {
 
     /** The transposition table, sized from the phone's memory. */
     private static int hashMb(Context context) {
-        long totalMb = 0;
-        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-        if (manager != null) {
-            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-            manager.getMemoryInfo(info);
-            totalMb = info.totalMem / (1024L * 1024L);
-        }
+        long totalMb = memory(context).totalMem >> 20;
         if (totalMb >= 7_000) return 256;
         if (totalMb >= 3_000) return 128;
         return 32;
+    }
+
+    /** All zero when Android does not say. */
+    private static ActivityManager.MemoryInfo memory(Context context) {
+        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (manager != null) manager.getMemoryInfo(info);
+        return info;
+    }
+
+    /** Engines side by side that fit into this phone's memory now; see {@link EngineSetup#plan}. */
+    public static EngineSetup sideBySide(Context context, int engines, int hashMb, int depth) {
+        ActivityManager.MemoryInfo info = memory(context);
+        return EngineSetup.plan(engines, hashMb, depth, info.totalMem >> 20, info.availMem >> 20, info.threshold >> 20,
+            info.lowMemory);
     }
 
     private boolean failed() {
@@ -406,13 +526,34 @@ public class Engine {
     }
 
     private boolean waitFor(String token) throws IOException {
-        long deadline = System.currentTimeMillis() + READY_TIMEOUT_MS;
-        while (System.currentTimeMillis() < deadline) {
+        String architecture = null;
+        while (true) {
             String line = stdout.readLine();
             if (line == null) return false;
+            if (line.startsWith("Compilation architecture")) architecture = after(line);
+            else if (line.startsWith("Compilation settings") && build == null) {
+                build = architecture == null ? after(line) : architecture + ", " + after(line);
+                Utils.log("Stockfish on this phone: " + build);
+            }
             if (line.startsWith(token)) return true;
         }
-        return false;
+    }
+
+    private static String after(String line) {
+        return line.substring(line.indexOf(':') + 1).trim();
+    }
+
+    /** "e2e4" or "e7e8q". */
+    private static boolean isMove(String text) {
+        return MOVE.matcher(text).matches();
+    }
+
+    private static long count(String text) {
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private static int number(String text) {

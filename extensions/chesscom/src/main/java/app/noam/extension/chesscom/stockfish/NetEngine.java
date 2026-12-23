@@ -34,9 +34,23 @@ public final class NetEngine extends Engine {
     /** The computer's cores, from the bridge's greeting: what Auto threads and hash are sized for. */
     private int hostCores = UNKNOWN_CORES;
 
+    /** Whether it looks around the network when the computer is at none of the known addresses. */
+    private final boolean scans;
+
     /** Sized for the computer: its threads and hash from the settings, or its own when none are set. */
     public NetEngine() {
-        super(BridgeSettings.threads(), BridgeSettings.hashMb());
+        this(BridgeSettings.threads(), BridgeSettings.hashMb(), true);
+    }
+
+    /** One of several side by side on the computer; the bridge starts a Stockfish for every connection. */
+    public NetEngine(int threads, int hashMb, boolean scans) {
+        super(threads, hashMb);
+        this.scans = scans;
+    }
+
+    /** The computer's cores, known once connected. */
+    public int cores() {
+        return hostCores;
     }
 
     @Override
@@ -50,7 +64,7 @@ public final class NetEngine extends Engine {
         for (String candidate : BridgeSettings.candidates()) {
             if (connect(context, candidate)) return true;
         }
-        if (!GameReview.networkScan() || !BridgeSettings.autoScan()) return false;
+        if (!scans || !GameReview.networkScan() || !BridgeSettings.autoScan()) return false;
         // Nothing answered at any known address. The computer may have moved on this network, so
         // sweep it once and use the first bridge that says hello.
         Utils.log("Computer Stockfish: nothing answered at the set or saved addresses, looking around");

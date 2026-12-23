@@ -121,6 +121,7 @@ public final class AfterGame {
         CoachAnalyzer.Plan plan = new CoachAnalyzer.Plan();
         // The app is in use meanwhile, so the phone keeps some of its power.
         if (plan.threads == 0) plan.threads = 2;
+        plan.background = true;
         CoachAnalyzer.analyse(context, Collections.singletonList(raw), plan, new CoachAnalyzer.Listener() {
             @Override
             public void progress(int game, int games, int ply, int plies) {}
