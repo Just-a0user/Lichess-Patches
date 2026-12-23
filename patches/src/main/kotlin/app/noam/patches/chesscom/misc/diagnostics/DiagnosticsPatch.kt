@@ -132,7 +132,7 @@ val diagnosticsPatch = bytecodePatch(
     }
 }
 
-private fun Method.signature() = "$name(${parameterTypes.joinToString("")})$returnType"
+internal fun Method.signature() = "$name(${parameterTypes.joinToString("")})$returnType"
 
 /** The extension's method for a call worth watching, or null. */
 private fun BytecodePatchContext.watched(instruction: Instruction, owner: String): String? {
@@ -162,7 +162,7 @@ private fun BytecodePatchContext.isWebView(type: String): Boolean {
 }
 
 /** The same registers, handed to a static method. */
-private fun Instruction.asStatic() = when (this) {
+internal fun Instruction.asStatic() = when (this) {
     is RegisterRangeInstruction -> "invoke-static/range { v$startRegister .. v${startRegister + registerCount - 1} }"
     is FiveRegisterInstruction ->
         listOf(registerC, registerD, registerE, registerF, registerG).take(registerCount)

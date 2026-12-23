@@ -1,3 +1,9 @@
+# [1.23.1](https://github.com/Just-a0user/Lichess-Patches/compare/v1.23.0...v1.23.1) (2026-12-23)
+
+### Bug Fixes
+
+* **Fix posts from notifications:** a member's post opened from the notifications no longer ends in "Webpage not available" (`file:///member/…`). The app leaves the host out of the link; a new patch, on by default, adds it
+
 # [1.23.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.22.0...v1.23.0) (2026-12-23)
 
 ### Features
