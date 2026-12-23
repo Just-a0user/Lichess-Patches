@@ -530,6 +530,15 @@ public final class CoachSettings {
         putInt("coach_rival", clamp(index, RIVALS.length));
     }
 
+    /** Whether the overnight analysis is offered; it still only starts by hand. */
+    public static boolean nightOn() {
+        return bool("coach_night_on", true);
+    }
+
+    public static void setNightOn(boolean on) {
+        putBool("coach_night_on", on);
+    }
+
     /** The report's options, from these settings. */
     public static PatternMiner.Options options() {
         PatternMiner.Options options = new PatternMiner.Options();

@@ -6,6 +6,8 @@ import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -20,6 +22,8 @@ import android.view.WindowManager;
 public abstract class OverlayDialog extends Dialog {
     private final Activity owner;
     private Application.ActivityLifecycleCallbacks lifecycle;
+    /** Whether the cleanup of this showing has run; dismissing twice must not run it twice. */
+    private boolean cleaned;
 
     protected OverlayDialog(Activity owner) {
         super(owner);
@@ -32,8 +36,13 @@ public abstract class OverlayDialog extends Dialog {
         this.owner = owner;
     }
 
-    /** Fills the screen with the view and shows the dialog. */
+    /** Fills the screen with the view and shows the dialog; nothing happens when the activity is on its way out. */
     protected void showFullScreen(View content) {
+        cleaned = false;
+        if (owner.isFinishing() || owner.isDestroyed()) {
+            dismiss();
+            return;
+        }
         Window window = getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -43,8 +52,14 @@ public abstract class OverlayDialog extends Dialog {
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
         setContentView(content);
-        watchOwner();
-        show();
+        try {
+            show();
+            watchOwner();
+        } catch (WindowManager.BadTokenException e) {
+            // The activity went away between the check and the window.
+            Utils.logError("Could not show a screen", e);
+            dismiss();
+        }
     }
 
     /** Dismisses the dialog when the activity it is shown over goes away. */
@@ -57,19 +72,31 @@ public abstract class OverlayDialog extends Dialog {
             @Override public void onActivityStopped(Activity activity) {}
             @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
             @Override public void onActivityDestroyed(Activity activity) {
-                if (activity == owner) dismiss();
+                if (activity == owner) ownerGone();
             }
         };
         owner.getApplication().registerActivityLifecycleCallbacks(lifecycle);
     }
 
+    /** The activity below is destroyed, also when the phone is turned. */
+    protected void ownerGone() {
+        dismiss();
+    }
+
     @Override
     public void dismiss() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(this::dismiss);
+            return;
+        }
         if (lifecycle != null) {
             owner.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
             lifecycle = null;
         }
-        onDismissed();
+        if (!cleaned) {
+            cleaned = true;
+            onDismissed();
+        }
         if (!isShowing()) return;
         try {
             super.dismiss();

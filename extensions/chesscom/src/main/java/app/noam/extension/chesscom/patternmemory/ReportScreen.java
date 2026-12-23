@@ -8,7 +8,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.settings.MorpheSettingsActivity;
 
 /** The coach's report: what to do today on top, then tabs to practise, to see how it goes, and for the games. */
 final class ReportScreen extends CoachUi {
@@ -35,6 +37,7 @@ final class ReportScreen extends CoachUi {
     static void show(Activity activity, PatternMiner.Report report, List<CoachGame> games, String note, Runnable analyse) {
         ReportScreen screen = new ReportScreen(activity, report, games, note, analyse);
         LinearLayout root = screen.page("Coach");
+        screen.action("settings", "Einstellungen", () -> MorpheSettingsActivity.show(activity, Features.PAGE_PATTERN_MEMORY));
         screen.fill();
         screen.showFullScreen(root);
     }
@@ -46,10 +49,10 @@ final class ReportScreen extends CoachUi {
         int due = repetition.dueCount(report.puzzles, today);
         List<Puzzle> practice = repetition.today(report.puzzles, CoachSettings.donePuzzles(), today, CoachSettings.puzzleCount());
 
-        if (note != null) row(card(), "Hinweis", note, null);
+        if (note != null) row(card(), "info", "Hinweis", note, null);
         // What to do today; everything else is in the tabs.
         DayPlan plan = Practice.today();
-        row(card(), "Tagesplan", (plan.finishedToday() ? "Heute geschafft" : "Etwa 10 Minuten für heute")
+        row(card(), plan.finishedToday() ? "done" : plan.streak() > 0 ? "flame" : "calendar", "Tagesplan", (plan.finishedToday() ? "Heute geschafft" : "Etwa 10 Minuten für heute")
             + (plan.streak() > 0 ? " · " + plan.streak() + (plan.streak() == 1 ? " Tag" : " Tage in Folge") : ""),
             () -> DayScreen.show(activity, report, games, threats, this::fill));
         if (practice.isEmpty()) {
@@ -70,32 +73,32 @@ final class ReportScreen extends CoachUi {
 
     private void train() {
         LinearLayout tactics = card();
-        row(tactics, "Rate den Zug", "Die wichtigsten Stellen deiner letzten Partien", this::guess);
+        row(tactics, "question", "Rate den Zug", "Die wichtigsten Stellen deiner letzten Partien", this::guess);
         divider(tactics);
-        row(tactics, "Matt-Training", report.mates.isEmpty() ? "Noch kein verpasstes Matt gefunden" : count(report.mates,
+        row(tactics, "king", "Matt-Training", report.mates.isEmpty() ? "Noch kein verpasstes Matt gefunden" : count(report.mates,
             "verpasstes Matt", "verpasste Matts") + " in 1 oder 2 Zügen", report.mates.isEmpty() ? null
             : () -> practise(open(report.mates)));
         divider(tactics);
-        row(tactics, "Ist alles gedeckt?", "Finde deine ungedeckten Figuren", () -> LooseScreen.show(activity, games, report.user));
+        row(tactics, "shield", "Ist alles gedeckt?", "Finde deine ungedeckten Figuren", () -> LooseScreen.show(activity, games, report.user));
         divider(tactics);
-        row(tactics, "Was droht der Gegner?", threats.isEmpty() ? "Noch keine Stellungen" : count(threats, "Stellung",
+        row(tactics, "eye", "Was droht der Gegner?", threats.isEmpty() ? "Noch keine Stellungen" : count(threats, "Stellung",
             "Stellungen") + " aus deinen Partien", threats.isEmpty() ? null : () -> practise(open(threats)));
         divider(tactics);
-        row(tactics, "Alle Fehler-Puzzles", "Als Raster mit kleinen Brettern", () -> PuzzleGridScreen.show(activity, report,
+        row(tactics, "puzzle", "Alle Fehler-Puzzles", "Als Raster mit kleinen Brettern", () -> PuzzleGridScreen.show(activity, report,
             null, () -> { }));
 
         header("Gegen Stockfish");
         LinearLayout play = card();
-        row(play, "Einfache Endspiele", "Matt mit Dame oder Turm, Bauernendspiele", () -> InsightScreen.endgames(activity));
+        row(play, "flag", "Einfache Endspiele", "Matt mit Dame oder Turm, Bauernendspiele", () -> InsightScreen.endgames(activity));
         divider(play);
-        row(play, "Gewonnene Stellungen zu Ende spielen", chances.size() + (chances.size() == 1 ? " Partie" : " Partien")
+        row(play, "swords", "Gewonnene Stellungen zu Ende spielen", chances.size() + (chances.size() == 1 ? " Partie" : " Partien")
             + ", in denen du vorne warst", () -> InsightScreen.won(activity, chances));
 
         header("Eröffnungen");
         LinearLayout openings = card();
-        row(openings, "Mit Weiß", "Zug für Zug, wie in deinen Partien", () -> opening(games, true));
+        row(openings, "book", "Mit Weiß", "Zug für Zug, wie in deinen Partien", () -> opening(games, true));
         divider(openings);
-        row(openings, "Mit Schwarz", "Zug für Zug, wie in deinen Partien", () -> opening(games, false));
+        row(openings, "book", "Mit Schwarz", "Zug für Zug, wie in deinen Partien", () -> opening(games, false));
     }
 
     private static String count(List<Puzzle> puzzles, String one, String many) {
@@ -106,16 +109,16 @@ final class ReportScreen extends CoachUi {
         LinearLayout insights = card();
         Badges badges = BadgesScreen.count(games);
         Badges.Badge next = badges.next();
-        row(insights, "Abzeichen", badges.done() + " von " + badges.total() + (next == null ? "" : " · als Nächstes: "
+        row(insights, "cup", "Abzeichen", badges.done() + " von " + badges.total() + (next == null ? "" : " · als Nächstes: "
             + next.title), () -> BadgesScreen.show(activity, games));
         divider(insights);
-        row(insights, "Fortschritt", "Fehler und Genauigkeit Woche für Woche", () -> InsightScreen.progress(activity, games,
+        row(insights, "trend", "Fortschritt", "Fehler und Genauigkeit Woche für Woche", () -> InsightScreen.progress(activity, games,
             report.user));
         divider(insights);
-        row(insights, "Wochenbericht", "Was besser wurde, was schlechter, und ein Ziel", () -> InsightScreen.week(activity,
+        row(insights, "chart", "Wochenbericht", "Was besser wurde, was schlechter, und ein Ziel", () -> InsightScreen.week(activity,
             games, report.user));
         divider(insights);
-        row(insights, "Gegner-Muster", "Gegen was und wann du am meisten verlierst", () -> InsightScreen.habits(activity,
+        row(insights, "target", "Gegner-Muster", "Gegen was und wann du am meisten verlierst", () -> InsightScreen.habits(activity,
             games, report.user));
 
         if (!report.patterns.isEmpty()) {
@@ -134,7 +137,7 @@ final class ReportScreen extends CoachUi {
         }
 
         header("Deine Bedenkzeit");
-        row(card(), report.time.empty() ? "Noch keine Uhrzeiten" : report.time.games + " Partien mit Uhr",
+        row(card(), "timer", report.time.empty() ? "Noch keine Uhrzeiten" : report.time.games + " Partien mit Uhr",
             report.time.empty() ? "Die Zeiten kommen mit der nächsten Analyse dazu." : report.time.describe(), null);
 
         if (!report.openings.isEmpty()) {
@@ -159,20 +162,22 @@ final class ReportScreen extends CoachUi {
         LinearLayout list = card();
         CoachGame last = newest(null);
         if (last != null) {
-            row(list, "Fazit der letzten Partie", "Gegen " + Recap.of(last, report.user).opponent, () -> RecapScreen.show(activity, last));
+            row(list, "star", "Fazit der letzten Partie", "Gegen " + Recap.of(last, report.user).opponent, () -> RecapScreen.show(activity, last));
             divider(list);
         }
-        row(list, "Deine Partien", "Fazit, Genauigkeit und jeder Fehler erklärt", () -> GamesScreen.show(activity, games));
-        row(card(), report.user, String.format(Locale.GERMAN, "%d Partien, %d Züge, %d Fehler", report.games, report.moves,
+        row(list, "history", "Deine Partien", "Fazit, Genauigkeit und jeder Fehler erklärt", () -> GamesScreen.show(activity, games));
+        row(card(), "person", report.user, String.format(Locale.GERMAN, "%d Partien, %d Züge, %d Fehler", report.games, report.moves,
             report.mistakes) + (report.slips == 0 ? "" : ", davon " + report.slips + " einmalige ausgeblendet"), null);
 
         header("Analyse");
         LinearLayout actions = card();
-        row(actions, "Jetzt analysieren", CoachSettings.gameCount() + " neue Partien, Tiefe " + CoachSettings.depth(), () -> {
+        row(actions, "play", "Jetzt analysieren", CoachSettings.gameCount() + " neue Partien, Tiefe " + CoachSettings.depth(), () -> {
             dismiss();
             analyse.run();
         });
-        row(actions, "Nacht-Analyse", Overnight.isRunning() ? Overnight.status
+        if (!CoachSettings.nightOn() && !Overnight.isRunning()) return;
+        divider(actions);
+        row(actions, "night", "Nacht-Analyse", Overnight.isRunning() ? Overnight.status
             : "Viele Partien, tiefer, mit der ganzen Power des Handys", () -> Overnight.open(activity));
     }
 
