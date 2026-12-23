@@ -54,7 +54,7 @@ public final class VoiceCheck {
         check(wrong, wrong.equals("Das war es nicht. Der beste Zug war Springer f3. In deiner Partie hast du hier a3 gespielt. "
             + "Das war ein Fehler. Dame schlägt f7 Matt setzt matt."));
         check(right, right.startsWith("Richtig. In deiner Partie"));
-        puzzle.mate = 2;
+        puzzle.mate = 1;
         check("a mate puzzle speaks of no game", CoachSpeech.afterPuzzle(puzzle, true).equals("Richtig. Dame schlägt f7 Matt setzt matt."));
         puzzle.mate = 0;
         puzzle.threat = true;
@@ -83,6 +83,7 @@ public final class VoiceCheck {
     }
 
     static final class Shuffled {
+        static final int UNPRINTED = 9;
         final int A = 3;
         final int b = 2;
         final int aa = 4;

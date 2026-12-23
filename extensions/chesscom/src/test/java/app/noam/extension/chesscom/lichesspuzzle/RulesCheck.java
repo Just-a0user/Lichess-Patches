@@ -29,11 +29,13 @@ public final class RulesCheck {
     private static int failures;
 
     public static void main(String[] args) {
-        games();
-        firstTwoMoves();
         sans();
+        castling();
+        material();
         broken();
         rating();
+        firstTwoMoves();
+        games();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
@@ -163,10 +165,47 @@ public final class RulesCheck {
         check(name + ": " + san + " -> " + got, got.equals(uci == null ? Collections.emptyList() : Collections.singletonList(uci)));
     }
 
+    private static void castling() {
+        String home = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", short1 = "1. O-O", long1 = "1. O-O-O";
+        check("both sides, both ways", "1. O-O O-O-O".equals(San.movetext(home, "e1g1 e8c8")) && "1. O-O-O O-O".equals(San.movetext(home, "e1c1 e8g8")));
+        check("not over the rook's file", San.movetext(home, "e1g1 e8g8") == null && San.movetext(home, "e1c1 e8c8") == null);
+        for (String away : new String[]{"e1f1 a8b8 f1e1 b8a8", "e1d1 e8d8 d1e1 d8e8"}) {
+            check("the king was away: " + away, San.movetext(home, away) != null && San.movetext(home, away + " e1g1") == null
+                && San.movetext(home, away + " e1c1") == null);
+        }
+        check("the rook on h1 was away", San.movetext(home, "h1g1 a8b8 g1h1 b8a8 e1g1") == null
+            && San.movetext(home, "h1g1 a8b8 g1h1 b8a8 e1c1") != null);
+        check("the rook on a1 was away", San.movetext(home, "a1b1 h8g8 b1a1 g8h8 e1c1") == null
+            && San.movetext(home, "a1b1 h8g8 b1a1 g8h8 e1g1") != null);
+        check("black's king was away", San.movetext(home, "a1b1 e8f8 b1a1 f8e8 a1b1 e8g8") == null);
+        check("black's rooks were away", San.movetext(home, "a1b1 h8g8 b1a1 g8h8 a1b1 e8g8") == null
+            && San.movetext(home, "a1b1 a8b8 b1a1 b8a8 h1g1 e8c8") == null);
+        check("a rook taken at home", San.movetext(home, "h1h8 e8e7 h8a8 e7e6 a8h8 e6e5 h8h1") != null
+            && San.movetext(home, "h1h8 e8d7 h8h1 d7e8 a1b1 e8g8") == null);
+        check("no rights, no castling", San.movetext("4k3/8/8/8/8/8/8/R3K2R w", "e1g1") == null
+            && short1.equals(San.movetext("4k3/8/8/8/8/8/8/R3K2R w K", "e1g1")) && long1.equals(San.movetext("4k3/8/8/8/8/8/8/R3K2R w Q", "e1c1")));
+        check("b1 may be attacked, not d1", San.movetext("1r2k3/8/8/8/8/8/8/R3K3 w Q - 0 1", "e1c1") != null
+            && San.movetext("3rk3/8/8/8/8/8/8/R3K3 w Q - 0 1", "e1c1") == null);
+    }
+
+    /** Who can still mate, as python-chess and Lichess have it. */
+    private static void material() {
+        String[][] positions = {{"4k3/8/8/8/8/8/8/4K3", "0"}, {"4k3/8/8/8/8/8/8/3NK3", "0"}, {"4k3/8/8/8/8/8/8/3BK3", "0"},
+            {"4k3/8/8/8/8/8/8/2NNK3", ""}, {"3nk3/8/8/8/8/8/8/3NK3", ""}, {"3qk3/8/8/8/8/8/8/3NK3", ""}, {"3bk3/8/8/8/8/8/8/3NK3", ""},
+            {"2b1k3/8/8/8/8/8/8/3BK3", "0"}, {"3bk3/8/8/8/8/8/8/3BK3", ""}, {"4k3/8/8/8/8/8/8/1B1BK3", "0"}, {"4k3/8/8/8/8/8/8/2BBK3", ""},
+            {"4k3/8/8/8/8/8/B7/3BK3", "0"}, {"4k3/8/8/8/8/8/3B4/2B1K3", "0"}, {"4k3/8/8/8/8/8/2B5/2B1K3", ""}, {"4k3/p7/8/8/8/8/8/3BK3", ""}, {"3nk3/8/8/8/8/8/8/3BK3", ""},
+            {"4k3/8/8/8/8/8/8/3RK3", ""}, {"4k3/8/8/8/8/8/P7/4K3", ""}, {"3qk3/8/8/8/8/8/8/3BK3", ""}, {"4k3/8/8/8/8/8/8/NB2K3", ""}};
+        for (String[] position : positions) {
+            check("mating material " + position[0], San.insufficientMaterial(position[0] + " w - - 0 1") == position[1].equals("0")
+                && San.insufficientMaterial(position[0] + " b - - 0 1") == position[1].equals("0"));
+        }
+    }
+
     private static void broken() {
         for (String fen : new String[]{"", " ", "8/8", "9/8/8/8/8/8/8/8 w - - 0 1", "xxxxxxxxx/8/8/8/8/8/8/8 w", "8/8/8/8/8/8/8/8 w - - 0 x"}) {
             check("broken position \"" + fen + "\"", San.movetext(fen, "e2e4") == null && San.uci(fen, Arrays.asList("e4")).isEmpty()
-                && San.legal(fen).isEmpty() && !San.checkmate(fen));
+                && San.legal(fen).isEmpty() && !San.checkmate(fen)
+                && !San.stalemate(fen) && !San.insufficientMaterial(fen));
         }
         for (String move : new String[]{"", "e2", "e2e5", "z9z9", "e7e5", "e4e5", "e2e4 e2e4"}) {
             check("not legal: \"" + move + "\"", San.movetext(FenReplay.START, move) == null);

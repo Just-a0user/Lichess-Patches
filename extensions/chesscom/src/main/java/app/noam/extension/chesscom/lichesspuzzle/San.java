@@ -26,14 +26,6 @@ public final class San {
     private int enPassant = -1;
     private int fullMove;
 
-    private San(San other) {
-        System.arraycopy(other.board, 0, board, 0, 64);
-        whiteToMove = other.whiteToMove;
-        castling = other.castling;
-        enPassant = other.enPassant;
-        fullMove = other.fullMove;
-    }
-
     private San(String fen) {
         String[] fields = fen.trim().split(" +");
         String[] ranks = fields[0].split("/");

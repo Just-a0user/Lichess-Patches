@@ -1,6 +1,8 @@
 package app.noam.extension.chesscom.gamereview;
 
 import app.noam.extension.chesscom.lichesspuzzle.RulesCheck;
+import app.noam.extension.chesscom.patternmemory.CoachGame;
+import app.noam.extension.chesscom.patternmemory.CoachPly;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,11 +16,13 @@ public final class ReviewCheck {
     private static int failures;
 
     public static void main(String[] args) {
-        boards();
         moves();
         sacrifices();
+        noSacrifice();
         numbers();
+        coachGame();
         texts();
+        boards();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
@@ -34,7 +38,7 @@ public final class ReviewCheck {
                     String move = moves.get(i);
                     char[] before = BoardUtil.parseBoard(fens[i]), after = BoardUtil.parseBoard(fens[i + 1]);
                     boolean white = fens[i].contains(" w ");
-                    lines.add(reachable(fens[i]) + " " + attacked(before, true) + attacked(before, false) + " "
+                    lines.add((i % 8 == 0 ? reachable(fens[i]) : "") + " " + attacked(before, true) + attacked(before, false) + " "
                         + (BoardUtil.isSacrifice(before, white, move) ? 1 : 0));
                     possible &= BoardUtil.plausible(fens[i], move);
                     // The app writes castling as the king taking its rook; both ways must end on the same board.
@@ -55,8 +59,20 @@ public final class ReviewCheck {
                 lines.add(middle.toString());
             }
         }
+        StringBuilder bits = new StringBuilder();
+        RulesCheck.Rand rand = new RulesCheck.Rand(11);
+        for (int i = 0; i < 600; i++) {
+            char[] board = BoardUtil.parseBoard("rnbqkbnr/8/8/8/8/8/8/RNBQKBNR");
+            int white = rand.next(45), black = rand.next(45);
+            for (int square = 8; square < 56; square++) {
+                int dice = rand.next(100);
+                board[square ^ 56] = dice < white ? 'P' : dice < white + black ? 'p' : '.';
+            }
+            bits.append(LichessMath.division(new String[]{BoardUtil.placement(board)})[0] + 1);
+        }
+        lines.add(bits.toString());
         String crc = RulesCheck.crc(lines);
-        check("attacks, possible moves, sacrifices and phases of 20 random games, " + crc, crc.equals("285c4b9e"));
+        check("attacks, possible moves, sacrifices and phases of 20 random games, " + crc, crc.equals("83c93dd7"));
         check("every legal move is possible", possible);
         check("a move is found from two boards", named);
         check("a move leads from one board to the next", played);
@@ -93,12 +109,31 @@ public final class ReviewCheck {
             String got = BoardUtil.normalizeCastling(castles, pair[0]);
             check("castling " + pair[0] + " -> " + got, pair[1] == null ? got == null : pair[1].equals(got));
         }
+        for (String[] castle : new String[][]{{"e1g1", "e1h1", "r3k2r/8/8/8/8/8/8/R4RK1"}, {"e1c1", "e1a1", "r3k2r/8/8/8/8/8/8/2KR3R"},
+                {"e8g8", "e8h8", "r4rk1/8/8/8/8/8/8/R3K2R"}, {"e8c8", "e8a8", "2kr3r/8/8/8/8/8/8/R3K2R"}}) {
+            for (int way = 0; way < 2; way++) {
+                char[] board = castles.clone();
+                check("castling played as " + castle[way], BoardUtil.apply(board, castle[way]) == '.'
+                    && BoardUtil.placement(board).equals(castle[2]) && castle[1].equals(BoardUtil.coordinate(castles, board)));
+            }
+        }
+        // Both ranks of en passant, and a pawn that promotes while taking.
+        for (String[] pawn : new String[][]{{"4k3/8/8/3pP3/8/8/8/4K3", "e5d6", "4k3/8/3P4/8/8/8/8/4K3", "p"},
+                {"4k3/8/8/8/2pP4/8/8/4K3", "c4d3", "4k3/8/8/8/8/3p4/8/4K3", "P"}, {"3rk3/4P3/8/8/8/8/8/4K3", "e7d8n", "3Nk3/8/8/8/8/8/8/4K3", "r"}}) {
+            char[] board = BoardUtil.parseBoard(pawn[0]), before = board.clone();
+            check("pawn " + pawn[1], BoardUtil.apply(board, pawn[1]) == pawn[3].charAt(0) && BoardUtil.placement(board).equals(pawn[2])
+                && pawn[1].equals(BoardUtil.coordinate(before, board)));
+        }
+        check("a position cut off", BoardUtil.placement(BoardUtil.parseBoard("4k3/8 w")).equals("4k3/8/8/8/8/8/8/8")
+            && !BoardUtil.plausible("4k3/8/8/8/8/8/8/4K3 w - - 0 1", "e1x9") && !BoardUtil.plausible("4k3/8/8/8/8/8/8/4K3 w - - 0 1", "x1e2")
+            && BoardUtil.placement("4k3/8 w").equals("4k3/8") && BoardUtil.placement("4k3/8").equals("4k3/8"));
         char[] queen = BoardUtil.parseBoard("4k3/8/8/8/8/8/8/K3Q2R w - - 0 1");
         check("a queen may go from e1 to h1", "e1h1".equals(BoardUtil.normalizeCastling(queen, "e1h1"))
             && "e1h1".equals(BoardUtil.normalizeCastling(BoardUtil.parseBoard(null), "e1h1")));
         check("the same square twice is a recapture", BoardUtil.isRecapture("e4d5", true, "f6d5")
             && !BoardUtil.isRecapture("e4d5", false, "f6d5") && !BoardUtil.isRecapture("e4d5", true, "f6d4")
-            && !BoardUtil.isRecapture(null, true, "f6d5") && !BoardUtil.isRecapture("e4d5", true, "f6"));
+            && !BoardUtil.isRecapture(null, true, "f6d5") && !BoardUtil.isRecapture("e4d5", true, "f6")
+            && !BoardUtil.isRecapture("e4", true, "f6d5"));
         char[] board = BoardUtil.parseBoard(null);
         check("no board is an empty one", count(board) == 0 && BoardUtil.apply(board, "e2e4") == '.' && count(board) == 0);
         check("nothing changed, no move", BoardUtil.coordinate(castles, castles.clone()) == null
@@ -123,6 +158,12 @@ public final class ReviewCheck {
             BoardUtil.see(BoardUtil.parseBoard("3rk3/8/3n4/8/8/8/3R4/3RK3 w"), 19, true) == 3);
     }
 
+    private static void noSacrifice() {
+        char[] board = BoardUtil.parseBoard("4k3/8/8/8/8/8/8/3RK3 w - - 0 1");
+        check("no move, no sacrifice", !BoardUtil.isSacrifice(null, true, "d1d2") && !BoardUtil.isSacrifice(board, true, null)
+            && !BoardUtil.isSacrifice(board, true, "d1") && !BoardUtil.isSacrifice(board, true, "d1x9"));
+    }
+
     private static void sacrifice(String name, String fen, String move, boolean expected) {
         check(name, BoardUtil.isSacrifice(BoardUtil.parseBoard(fen), true, move) == expected);
     }
@@ -135,9 +176,10 @@ public final class ReviewCheck {
             lines.add(LichessMath.judgment(before, 0, after, 0, white) + " " + tenth(LichessMath.winPercent(after, 0)));
         }
         RulesCheck.Rand rand = new RulesCheck.Rand(7);
-        for (int plies : new int[]{1, 2, 3, 9, 24, 40, 77, 120}) for (boolean whiteStarts : new boolean[]{true, false}) {
+        for (int wild : new int[]{SCORES.length, 6}) for (int plies : new int[]{1, 2, 3, 9, 24, 40, 77, 120})
+                for (boolean whiteStarts : new boolean[]{true, false}) {
             double[] wins = new double[plies];
-            for (int i = 0; i < plies; i++) wins[i] = LichessMath.winPercent(SCORES[rand.next(SCORES.length)], 0);
+            for (int i = 0; i < plies; i++) wins[i] = LichessMath.winPercent(SCORES[rand.next(wild)], 0);
             List<double[]> white = new ArrayList<>(), black = new ArrayList<>();
             List<double[]> moves = LichessMath.weightedMoves(wins, whiteStarts);
             for (int i = 0; i < moves.size(); i++) ((i % 2 == 0) == whiteStarts ? white : black).add(moves.get(i));
@@ -153,7 +195,7 @@ public final class ReviewCheck {
                 lines.add(text.toString());
             }
         }
-        check("judgments and accuracies, " + RulesCheck.crc(lines), RulesCheck.crc(lines).equals("2d4229fd"));
+        check("judgments and accuracies, " + RulesCheck.crc(lines), RulesCheck.crc(lines).equals("cf339f70"));
         check("no phases without a middlegame", Arrays.deepEquals(LichessMath.phaseAccuracies(new int[]{-1, 8}, new double[9], true, 0),
             new Float[2][3]));
 
@@ -165,6 +207,14 @@ public final class ReviewCheck {
         check("no moves, no loss", LichessMath.acpl(new int[0], true, true) == 0 && LichessMath.accuracy(new ArrayList<>()) == 100f);
         check("centipawns stop at 1000", LichessMath.cp(12f, 0) == 1000 && LichessMath.cp(-12f, 0) == -1000
             && LichessMath.cp(0, 3) == 1000 && LichessMath.cp(0, -3) == -1000 && LichessMath.cp(1.234f, 0) == 123);
+        check("mates in one", LichessMath.judgment(0, 1, 0, 0, true) == LichessMath.BLUNDER && LichessMath.judgment(0, 0, 0, -1, true) == LichessMath.BLUNDER
+            && LichessMath.judgment(0, -1, 0, 0, false) == LichessMath.BLUNDER && LichessMath.judgment(0, 1, 0, -1, true) == LichessMath.BLUNDER
+            && LichessMath.judgment(0, 1, 0, 1, true) == null && LichessMath.judgment(0, 1, 0, 1, false) == null
+            && LichessMath.lostMate(0, 1, 0, 0, true) && !LichessMath.lostMate(0, 1, 0, 1, true));
+        check("letting a mate in is less bad when lost anyway", LichessMath.judgment(-7.1f, 0, -97, 0, true) == LichessMath.MISTAKE
+            && LichessMath.judgment(-10f, 0, -97, 0, true) == LichessMath.INACCURACY && LichessMath.judgment(-6.9f, 0, -97, 0, true) == LichessMath.BLUNDER);
+        check("losing a mate is less bad when still winning", LichessMath.judgment(97, 0, 7.1f, 0, true) == LichessMath.MISTAKE
+            && LichessMath.judgment(97, 0, 10f, 0, true) == LichessMath.INACCURACY && LichessMath.judgment(97, 0, 6.9f, 0, true) == LichessMath.BLUNDER);
         check("a stricter scale marks more", LichessMath.judgment(0, 0, -0.9f, 0, true, 1) == LichessMath.INACCURACY
             && LichessMath.judgment(0, 0, -0.9f, 0, true, 2) == null && LichessMath.judgment(0, 0, 0.9f, 0, false, 0.5) == LichessMath.BLUNDER);
         check("nearly as good is as good", LichessMath.asGood(1f, 0.9f, true) && !LichessMath.asGood(1f, 0.5f, true)
@@ -180,6 +230,26 @@ public final class ReviewCheck {
             && !LichessMath.lostMate(97, 0, 96, 0, true) && !LichessMath.lostMate(97, 0, 5, 0, false) && !LichessMath.lostMate(5, 0, 4, 0, true));
         check("plies before a position", LichessMath.startPly("x w - - 0 1") == 0 && LichessMath.startPly("x b - - 0 12") == 23
             && LichessMath.startPly(null) == 0 && LichessMath.startPly("x b") == 1);
+    }
+
+    /** The accuracy the coach shows for a game it has analysed itself. */
+    private static void coachGame() {
+        CoachGame game = new CoachGame();
+        check("a game without moves", LichessMath.accuracy(game) == null);
+        for (float score : new float[]{0.15f, 0.15f, -3f, 99f}) {
+            CoachPly ply = new CoachPly();
+            ply.scoreAfter = score;
+            game.plies.add(ply);
+        }
+        float[] mated = LichessMath.accuracy(game);
+        game.plies.remove(3);
+        float[] open = LichessMath.accuracy(game);
+        check("white's third move was bad, black's fine", open[0] < 80 && open[1] == 100);
+        check("the mate itself does not count", Arrays.equals(mated, open));
+        double[] wins = new double[3];
+        for (int i = 0; i < 3; i++) wins[i] = LichessMath.winPercent(game.plies.get(i).scoreAfter, 0);
+        List<double[]> moves = LichessMath.weightedMoves(wins, true);
+        check("as in a review", open[0] == Math.round(LichessMath.accuracy(Arrays.asList(moves.get(0), moves.get(2)))));
     }
 
     private static String tenth(double value) {

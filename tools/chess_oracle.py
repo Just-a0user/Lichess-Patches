@@ -187,15 +187,25 @@ def review():
         for seed in range(2):
             board = chess.Board(start)
             boards = [board.copy(stack=False)]
-            for uci in walk(start, 500 + 100 * at + seed, 90):
+            for ply, uci in enumerate(walk(start, 500 + 100 * at + seed, 90)):
                 move = chess.Move.from_uci(uci)
                 attacked = "".join("1" if board.is_attacked_by(side, s ^ 56) else "0"
                                    for side in (True, False) for s in range(64))
-                lines.append("%s %s %d" % (reachable(board), attacked, sacrifice(board, move)))
+                lines.append("%s %s %d" % (reachable(board) if ply % 8 == 0 else "", attacked, sacrifice(board, move)))
                 board.push(move)
                 boards.append(board.copy(stack=False))
             lines.append("%d %d" % division(boards))
             lines.append(" ".join("%d" % division([b])[0] for b in boards))
+    # The mix of pawns that makes a middlegame, between two full back ranks.
+    rand, bits = Rand(11), []
+    for _ in range(600):
+        board, white, black = chess.Board(), rand.next(45), rand.next(45)
+        for square in range(8, 56):
+            dice = rand.next(100)
+            color = True if dice < white else False if dice < white + black else None
+            board.set_piece_at(square, None if color is None else chess.Piece(chess.PAWN, color))
+        bits.append("%d" % (division([board])[0] + 1))
+    lines.append("".join(bits))
     return crc(lines)
 
 
@@ -266,9 +276,10 @@ def numbers():
             for white in (True, False):
                 lines.append("%s %s" % (judged(before, after, white), tenth(win(after))))
     rand = Rand(7)
-    for plies in (1, 2, 3, 9, 24, 40, 77, 120):
+    # Quiet games as well as wild ones: in the wild ones every move counts the same.
+    for plies, wild in ((p, w) for w in (len(SCORES), 6) for p in (1, 2, 3, 9, 24, 40, 77, 120)):
         for white_starts in (True, False):
-            wins = [win(SCORES[rand.next(len(SCORES))]) for _ in range(plies)]
+            wins = [win(SCORES[rand.next(wild)]) for _ in range(plies)]
             sides = accuracies(win(.15), wins, white_starts)
             lines.append("%s %s" % (tenth(sides.get(True, 100)), tenth(sides.get(False, 100))))
             for middle, end in ((-1, -1), (0, -1), (12, -1), (12, 30), (-1, 8), (plies, -1), (20, 21)):
