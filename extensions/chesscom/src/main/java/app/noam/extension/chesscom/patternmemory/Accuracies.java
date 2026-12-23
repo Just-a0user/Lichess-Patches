@@ -5,6 +5,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
+import android.view.ViewTreeObserver;
+import android.widget.EditText;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
@@ -57,6 +60,10 @@ public final class Accuracies {
     private static final java.util.ArrayDeque<WeakReference<Object>> WAITING = new java.util.ArrayDeque<>();
     private static WeakReference<Object> section = new WeakReference<>(null);
     private static volatile boolean news;
+    /** Home was not built anew although the list has new values, because something was being typed. */
+    private static boolean skipped;
+    /** The Home screen that is about to be built anew. */
+    private static WeakReference<Activity> waiting = new WeakReference<>(null);
     private static final String HOME = "com.chess.home.HomeActivity";
 
     private Accuracies() {}
@@ -67,7 +74,7 @@ public final class Accuracies {
      */
     public static boolean refresh(Activity activity) {
         try {
-            if (!news || !HOME.equals(activity.getClass().getName())) return false;
+            if (!news && !skipped || !HOME.equals(activity.getClass().getName())) return false;
             news = false;
             int filled = 0;
             List<WeakReference<Object>> waiting;
@@ -81,11 +88,13 @@ public final class Accuracies {
             }
             Object list = section.get();
             if (list != null) filled += historyFilled(list);
-            if (filled == 0) return false;
+            if (filled == 0 && !skipped) return false;
+            skipped = false;
             Utils.log("Accuracy: " + filled + " games in the list were filled in later");
-            new Handler(Looper.getMainLooper()).post(() -> {
-                if (!activity.isFinishing() && !activity.isDestroyed()) activity.recreate();
-            });
+            if (Accuracies.waiting.get() != activity) {
+                Accuracies.waiting = new WeakReference<>(activity);
+                MAIN.post(() -> showAgain(activity));
+            }
             return true;
         } catch (Throwable t) {
             Utils.logError("The game history could not be refreshed", t);
@@ -93,9 +102,35 @@ public final class Accuracies {
         }
     }
 
+    /**
+     * Builds Home anew once nothing is in front of it: that would close a dialog, a menu or one of the coach's own
+     * screens in the middle of it, and take away what is being typed.
+     */
+    private static void showAgain(Activity activity) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        View window = activity.getWindow().getDecorView();
+        if (window.hasWindowFocus()) {
+            waiting = new WeakReference<>(null);
+            // The next time Home comes to the front, then.
+            skipped = window.findFocus() instanceof EditText;
+            if (!skipped) activity.recreate();
+            return;
+        }
+        window.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener() {
+            @Override
+            public void onWindowFocusChanged(boolean focused) {
+                if (!focused) return;
+                window.getViewTreeObserver().removeOnWindowFocusChangeListener(this);
+                MAIN.post(() -> showAgain(activity));
+            }
+        });
+    }
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
     /** For a game that became known while Home may already be on screen. */
     public static void recorded() {
-        new Handler(Looper.getMainLooper()).post(() -> {
+        MAIN.post(() -> {
             Activity top = Utils.resumedActivity();
             if (top != null) refresh(top);
         });
