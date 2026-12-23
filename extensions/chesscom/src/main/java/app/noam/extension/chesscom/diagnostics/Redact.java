@@ -5,15 +5,17 @@ import java.util.regex.Pattern;
 
 /** Keeps the shape of a link and drops what is private in it, so that the report can be sent to someone. */
 public final class Redact {
-    private static final Pattern LINK = Pattern.compile("(?:[a-zA-Z][a-zA-Z0-9+.-]*:/{1,3}|/)[^\\s\"'<>,)\\]}]+");
+    // LINK and MAIL begin only where a word does: tried at every letter, a line of 100 kB would take minutes.
+    private static final Pattern LINK = Pattern.compile("(?:(?<![a-zA-Z0-9+.-])[a-zA-Z][a-zA-Z0-9+.-]*+:/{1,3}|/)[^\\s\"'<>,)\\]}]+");
     private static final Pattern MEMBER = Pattern.compile("(?i)(/(?:member|members|user|users|profile|player|@|"
         + "games/archive|stats/\\w+/\\w+|(?:blog|messages|message)/compose)/)[^/?#\\s]+");
     private static final Pattern VALUE = Pattern.compile("([?&#;]?[^?&#=;\\s]+)=([^&#;\\s]*)");
-    private static final Pattern MAIL = Pattern.compile("[\\w.+-]+(?:@|%40)[\\w-]+\\.[\\w.-]+");
+    private static final Pattern MAIL = Pattern.compile("(?<![\\w.+-])[\\w.+-]++(?:@|%40)[\\w-]+\\.[\\w.-]+");
     /** Long runs that look like a token: a UUID, which names a post, is not one. */
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_+=-]{24,}(?:\\.[A-Za-z0-9_+=-]{8,})*");
     /** Words written together, as in "KotlinNullPointerException" and "GAME_REVIEW_READY", or a line of dashes. */
-    private static final Pattern NAME = Pattern.compile("[=_+-]+|[A-Z_]+|(?:[A-Z]*+[a-z]{2,}+[_-]?+)++[A-Z]*+");
+    private static final Pattern NAME = Pattern.compile("[=_+-]+|[A-Z_]+|"
+        + "(?:(?:[A-Z]*+[a-z]{2,}+|(?:Of|At|In|On|To|Is|No|By|If|Id|Or|As|Up|Io|Ui|Do|Db)(?=[A-Z]))[_-]?+)++[A-Z]*+");
     private static final Pattern UUID = Pattern.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
 
     private Redact() {}
