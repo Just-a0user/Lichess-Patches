@@ -1,3 +1,9 @@
+# [1.23.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.22.0...v1.23.0) (2026-12-23)
+
+### Features
+
+* **Diagnostics:** a new patch, off by default, for tracking down posts that end in "Webpage not available" and an empty Verification screen. It writes down which screens and web pages the app opens, with which link and error, and shows the report behind an app icon of its own that works without signing in. Names, mail addresses and values in links are left out; nothing is sent by itself
+
 # [1.22.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.21.0...v1.22.0) (2026-12-23)
 
 ### Features

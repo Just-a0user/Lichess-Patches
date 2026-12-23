@@ -18,6 +18,7 @@ import java.util.List;
 
 import app.noam.extension.chesscom.patternmemory.DayReminder;
 import app.noam.extension.chesscom.crash.CrashHandler;
+import app.noam.extension.chesscom.diagnostics.Diagnostics;
 import app.noam.extension.chesscom.discord.DiscordPresence;
 import app.noam.extension.chesscom.logs.AppLog;
 import app.noam.extension.chesscom.settings.Welcome;
@@ -167,6 +168,7 @@ public final class Utils {
             synchronized (LIVE_ACTIVITIES) {
                 LIVE_ACTIVITIES.add(new WeakReference<>(activity));
             }
+            Diagnostics.onActivityCreated(activity);
             try {
                 Recolor.onActivityCreated(activity);
             } catch (Throwable throwable) {
@@ -180,6 +182,7 @@ public final class Utils {
         @Override
         public void onActivityResumed(Activity activity) {
             resumedActivity = new WeakReference<>(activity);
+            Diagnostics.onActivityResumed(activity);
             Welcome.onScreenShown(activity);
             try {
                 DiscordPresence.onActivityResumed(activity);

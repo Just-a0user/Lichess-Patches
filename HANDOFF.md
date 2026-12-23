@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 23.12.2026 · Version 1.22.0 auf `main`.
+Stand: 23.12.2026 · Version 1.23.0 auf `main`.
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -30,7 +30,8 @@ Stand: 23.12.2026 · Version 1.22.0 auf `main`.
 - 1.20.1 (22.12.): Umbenannt von "Quwi's Patches" in "Sigma Patches". Autorennennung, altes Changelog und die Klon-Paketendung `com.chess.quwi` bleiben absichtlich.
 - 1.21.0 (23.12.): Bericht mit Tabs (`ReportScreen`, `CoachUi.tabs`), kurze Erklärungen mit "Mehr dazu" (`Explainer.brief`, `CoachUi.shorten`), Matt-Training (`Mates`, `Puzzle.mate`), "Ist alles gedeckt?" (`Loose`, `LooseScreen`), Endspiele (`Endgames` über `PlayOnScreen`; feste Stellungen mit Stockfish auf Gewinn geprüft), Fortschritt (`Progress`, `LineChart`).
 - 1.22.0 (23.12.): Piper durch Supertonic 3 ersetzt (`OwnVoice`, `VoiceModel`, Paket `coach-voice-2.zip`; `coach-voice.zip` bleibt für alte Versionen liegen). Piper lief nie: sherpa-onnx ab 2.0 hat kein espeak-ng mehr. Felder werden für die Stimme ausgeschrieben (`CoachSpeech.squares`). Genauigkeit im Spielverlauf: vom Nutzer als funktionierend bestätigt.
-- Offen: grauer Screen "Verification" auf einem Honor Magic 7 Lite. Im Bundle hängt nichts an diesem Screen; Vergleich mit der Original-App steht aus. Keine Verifizierung umgehen.
+- 1.23.0 (23.12.): Patch "Diagnostics" (standardmäßig aus, `diagnostics/`, `DiagnosticsPatch.kt`), Bericht über eigenes App-Icon "Sigma Diagnose".
+- Offen: Beiträge aus Benachrichtigungen enden in `file:///member/…` (Samsung) und grauer Screen "Verification" (Honor Magic 7 Lite). Kommt laut Nutzer auch mit Quwis Original und ohne Clone, also nicht von unseren Zusätzen. Nächster Schritt: Diagnose-Bericht des Nutzers auswerten. Keine Verifizierung umgehen.
 
 ## Offen
 1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, neue Coach-Stimmen.

@@ -191,6 +191,7 @@ public final class Features {
     public static boolean networkScanPatched() { return false; }
     public static boolean greatMovesPatched() { return false; }
     public static boolean patternMemoryPatched() { return false; }
+    public static boolean diagnosticsPatched() { return false; }
     public static boolean discordPatched() { return false; }
     public static boolean crashPatched() { return false; }
     public static boolean logsPatched() { return false; }
