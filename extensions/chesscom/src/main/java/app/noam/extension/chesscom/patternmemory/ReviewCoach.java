@@ -118,6 +118,12 @@ public final class ReviewCoach {
             ExplainScreen.showMove(activity, game, ply.index);
             return;
         }
+        // The review is made on this phone and not ready: starting it again would only throw the work away.
+        if (game == null && GameReview.local()) {
+            Utils.toast(CoachBridge.reviewOpen() ? "Diese Partie kann der Coach nicht lesen. Er kann nur normales Schach."
+                : "Sobald die Analyse fertig ist, erklärt dir der Coach die Züge.");
+            return;
+        }
         // chess.com's own review cannot take the coach's words. One by Stockfish can, on the same screen.
         if (game == null && Utils.german() && CoachBridge.requestedGame() != null && GameReview.reviewLocally()) {
             Utils.toast("Der Coach analysiert die Partie. Danach steht seine Erklärung hier in der Sprechblase.");
@@ -194,7 +200,7 @@ public final class ReviewCoach {
 
                         @Override
                         public boolean cancelled() {
-                            return cancel.get();
+                            return cancel.get() || activity.isDestroyed();
                         }
                     });
                 problem = outcome.problem;

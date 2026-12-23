@@ -81,6 +81,8 @@ public final class GameReviewExtension {
 
     private static final Pattern GAME_NUMBER = Pattern.compile("(?<![\\w-])\\d{6,}(?![\\w-])");
 
+    private static final Pattern DAILY = Pattern.compile("(?i)daily(?!\\w*=false)");
+
     /** The address made from the game's number, for a configuration that only carries that. */
     static String numberedLink(Object config) {
         for (Field field : config.getClass().getDeclaredFields()) {
@@ -91,7 +93,8 @@ public final class GameReviewExtension {
                 String text = String.valueOf(field.get(config));
                 Matcher number = GAME_NUMBER.matcher(text);
                 if (!number.find()) continue;
-                boolean daily = text.toLowerCase(java.util.Locale.ROOT).contains("daily");
+                // "DailyGame(id=..." or "type=DAILY", but not "isDaily=false".
+                boolean daily = DAILY.matcher(text).find();
                 return "https://www.chess.com/game/" + (daily ? "daily/" : "live/") + number.group();
             } catch (Throwable ignored) {
                 // Not readable: the next one.
