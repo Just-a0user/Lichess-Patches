@@ -5,7 +5,6 @@ import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -98,33 +97,17 @@ final class PuzzleGridScreen extends CoachUi {
     }
 
     private void chips(Map<Motif, Integer> kinds, int total) {
-        HorizontalScrollView scroll = new HorizontalScrollView(getContext());
-        scroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout row = new LinearLayout(getContext());
-        row.setPadding(dp(12), dp(4), dp(12), dp(4));
-        row.addView(chip("Alle " + total, filter == null, null));
+        LinearLayout row = Chips.row(this);
+        Chips.add(this, row, "Alle " + total, filter == null, () -> filter(null));
         for (Map.Entry<Motif, Integer> kind : kinds.entrySet()) {
-            row.addView(chip(kind.getKey().label + " " + kind.getValue(), filter == kind.getKey(), kind.getKey()));
+            Chips.add(this, row, kind.getKey().label + " " + kind.getValue(), filter == kind.getKey(), () -> filter(kind.getKey()));
         }
-        scroll.addView(row);
-        column.addView(scroll, wide());
     }
 
-    private View chip(String label, boolean chosen, Motif motif) {
-        TextView view = text(label, 14, chosen ? onAccent() : TEXT);
-        view.setTypeface(Typeface.DEFAULT_BOLD);
-        view.setPadding(dp(14), dp(9), dp(14), dp(9));
-        view.setBackground(ripple(chosen ? accent : card, 18));
-        view.setOnClickListener(v -> {
-            filter = motif;
-            shown = PAGE;
-            fill();
-        });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(dp(4), 0, dp(4), 0);
-        view.setLayoutParams(params);
-        return view;
+    private void filter(Motif motif) {
+        filter = motif;
+        shown = PAGE;
+        fill();
     }
 
     private void grid(List<Puzzle> puzzles, boolean due) {

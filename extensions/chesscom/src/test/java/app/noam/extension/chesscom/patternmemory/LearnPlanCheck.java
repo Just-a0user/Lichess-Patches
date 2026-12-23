@@ -30,7 +30,7 @@ public final class LearnPlanCheck {
         bad.judgment = "blunder";
         bad.scoreAfter = -3f;
         bad.lineAfter.add("d6e5");
-        check("a hung piece is seen", Motifs.classify(bad).motif == Motif.HANGING_PIECE);
+        check("a piece given for a pawn is seen", Motifs.classify(bad).motif == Motif.BAD_TRADE);
         check("one is allowed", good(LearnPlan.Stage.SAFE, hung, true));
         CoachPly again = hung.plies.get(16);
         again.fenBefore = bad.fenBefore;

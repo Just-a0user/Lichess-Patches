@@ -69,7 +69,8 @@ public final class PgnMoves {
         StringBuilder text = new StringBuilder();
         for (String line : pgn.split("\n")) {
             String trimmed = line.trim();
-            if (trimmed.startsWith("[") || trimmed.isEmpty()) continue;
+            // A line that begins with "[%clk" is the rest of a comment, not a header.
+            if (trimmed.startsWith("[") && !trimmed.startsWith("[%") || trimmed.isEmpty()) continue;
             text.append(trimmed).append(' ');
         }
         String movetext = text.toString().replaceAll("\\{[^}]*\\}", " ").replaceAll(";[^\n]*", " ");

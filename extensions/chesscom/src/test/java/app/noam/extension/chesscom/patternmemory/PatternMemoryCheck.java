@@ -299,7 +299,7 @@ public final class PatternMemoryCheck {
     private static void explanations() {
         String italian = "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
         explains("a king walk", ply(italian, 6, "e1e2", "e1g1", 0.3f, -1f, "d7d6"),
-            "darf er in dieser Partie nicht mehr rochieren", "Besser war kurze Rochade", "König in Sicherheit", "1,3 Bauern");
+            "darf er in dieser Partie nicht mehr rochieren", "Besser war die kurze Rochade", "König in Sicherheit", "1,3 Bauern");
         explains("castling left out", ply(italian, 6, "b1c3", "e1g1", 0.3f, -0.4f, "g8f6"), "König steht noch in der Mitte");
         explains("a rook that gives up castling", ply(italian, 6, "h1g1", "d2d3", 0.3f, -0.5f, "g8f6"),
             "nicht mehr rochieren", "greift den Bauern auf e4 an");
@@ -314,9 +314,9 @@ public final class PatternMemoryCheck {
         explains("an endgame king", ply("8/5pk1/6p1/8/8/6P1/5PK1/8 w - - 0 40", 80, "f2f3", "g2f3", 0f, -0.5f, "g7f6"),
             "König eine starke Figur", "König näher zur Mitte", "!rochieren");
         explains("a hanging piece", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3", 4, "f3g5", "f3e5",
-            0.5f, -3f, "d8g5"), "dein Springer auf g5 nicht genug gedeckt", "gewinnt den Bauern", "Bauern wert");
+            0.5f, -3f, "d8g5"), "Nach Springer g5 schlägt die Dame auf d8 deinen Springer", "Du kannst nicht zurückschlagen", "gewinnt den Bauern", "Bauern wert");
         explains("a mate without a price", ply("rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2", 2, "g2g4",
-            "e2e4", 0f, -99f, "d8h4"), "Matt erzwingen", "Dame h4. Das ist matt", "!Bauern wert");
+            "e2e4", 0f, -99f, "d8h4"), "bist du sofort matt: Dame h4", "!Bauern wert");
         CoachPly quiet = ply("4k3/8/8/8/8/8/8/R3K2R w - - 0 40", 80, "a1a2", "a1a3", 5f, 4f);
         explains("nothing found is said", quiet, "im Endspiel war klar mehr drin");
         check("no reasons without a rule", Strategy.reasons(quiet).isEmpty());
@@ -383,7 +383,7 @@ public final class PatternMemoryCheck {
         check("one piece by its target", Texts.move(FenReplay.START, "g1f3").equals("Springer f3")
             && Texts.move(FenReplay.START, "e2e4").equals("Bauer e4"));
         check("captures in words", Texts.move("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "e4d5").equals("e-Bauer schlägt d5"));
-        check("promotion in words", Texts.move("7k/P7/8/8/8/8/8/K7 w - - 0 1", "a7a8q").equals("Bauer a8 wird Dame"));
+        check("promotion in words", Texts.move("7k/P7/8/8/8/8/8/K7 w - - 0 1", "a7a8q").equals("Bauer a8 (wird Dame)"));
         check("notation is spoken with its square", CoachSpeech.move("Sef3").equals("Springer e nach f3"));
         CoachPly good = ply(FenReplay.START, 0, "g1f3", "g1f3", 0.2f, 0.2f);
         good.judgment = null;

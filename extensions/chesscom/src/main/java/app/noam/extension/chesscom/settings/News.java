@@ -23,6 +23,8 @@ final class News {
             "Du kannst die Einstellungen durchsuchen und jede Seite zurücksetzen."));
         if (Features.gameReviewPatched()) lines.add(SettingsViews.t("Pick one reviewer for every game, so Game Review no longer asks.",
             "Leg fest, wer deine Partien analysiert. Dann fragt die Partieanalyse nicht mehr."));
+        if (coach) lines.add(SettingsViews.t("The coach explains more precisely what a mistake costs, and gives tips in three steps.",
+            "Der Coach erklärt genauer, was ein Fehler kostet, und gibt Tipps in drei Stufen."));
         if (coach && Features.stockfishPatched()) lines.add(SettingsViews.t("Several Stockfishes analyse your games at the same time.",
             "Mehrere Stockfish analysieren deine Partien gleichzeitig."));
         if (coach) lines.add(SettingsViews.t("A learning plan in seven stages, and a self-test for this phone.",

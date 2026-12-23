@@ -106,6 +106,29 @@ final class InsightScreen extends CoachUi {
         screen.showFullScreen(root);
     }
 
+    /** How the puzzles go, kind by kind, the hardest for you first. */
+    static void training(Activity activity) {
+        InsightScreen screen = new InsightScreen(activity);
+        LinearLayout root = screen.page("Dein Training");
+        Answers answers = CoachSettings.answers();
+        screen.row(screen.card(), "Stufe: " + Answers.name(answers.level()), "Löst du viele auf Anhieb, kommen schwerere Puzzles "
+            + "zuerst. Klappt es oft nicht, werden sie leichter.", null);
+        java.util.List<java.util.Map.Entry<Motif, int[]>> kinds = new java.util.ArrayList<>(answers.kinds().entrySet());
+        kinds.sort((a, b) -> Float.compare((float) a.getValue()[0] / a.getValue()[1], (float) b.getValue()[0] / b.getValue()[1]));
+        if (kinds.isEmpty()) {
+            screen.note("Sobald du Puzzles gelöst hast, steht hier, welche Fehler du schon gut erkennst.");
+        } else {
+            screen.header("Auf Anhieb gelöst");
+            LinearLayout list = screen.card();
+            for (java.util.Map.Entry<Motif, int[]> kind : kinds) {
+                if (list.getChildCount() > 0) screen.divider(list);
+                int right = kind.getValue()[0], tried = kind.getValue()[1];
+                screen.row(list, kind.getKey().label, right + " von " + tried + " (" + Math.round(100f * right / tried) + " %)", null);
+            }
+        }
+        screen.showFullScreen(root);
+    }
+
     static void endgames(Activity activity) {
         InsightScreen screen = new InsightScreen(activity);
         LinearLayout root = screen.page("Einfache Endspiele");
@@ -128,7 +151,7 @@ final class InsightScreen extends CoachUi {
             WonGames.Chance chance = chances.get(i);
             if (i > 0) screen.divider(card);
             screen.row(card, "Gegen " + chance.opponent(), chance.advantage() + " · Zug " + chance.moveNumber
-                + (chance.game.date == null ? "" : " · " + chance.game.date), () -> PlayOnScreen.show(activity, chance));
+                + (chance.game.date == null ? "" : " · " + Texts.date(chance.game.date)), () -> PlayOnScreen.show(activity, chance));
         }
         if (chances.isEmpty()) screen.row(card, "Nichts liegen gelassen", "Deine gewonnenen Stellungen hast du auch gewonnen.", null);
         screen.note("Du spielst ab der letzten Stellung weiter, in der du klar vorne warst.");

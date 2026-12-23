@@ -17,6 +17,10 @@ public final class Puzzle {
     /** A forced mate to find: in one move or in two; 0 for the other puzzles. */
     public int mate;
     public Motif motif;
+    /** In how many of your games this position went wrong. */
+    int times = 1;
+    /** How hard the solution is to see, from {@link Choice#EASY} to {@link Choice#HARD}. */
+    int hardness;
     public String explanation;
     public float loss;
     public String gameLink, gameDate, opponent;

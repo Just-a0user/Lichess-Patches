@@ -3,7 +3,9 @@ package app.noam.extension.chesscom.patternmemory;
 import android.app.Activity;
 import android.widget.LinearLayout;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.List;
 import java.util.Locale;
 
@@ -11,7 +13,9 @@ import app.noam.extension.chesscom.gamereview.CoachBridge;
 
 /** One finished game at a glance, with what to do about it. */
 final class RecapScreen extends CoachUi {
-    private final Recap recap;
+    private Recap recap;
+    private final List<CoachGame> list = new ArrayList<>();
+    private Runnable closed;
 
     private RecapScreen(Activity activity, Recap recap) {
         super(activity);
@@ -20,6 +24,11 @@ final class RecapScreen extends CoachUi {
 
     /** The recap, or for a game between others its mistakes. */
     static void show(Activity activity, CoachGame game) {
+        show(activity, game, Collections.singletonList(game), null);
+    }
+
+    /** @param list the games to step through from here, the newest first */
+    static void show(Activity activity, CoachGame game, List<CoachGame> list, Runnable closed) {
         if (activity == null) return;
         Recap recap = Recap.of(game, CoachSettings.username());
         if (recap == null) {
@@ -27,6 +36,8 @@ final class RecapScreen extends CoachUi {
             return;
         }
         RecapScreen screen = new RecapScreen(activity, recap);
+        screen.closed = closed;
+        for (CoachGame other : list) if (other == game || Recap.of(other, CoachSettings.username()) != null) screen.list.add(other);
         LinearLayout root = screen.page("Dein Fazit");
         screen.fill();
         screen.showFullScreen(root);
@@ -36,7 +47,7 @@ final class RecapScreen extends CoachUi {
     private void fill() {
         column.removeAllViews();
         CoachGame game = recap.game;
-        row(card(), recap.result + " gegen " + recap.opponent, (game.date == null ? "" : game.date)
+        row(card(), recap.result + " gegen " + recap.opponent, Texts.date(game.date)
             + (Float.isNaN(recap.accuracy) ? "" : String.format(Locale.GERMAN, "%s%.0f %% Genauigkeit",
                 game.date == null ? "" : " · ", recap.accuracy)), null);
 
@@ -47,6 +58,13 @@ final class RecapScreen extends CoachUi {
             : () -> ExplainScreen.show(activity, game, recap.worst.index));
         divider(points);
         row(points, "Nimm das mit", recap.lesson, null);
+        divider(points);
+        String key = CoachGame.key(game), note = CoachSettings.notes().get(key);
+        row(points, "Deine Notiz", note == null ? "Tippe hier, um dir etwas zu merken" : note, () -> KeptScreen.note(this,
+            "Notiz zur Partie", note == null ? "" : note, text -> {
+                CoachSettings.setNote(key, text);
+                fill();
+            }));
 
         int moments = Recap.moments(game, recap.white).size();
         if (moments > 0) {
@@ -59,6 +77,18 @@ final class RecapScreen extends CoachUi {
         }
         if (recap.worst != null) tool(tools, "Alle Fehler", () -> ExplainScreen.show(activity, game, 0));
         tool(tools, "Vorlesen", () -> CoachVoice.read(getContext(), recap.spoken()));
+        LinearLayout steps = tools();
+        int at = list.indexOf(game);
+        // The list has the newest game first.
+        if (at + 1 < list.size()) tool(steps, "‹ Ältere", () -> open(list.get(at + 1)));
+        tool(steps, "Teilen", () -> Sharing.show(activity, recap.result + " gegen " + recap.opponent, null, game));
+        if (at > 0) tool(steps, "Neuere ›", () -> open(list.get(at - 1)));
+    }
+
+    private void open(CoachGame game) {
+        CoachVoice.stop();
+        recap = Recap.of(game, CoachSettings.username());
+        fill();
     }
 
     /** The costliest mistake as a puzzle, whatever the settings leave out of the big list. */
@@ -89,5 +119,8 @@ final class RecapScreen extends CoachUi {
     @Override
     protected void onDismissed() {
         CoachVoice.stop();
+        Runnable run = closed;
+        closed = null;
+        if (run != null) run.run();
     }
 }

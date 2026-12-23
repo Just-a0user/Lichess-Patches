@@ -99,7 +99,7 @@ public final class CoachStore {
     public static synchronized void add(Context context, List<CoachGame> added) {
         Map<String, CoachGame> all = games(context);
         for (CoachGame game : added) {
-            game.id = key(game);
+            game.connect().id = key(game);
             all.put(game.id, game);
             save(context, game);
         }
@@ -267,7 +267,7 @@ public final class CoachStore {
             for (int k = 0; k < line.length(); k++) ply.lineAfter.add(shared(line.getString(k)));
             game.plies.add(ply);
         }
-        game.id = key(game);
+        game.connect().id = key(game);
         return game;
     }
 

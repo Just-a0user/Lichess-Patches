@@ -33,7 +33,7 @@ final class Repeated {
         if (classes == 0) return;
         List<CoachGame> mine = new ArrayList<>();
         for (CoachGame game : games) if (PatternMiner.sideOf(game, user) != null) mine.add(game);
-        Collections.sort(mine, Comparator.comparing((CoachGame g) -> g.date == null ? "" : g.date).reversed());
+        Collections.sort(mine, Comparator.comparing(Badges::order).reversed());
         for (int i = 0; i < mine.size(); i++) {
             CoachGame game = mine.get(i);
             boolean white = PatternMiner.sideOf(game, user);

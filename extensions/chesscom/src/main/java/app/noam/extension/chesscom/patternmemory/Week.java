@@ -55,11 +55,10 @@ final class Week {
 
     static void add(Span span, CoachGame game, boolean white) {
         span.games++;
-        if (game.result != null) {
-            if (game.result.startsWith("1/2")) span.draws++;
-            else if (game.result.startsWith("1") == white) span.wins++;
-            else span.losses++;
-        }
+        int result = GameFilter.result(game, white);
+        if (result == GameFilter.DRAWN) span.draws++;
+        else if (result == GameFilter.WON) span.wins++;
+        else if (result == GameFilter.LOST) span.losses++;
         float[] accuracy = game.chesscomReviewed() ? new float[]{game.chesscomWhite, game.chesscomBlack}
             : LichessMath.accuracy(game);
         if (accuracy != null) {

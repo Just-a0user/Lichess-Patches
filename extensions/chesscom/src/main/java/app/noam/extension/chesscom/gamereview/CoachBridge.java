@@ -156,6 +156,6 @@ public final class CoachBridge {
             ply.lineAfter = new ArrayList<>(source.lineAfter);
             game.plies.add(ply);
         }
-        return game;
+        return game.connect();
     }
 }

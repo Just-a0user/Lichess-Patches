@@ -824,7 +824,7 @@ public final class LichessPuzzles {
                 // Your own mistakes do not move the Lichess rating; the first try decides if it stays in the queue.
                 if (CoachPuzzleQueue.claim(number)) {
                     app.noam.extension.chesscom.patternmemory.Puzzle mine = CoachPuzzleQueue.puzzle(number);
-                    if (mine != null) CoachSettings.answered(mine.key, correct);
+                    if (mine != null) CoachSettings.answered(mine, correct);
                     give(repository, store, 1);
                 }
                 speakCoach(context, number, correct);

@@ -304,6 +304,12 @@ public final class CoachSettings {
         return Math.floorDiv(now + java.util.TimeZone.getDefault().getOffset(now), 86_400_000L);
     }
 
+    /** The first answer to one of your puzzles, wherever it was given: for the day's plan, your level and its next date. */
+    public static synchronized void answered(Puzzle puzzle, boolean correct) {
+        Practice.answered(puzzle, correct);
+        answered(puzzle.key, correct);
+    }
+
     /** Keeps the first answer to a puzzle in a session: wrong ones come back after 1, 3 and 7 days. */
     public static synchronized void answered(String key, boolean correct) {
         SharedPreferences preferences = Features.preferences();
@@ -556,6 +562,80 @@ public final class CoachSettings {
         putBool("coach_night_on", on);
     }
 
+    /** How the puzzles went, as {@link Answers} keeps it. */
+    static Answers answers() {
+        return Answers.decode(string("coach_answers", ""));
+    }
+
+    static void setAnswers(Answers answers) {
+        putString("coach_answers", answers.encode());
+    }
+
+    /** The positions you marked. */
+    static Kept kept() {
+        return Kept.decode(string("coach_kept", ""));
+    }
+
+    static void setKept(Kept kept) {
+        putString("coach_kept", kept.encode());
+    }
+
+    /** Your notes on games, by {@link CoachGame#key}. */
+    static java.util.Map<String, String> notes() {
+        return Kept.notes(string("coach_notes", ""));
+    }
+
+    /** An empty note takes the old one away. */
+    static void setNote(String game, String note) {
+        java.util.Map<String, String> notes = notes();
+        String text = Kept.clean(note);
+        if (text.isEmpty()) notes.remove(game);
+        else notes.put(game, text);
+        putString("coach_notes", Kept.encode(notes));
+    }
+
+    /** Marks and notes from a backup, next to the ones that are here. */
+    static void addWritten(String marks, String notes) {
+        if (marks != null) {
+            Kept kept = kept();
+            kept.add(Kept.decode(marks));
+            setKept(kept);
+        }
+        if (notes != null) {
+            java.util.Map<String, String> all = Kept.notes(notes);
+            all.putAll(notes());
+            putString("coach_notes", Kept.encode(all));
+        }
+    }
+
+    /** What the list of games shows, as {@link GameFilter} writes it. */
+    static GameFilter gameFilter() {
+        return GameFilter.decode(string("coach_games_filter", ""));
+    }
+
+    static void setGameFilter(GameFilter filter) {
+        putString("coach_games_filter", filter.encode());
+    }
+
+    /** Where you stopped going through a game: the half-move, or 0. Only the last game is kept. */
+    static int place(String game) {
+        String[] place = string("coach_place", "").split("\t");
+        return place.length == 2 && place[0].equals(game) && place[1].matches("\\d{1,5}") ? Integer.parseInt(place[1]) : 0;
+    }
+
+    static void setPlace(String game, int ply) {
+        putString("coach_place", ply <= 0 ? "" : game + "\t" + ply);
+    }
+
+    /** A short buzz for right and wrong answers; the phone's own setting for touch feedback counts as well. */
+    public static boolean haptics() {
+        return bool("coach_haptics", true);
+    }
+
+    public static void setHaptics(boolean on) {
+        putBool("coach_haptics", on);
+    }
+
     /** The report's options, from these settings. */
     public static PatternMiner.Options options() {
         PatternMiner.Options options = new PatternMiner.Options();
@@ -563,6 +643,7 @@ public final class CoachSettings {
         options.puzzleLimit = puzzleCount();
         options.inaccuracyPuzzles = inaccuracyPuzzles();
         options.trainer = trainer();
+        options.level = answers().level();
         options.repeatedClasses = repeatedClasses();
         options.repeatedTimes = REPEATED_TIMES[repeatedTimesIndex()];
         return options;

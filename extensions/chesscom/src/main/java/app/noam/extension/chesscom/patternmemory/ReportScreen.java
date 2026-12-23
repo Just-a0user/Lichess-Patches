@@ -89,6 +89,10 @@ final class ReportScreen extends CoachUi {
         divider(tactics);
         row(tactics, "puzzle", "Alle Fehler-Puzzles", "Als Raster mit kleinen Brettern", () -> PuzzleGridScreen.show(activity, report,
             null, () -> { }));
+        divider(tactics);
+        int kept = CoachSettings.kept().positions.size();
+        row(tactics, "star", "Gemerkte Stellungen", kept == 0 ? "Tipp bei einem Puzzle auf Merken" : kept + (kept == 1 ? " Stellung mit deiner Notiz" : " Stellungen mit deinen Notizen"),
+            kept == 0 ? null : () -> KeptScreen.show(activity, games, this::fill));
 
         header("Gegen Stockfish");
         LinearLayout play = card();
@@ -114,6 +118,8 @@ final class ReportScreen extends CoachUi {
         Badges.Badge next = badges.next();
         row(insights, "cup", "Abzeichen", badges.done() + " von " + badges.total() + (next == null ? "" : " · als Nächstes: "
             + next.title), () -> BadgesScreen.show(activity, games));
+        divider(insights);
+        row(insights, "eye", "Dein Training", "Welche Fehler du beim Üben schon gut löst", () -> InsightScreen.training(activity));
         divider(insights);
         row(insights, "trend", "Fortschritt", "Fehler und Genauigkeit Woche für Woche", () -> InsightScreen.progress(activity, games,
             report.user));

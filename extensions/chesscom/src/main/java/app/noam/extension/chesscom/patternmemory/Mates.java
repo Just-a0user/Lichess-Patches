@@ -22,7 +22,7 @@ final class Mates {
     /** The newest games first. */
     static List<Puzzle> of(List<CoachGame> games, String user) {
         List<CoachGame> newest = new ArrayList<>(games);
-        newest.sort((a, b) -> (b.date == null ? "" : b.date).compareTo(a.date == null ? "" : a.date));
+        newest.sort((a, b) -> Badges.order(b).compareTo(Badges.order(a)));
         List<Puzzle> mates = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (CoachGame game : newest) {
@@ -34,7 +34,7 @@ final class Mates {
                 float score = white ? ply.scoreBefore : -ply.scoreBefore;
                 if (ply.white != white || score < IN_TWO || ply.index - last < APART) continue;
                 Puzzle mate = missed(game, ply);
-                if (mate == null || !seen.add(mate.fen)) continue;
+                if (mate == null || !seen.add(Repertoire.key(mate.fen))) continue;
                 mates.add(mate);
                 last = ply.index;
             }
@@ -55,6 +55,7 @@ final class Mates {
             // The engine's move has to hold up: a score from elsewhere may count differently.
             if (ply.bestMove == null || !inTwo(fen, ply.bestMove) || inTwo(fen, ply.uci)) return null;
             puzzle.mate = 2;
+            puzzle.hardness = Choice.MIDDLE;
             puzzle.solutionUci = ply.bestMove;
         }
         puzzle.fen = fen;
@@ -78,8 +79,8 @@ final class Mates {
             puzzle.setupFen = before.fenBefore;
             puzzle.setupUci = before.uci;
         }
-        puzzle.explanation = (puzzle.mate == 1 ? puzzle.solutionText + " ist matt."
-            : "Nach " + puzzle.solutionText + " ist es im nächsten Zug matt, egal was der Gegner spielt.")
+        puzzle.explanation = (puzzle.mate == 1 ? Texts.upper(puzzle.solutionText) + " ist matt."
+            : Texts.after(puzzle.solutionText) + " ist es im nächsten Zug matt, egal was der Gegner spielt.")
             + " In der Partie hast du " + puzzle.playedText + " gespielt. Schau bei jedem Zug zuerst alle deine Schachs an.";
         return puzzle;
     }

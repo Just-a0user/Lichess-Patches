@@ -159,9 +159,15 @@ public final class Backup {
             String key = keys.next();
             if (!ours(key)) continue;
             if (!samePlayer && (key.equals("coach_user") || key.equals("coach_day") || key.equals("coach_games_seen")
-                || key.equals("coach_stages")
-                || key.startsWith("coach_puzzles_"))) continue;
+                || key.equals("coach_stages") || key.equals("coach_answers") || key.equals("coach_kept") || key.equals("coach_notes")
+                || key.equals("coach_place") || key.equals("coach_guessed") || key.equals("coach_badges_shown") || key.startsWith("coach_puzzles_"))) continue;
             Object value = settings.get(key);
+            // What you wrote since then stays.
+            if (key.equals("coach_kept") || key.equals("coach_notes")) {
+                String text = String.valueOf(value);
+                CoachSettings.addWritten(key.equals("coach_kept") ? text : null, key.equals("coach_notes") ? text : null);
+                continue;
+            }
             Object old = now.get(key);
             if (value instanceof Boolean && (old == null || old instanceof Boolean)) {
                 editor.putBoolean(key, (Boolean) value);

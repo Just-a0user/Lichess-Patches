@@ -24,6 +24,12 @@ public final class CoachGame {
     public float chesscomWhite = Float.NaN, chesscomBlack = Float.NaN;
     public List<CoachPly> plies = new ArrayList<>();
 
+    /** Lets every move know the one before it, which holds the engine's line for the better move. */
+    public CoachGame connect() {
+        for (int i = 1; i < plies.size(); i++) plies.get(i).before = plies.get(i - 1);
+        return this;
+    }
+
     public boolean chesscomReviewed() {
         return !Float.isNaN(chesscomWhite) && !Float.isNaN(chesscomBlack);
     }

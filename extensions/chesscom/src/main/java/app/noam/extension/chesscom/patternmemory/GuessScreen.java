@@ -79,7 +79,7 @@ final class GuessScreen extends CoachUi {
         if (guessed) return;
         CoachPly ply = moments.get(index);
         boolean hit = Recap.right(ply, uci);
-        String text = Texts.move(ply.fenBefore, uci);
+        String text = Texts.upper(Texts.move(ply.fenBefore, uci));
         if (hit) {
             right++;
             CoachSettings.addGuessed();

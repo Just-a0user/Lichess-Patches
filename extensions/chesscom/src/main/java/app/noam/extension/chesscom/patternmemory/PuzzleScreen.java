@@ -30,9 +30,14 @@ final class PuzzleScreen extends CoachUi {
     private final Set<String> answered = new HashSet<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private BoardView board;
-    private TextView task, verdict, explanation, more, hint, solution, next, speak;
-    private int index, right, tried;
-    private boolean solved, hinted;
+    private TextView task, verdict, explanation, more, hint, solution, next, speak, keep;
+    private LinearLayout after;
+    private int index, right, tried, inRow;
+    /** The tips shown for this puzzle; the first one gives no more than the idea and still counts as solved. */
+    private int hints;
+    private boolean solved;
+    /** Wrong at the first try, to go over once more at the end. */
+    private final List<Puzzle> wrong = new ArrayList<>();
     /** The position after the first move of a mate in two and its answer, with that answer; else null. */
     private String second, defence;
 
@@ -85,15 +90,35 @@ final class PuzzleScreen extends CoachUi {
         LinearLayout.LayoutParams toolParams = wide();
         toolParams.setMargins(dp(12), 0, dp(12), dp(4));
         column.addView(tools, toolParams);
+        after = new LinearLayout(getContext());
+        tool(after, "Nochmal", this::again);
+        keep = tool(after, "Merken", () -> KeptScreen.toggle(keep, Practice.position(current()), current().fen, title(current())));
+        tool(after, "Teilen", () -> Sharing.show(activity, title(current()), current().fen, null));
+        column.addView(after, new LinearLayout.LayoutParams(toolParams));
         next = button("Weiter", true, this::next);
         addButton(next);
         load();
         showFullScreen(root);
     }
 
+    private Puzzle current() {
+        return puzzles.get(index);
+    }
+
+    private static String title(Puzzle puzzle) {
+        return (puzzle.opponent == null ? "Zug " : "Gegen " + puzzle.opponent + ", Zug ") + (puzzle.ply / 2 + 1);
+    }
+
+    /** The puzzle from the start, for practice: its answer has been counted. */
+    private void again() {
+        CoachVoice.stop();
+        load();
+    }
+
     private void load() {
         Puzzle puzzle = puzzles.get(index);
-        solved = hinted = false;
+        solved = false;
+        hints = 0;
         second = defence = null;
         more.setVisibility(View.GONE);
         title("Puzzle " + (index + 1) + " von " + puzzles.size());
@@ -104,7 +129,8 @@ final class PuzzleScreen extends CoachUi {
             : "Du bist " + side + ". Finde den besten Zug.");
         verdict.setText("");
         explanation.setText(puzzle.opponent == null ? "" : "Aus deiner Partie gegen " + puzzle.opponent
-            + (puzzle.gameDate == null ? "" : " (" + puzzle.gameDate + ")"));
+            + (puzzle.gameDate == null ? "" : " (" + Texts.date(puzzle.gameDate) + ")")
+            + (puzzle.times > 1 ? ". Hier hast du schon in " + puzzle.times + " Partien falsch gespielt." : ""));
         finished(false);
         if (puzzle.setupFen != null && puzzle.setupUci != null) {
             // The opponent's move first, so it is clear what changed.
@@ -122,10 +148,12 @@ final class PuzzleScreen extends CoachUi {
         if (second != null) {
             board.show(second, puzzle.yourWhite(), this::moved);
             board.lastMove(defence);
+            showHints();
             return;
         }
         board.show(puzzle.fen, puzzle.yourWhite(), this::moved);
         if (puzzle.setupUci != null) board.lastMove(puzzle.setupUci);
+        showHints();
     }
 
     private void moved(String uci) {
@@ -139,15 +167,14 @@ final class PuzzleScreen extends CoachUi {
             return;
         }
         boolean correct = puzzle.solvedBy(uci);
-        count(puzzle, correct && !hinted);
+        count(puzzle, correct && hints < 2);
         if (correct) {
             solved = true;
             boolean same = uci.equals(puzzle.solutionUci);
-            board.play(uci, () -> verdict(puzzle, true, same ? "Richtig!" : "Richtig! Genauso gut wie "
-                + puzzle.solutionText + "."));
+            board.play(uci, () -> verdict(puzzle, true, praise() + (same ? "" : " Genauso gut wie " + puzzle.solutionText + ".")));
             return;
         }
-        String san = Texts.move(puzzle.fen, uci);
+        String san = Texts.upper(Texts.move(puzzle.fen, uci));
         wrong(puzzle, uci, uci.equals(puzzle.playedUci) ? san + " war dein Zug in der Partie. Such einen besseren."
             : san + " ist nicht der beste Zug. Versuch es noch mal.");
     }
@@ -156,7 +183,7 @@ final class PuzzleScreen extends CoachUi {
     private void mate(Puzzle puzzle, String uci) {
         String from = second != null ? second : puzzle.fen;
         if (Mates.inOne(from).contains(uci)) {
-            count(puzzle, !hinted);
+            count(puzzle, hints < 2);
             solved = true;
             board.play(uci, () -> verdict(puzzle, true, "Matt! Richtig gelöst."));
         } else if (second == null && puzzle.mate == 2 && (puzzle.solvedBy(uci) || Mates.inTwo(from, uci))) {
@@ -172,12 +199,17 @@ final class PuzzleScreen extends CoachUi {
             });
         } else {
             count(puzzle, false);
-            wrong(puzzle, uci, Texts.move(from, uci) + (second == null && puzzle.mate == 2 ? " reicht nicht für ein Matt in zwei Zügen."
+            wrong(puzzle, uci, Texts.upper(Texts.move(from, uci)) + (second == null && puzzle.mate == 2 ? " reicht nicht für ein Matt in zwei Zügen."
                 : " ist kein Matt.") + " Versuch es noch mal.");
         }
     }
 
+    private String praise() {
+        return inRow >= 3 ? "Richtig! " + inRow + " in Folge." : "Richtig!";
+    }
+
     private void wrong(Puzzle puzzle, String uci, String text) {
+        Haptics.answer(board, false);
         board.play(uci, () -> {
             verdict.setTextColor(BAD);
             verdict.setText(text);
@@ -187,9 +219,24 @@ final class PuzzleScreen extends CoachUi {
         });
     }
 
+    /** First the idea, then the piece, then where it goes. */
     private void giveHint() {
-        hinted = true;
-        board.hint(second != null ? Mates.inOne(second).get(0) : puzzles.get(index).solutionUci);
+        hints = Math.min(Hints.STEPS, hints + 1);
+        verdict.setTextColor(TEXT);
+        verdict.setText(Hints.of(second != null ? second : current().fen, toFind(), hints, current().threat));
+        showHints();
+        hint.setText(hints == 1 ? "Welche Figur?" : "Wohin?");
+        hint.setVisibility(hints < Hints.STEPS ? View.VISIBLE : View.GONE);
+    }
+
+    private String toFind() {
+        return second != null ? Mates.inOne(second).get(0) : current().solutionUci;
+    }
+
+    /** The tips stay on the board after a wrong try. */
+    private void showHints() {
+        if (hints >= 2) board.hint(toFind());
+        if (hints == Hints.STEPS) board.arrow(toFind(), BoardView.GREEN);
     }
 
     private void giveUp() {
@@ -206,11 +253,13 @@ final class PuzzleScreen extends CoachUi {
         if (!answered.add(puzzle.key)) return;
         tried++;
         if (correct) right++;
-        Practice.answered(puzzle);
-        CoachSettings.answered(puzzle.key, correct);
+        else wrong.add(puzzle);
+        inRow = correct ? inRow + 1 : 0;
+        CoachSettings.answered(puzzle, correct);
     }
 
     private void verdict(Puzzle puzzle, boolean correct, String text) {
+        if (correct) Haptics.answer(board, true);
         verdict.setTextColor(correct ? GOOD : BAD);
         verdict.setText(text);
         StringBuilder full = new StringBuilder(puzzle.explanation == null ? "" : puzzle.explanation);
@@ -232,6 +281,9 @@ final class PuzzleScreen extends CoachUi {
 
     private void finished(boolean done) {
         hint.setVisibility(done ? View.GONE : View.VISIBLE);
+        if (!done) hint.setText("Tipp");
+        after.setVisibility(done ? View.VISIBLE : View.GONE);
+        KeptScreen.label(keep, KeptScreen.kept(Practice.position(current())));
         solution.setVisibility(done ? View.GONE : View.VISIBLE);
         speak.setVisibility(done ? View.VISIBLE : View.GONE);
         next.setText(!done ? "Überspringen" : index + 1 < puzzles.size() ? "Weiter" : "Fertig");
@@ -245,10 +297,32 @@ final class PuzzleScreen extends CoachUi {
             load();
             return;
         }
-        if (tried > 0) {
-            Utils.toast(right + " von " + tried + " auf Anhieb gelöst");
+        if (!wrong.isEmpty()) {
+            summary();
+            return;
         }
+        if (tried > 0) Utils.toast(right + " von " + tried + " auf Anhieb gelöst");
         dismiss();
+    }
+
+    /** The end of a session with mistakes: they can be gone over right away, which does not count again. */
+    private void summary() {
+        column.removeAllViews();
+        title("Geschafft");
+        LinearLayout card = card();
+        row(card, right + " von " + tried + " auf Anhieb gelöst", "Die falschen kommen morgen wieder.", null);
+        for (Puzzle puzzle : wrong) {
+            divider(card);
+            row(card, title(puzzle), "Richtig war " + puzzle.solutionText, null);
+        }
+        addButton(button("Falsche noch mal (" + wrong.size() + ")", true, () -> {
+            PuzzleScreen again = new PuzzleScreen(activity, wrong, closed);
+            for (Puzzle puzzle : wrong) again.answered.add(puzzle.key);
+            closed = null;
+            again.build();
+            dismiss();
+        }));
+        addButton(button("Fertig", false, this::dismiss));
     }
 
     @Override

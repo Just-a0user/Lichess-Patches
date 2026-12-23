@@ -1096,6 +1096,8 @@ abstract class SettingsPages extends SettingsViews {
         list.addView(puzzles, cardParams());
         add(puzzles, switchRow("Auch Ungenauigkeiten als Puzzle", null, CoachSettings.inaccuracyPuzzles(),
             CoachSettings::setInaccuracyPuzzles));
+        add(puzzles, switchRow("Vibration bei Antworten", "Ein kurzes Zeichen für richtig und falsch.", CoachSettings.haptics(),
+            CoachSettings::setHaptics));
         int done = CoachSettings.donePuzzles().size(), waiting = CoachSettings.repetition().size();
         if (done + waiting > 0) {
             add(puzzles, actionRow("Gelöste Fehler-Puzzles zurücksetzen", done + " gelöst, " + waiting + " in Wiederholung", () ->

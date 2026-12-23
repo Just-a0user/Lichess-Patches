@@ -34,7 +34,7 @@ final class Defaults {
             "coach_sensitivity"});
         KEYS.put(Features.PAGE_COACH_NIGHT, new String[]{"coach_night_on", "coach_night_limit", "coach_night_depth", "coach_night_heat",
             "coach_night_hours", "coach_night_charging", "coach_night_again", "coach_night_screensaver"});
-        KEYS.put(Features.PAGE_COACH_PUZZLES, new String[]{"coach_puzzles", "coach_inaccuracy_puzzles", "coach_voice",
+        KEYS.put(Features.PAGE_COACH_PUZZLES, new String[]{"coach_puzzles", "coach_inaccuracy_puzzles", "coach_haptics", "coach_voice",
             "coach_voice_kinds", "pm_voice_person", "pm_voice_engine", "pm_voice_speed", "coach_reminder"});
         KEYS.put(Features.PAGE_COACH_REPORT, new String[]{"coach_patterns", "coach_trend", "pm_trainer"});
     }

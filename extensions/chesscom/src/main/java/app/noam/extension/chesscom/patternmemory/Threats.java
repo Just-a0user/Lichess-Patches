@@ -26,7 +26,7 @@ final class Threats {
 
     static List<Puzzle> of(List<CoachGame> games, String user, Repeated repeated) {
         List<CoachGame> newest = new ArrayList<>(games);
-        newest.sort((a, b) -> (b.date == null ? "" : b.date).compareTo(a.date == null ? "" : a.date));
+        newest.sort((a, b) -> Badges.order(b).compareTo(Badges.order(a)));
         List<Puzzle> threats = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (CoachGame game : newest) {
@@ -37,7 +37,7 @@ final class Threats {
                 if (ply.white != white || !ply.isMistake() || ply.lineAfter.isEmpty()
                     || !repeated.counts(game, ply, Motifs.classify(ply))) continue;
                 Puzzle threat = threat(game, ply);
-                if (threat != null && seen.add(threat.fen)) threats.add(threat);
+                if (threat != null && seen.add(Repertoire.key(threat.fen))) threats.add(threat);
             }
         }
         return threats;
@@ -69,7 +69,9 @@ final class Threats {
         }
         puzzle.setupFen = ply.fenBefore;
         puzzle.setupUci = ply.uci;
-        puzzle.motif = Motifs.classify(ply).motif;
+        Motifs.Result why = Motifs.classify(ply);
+        puzzle.motif = why.motif;
+        puzzle.hardness = Choice.hardness(idea);
         puzzle.judgment = ply.judgment;
         puzzle.loss = ply.loss();
         puzzle.gameLink = game.link;
@@ -77,10 +79,14 @@ final class Threats {
         puzzle.opponent = ply.white ? game.black : game.white;
         puzzle.ply = ply.index;
         puzzle.key = CoachGame.key(game) + "#" + ply.index + "!";
-        StringBuilder text = new StringBuilder("Dein Gegner spielt ").append(puzzle.solutionText).append(", das ")
-            .append(idea).append('.');
+        StringBuilder text = new StringBuilder("Dein Gegner spielt ").append(puzzle.solutionText)
+            .append(idea.equals("ist matt") ? ", und du bist matt" : " und " + idea).append('.');
+        // What makes the answer strong, when the coach can name it.
+        if (why.named() && fen.equals(why.fen) && reply.equals(why.move) && !idea.equals("ist matt")) {
+            text.append(' ').append(Texts.what(why, puzzle.playedText));
+        }
         if (ply.bestMove != null && !ply.bestMove.equals(ply.uci)) {
-            text.append(" Mit ").append(Texts.move(ply.fenBefore, ply.bestMove)).append(" hättest du besser gestanden.");
+            text.append(" Mit ").append(Texts.dative(Texts.move(ply.fenBefore, ply.bestMove))).append(" hättest du besser gestanden.");
         }
         puzzle.explanation = text.toString();
         return puzzle;

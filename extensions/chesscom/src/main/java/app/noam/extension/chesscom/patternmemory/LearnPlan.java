@@ -147,10 +147,10 @@ final class LearnPlan {
     /** Whether the game shows the stage's skill; null when it has nothing to say about it. */
     static Boolean good(Stage stage, CoachGame game, boolean white) {
         switch (stage) {
-            case SAFE: return count(game, white, EnumSet.of(Motif.HANGING_PIECE)) <= 1;
-            case LISTEN: return count(game, white, EnumSet.of(Motif.IGNORED_THREAT, Motif.ALLOWED_FORK, Motif.ALLOWED_PIN,
+            case SAFE: return count(game, white, EnumSet.of(Motif.HANGING_PIECE, Motif.BAD_TRADE)) <= 1;
+            case LISTEN: return count(game, white, EnumSet.of(Motif.IGNORED_THREAT, Motif.ALLOWED_ATTACK, Motif.ALLOWED_FORK, Motif.ALLOWED_PIN,
                 Motif.ALLOWED_SKEWER)) == 0;
-            case TAKE: return count(game, white, EnumSet.of(Motif.MISSED_CAPTURE)) == 0;
+            case TAKE: return count(game, white, EnumSet.of(Motif.MISSED_CAPTURE, Motif.MISSED_TACTIC)) == 0;
             case MATE: return count(game, white, EnumSet.of(Motif.MISSED_MATE, Motif.ALLOWED_MATE)) == 0
                 && Mates.of(Arrays.asList(game), white ? game.white : game.black).isEmpty();
             case OPENING_PLAY: return opening(game, white);
