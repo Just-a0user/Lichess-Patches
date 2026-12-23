@@ -40,7 +40,10 @@ final class LichessServerReview {
     private LichessServerReview() {}
 
     static ReviewData review(String pgn, String[] fens, int plies, Waiting waiting) throws Throwable {
-        String id = LichessSession.analyse(pgn);
+        return await(LichessSession.analyse(pgn), fens, plies, waiting);
+    }
+
+    private static ReviewData await(String id, String[] fens, int plies, Waiting waiting) throws Throwable {
         long start = System.currentTimeMillis();
         int wanted = Math.min(plies, MAX_PLIES) - 1, failures = 0;
         while (true) {
@@ -118,7 +121,8 @@ final class LichessServerReview {
                     ply.judgment = judgment.optString("name").toLowerCase(Locale.ROOT);
                     ply.miss = judgment.optString("comment").startsWith(LOST_MATE);
                 }
-                String best = standardCastling(fens[k], entry.optString("best", ""));
+                // Lichess writes castling as the king taking its rook (e1h1); chess.com as e1g1.
+                String best = BoardUtil.normalizeCastling(BoardUtil.parseBoard(fens[k]), entry.optString("best", ""));
                 if (!best.isEmpty()) {
                     String variation = entry.optString("variation", "");
                     ply.bestLine = variation.isEmpty() ? Arrays.asList(best)
@@ -154,11 +158,6 @@ final class LichessServerReview {
         }
         data.scorePhases(fens, winAfter);
         return data;
-    }
-
-    /** Lichess writes castling as the king taking its rook (e1h1); chess.com as e1g1. */
-    static String standardCastling(String fen, String uci) {
-        return fen == null ? uci : BoardUtil.normalizeCastling(BoardUtil.parseBoard(fen), uci);
     }
 
     private static void side(ReviewData data, JSONObject player, boolean white) {

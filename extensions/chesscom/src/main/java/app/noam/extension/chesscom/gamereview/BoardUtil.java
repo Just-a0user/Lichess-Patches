@@ -219,7 +219,8 @@ public final class BoardUtil {
         char piece = Character.toLowerCase(b[from]);
         boolean white = Character.isUpperCase(b[from]);
         if (piece == 'k' && Math.abs(to - from) == 2 && from == (white ? 60 : 4)) {
-            return fields[2].indexOf((char) ((to > from ? 'k' : 'q') - (white ? 32 : 0))) >= 0 && clear(b, from, to);
+            return fields[2].indexOf((char) ((to > from ? 'k' : 'q') - (white ? 32 : 0))) >= 0
+                && clear(b, from, to > from ? from + 3 : from - 4);
         }
         if (piece == 'p') {
             int forward = white ? -8 : 8;
