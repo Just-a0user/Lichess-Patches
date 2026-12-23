@@ -149,6 +149,27 @@ public final class GameFetcher {
         return found;
     }
 
+    /** The newest game that ended at or after {@code since} (seconds since 1970), from the latest month; or null. */
+    static Raw latest(String user, int classes, boolean ratedOnly, long since) throws IOException {
+        String name = URLEncoder.encode(user.toLowerCase(Locale.ROOT), "UTF-8");
+        SimpleDateFormat pgnDate = new SimpleDateFormat("yyyy.MM.dd", Locale.ROOT);
+        pgnDate.setTimeZone(TimeZone.getTimeZone("UTC"));
+        try {
+            JSONArray archives = new JSONObject(get(API + name + "/games/archives")).getJSONArray("archives");
+            if (archives.length() == 0) return null;
+            JSONArray games = new JSONObject(get(archives.getString(archives.length() - 1))).getJSONArray("games");
+            for (int g = games.length() - 1; g >= 0; g--) {
+                JSONObject game = games.getJSONObject(g);
+                if (game.optLong("end_time") < since) return null;
+                Raw raw = convert(game, user, classes, ratedOnly, pgnDate);
+                if (raw != null) return raw;
+            }
+            return null;
+        } catch (JSONException e) {
+            throw new IOException("The latest games could not be read", e);
+        }
+    }
+
     private static Raw convert(JSONObject game, String user, int classes, boolean ratedOnly, SimpleDateFormat pgnDate)
             throws JSONException {
         if (!"chess".equals(game.optString("rules", "chess"))) return null;

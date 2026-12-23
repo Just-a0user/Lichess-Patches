@@ -70,6 +70,8 @@ final class ReportScreen extends CoachUi {
 
     private void train() {
         LinearLayout tactics = card();
+        row(tactics, "Rate den Zug", "Die wichtigsten Stellen deiner letzten Partien", this::guess);
+        divider(tactics);
         row(tactics, "Matt-Training", report.mates.isEmpty() ? "Noch kein verpasstes Matt gefunden" : count(report.mates,
             "verpasstes Matt", "verpasste Matts") + " in 1 oder 2 Zügen", report.mates.isEmpty() ? null
             : () -> practise(open(report.mates)));
@@ -102,6 +104,11 @@ final class ReportScreen extends CoachUi {
 
     private void insights() {
         LinearLayout insights = card();
+        Badges badges = BadgesScreen.count(games);
+        Badges.Badge next = badges.next();
+        row(insights, "Abzeichen", badges.done() + " von " + badges.total() + (next == null ? "" : " · als Nächstes: "
+            + next.title), () -> BadgesScreen.show(activity, games));
+        divider(insights);
         row(insights, "Fortschritt", "Fehler und Genauigkeit Woche für Woche", () -> InsightScreen.progress(activity, games,
             report.user));
         divider(insights);
@@ -150,7 +157,12 @@ final class ReportScreen extends CoachUi {
 
     private void games() {
         LinearLayout list = card();
-        row(list, "Deine Partien", "Genauigkeit und jeder Fehler erklärt", () -> GamesScreen.show(activity, games));
+        CoachGame last = newest(null);
+        if (last != null) {
+            row(list, "Fazit der letzten Partie", "Gegen " + Recap.of(last, report.user).opponent, () -> RecapScreen.show(activity, last));
+            divider(list);
+        }
+        row(list, "Deine Partien", "Fazit, Genauigkeit und jeder Fehler erklärt", () -> GamesScreen.show(activity, games));
         row(card(), report.user, String.format(Locale.GERMAN, "%d Partien, %d Züge, %d Fehler", report.games, report.moves,
             report.mistakes) + (report.slips == 0 ? "" : ", davon " + report.slips + " einmalige ausgeblendet"), null);
 
@@ -162,6 +174,25 @@ final class ReportScreen extends CoachUi {
         });
         row(actions, "Nacht-Analyse", Overnight.isRunning() ? Overnight.status
             : "Viele Partien, tiefer, mit der ganzen Power des Handys", () -> Overnight.open(activity));
+    }
+
+    /** Your newest game that is not in {@code seen}, and then one with something to guess; null when there is none. */
+    private CoachGame newest(java.util.Set<String> seen) {
+        CoachGame newest = null;
+        for (CoachGame game : games) {
+            Boolean white = PatternMiner.sideOf(game, report.user);
+            if (white == null || game.plies.isEmpty()) continue;
+            if (newest != null && Badges.order(newest).compareTo(Badges.order(game)) >= 0) continue;
+            if (seen != null && (seen.contains(CoachGame.key(game)) || Recap.moments(game, white).isEmpty())) continue;
+            newest = game;
+        }
+        return newest;
+    }
+
+    private void guess() {
+        CoachGame game = newest(CoachSettings.gamesSeen());
+        if (game == null) Utils.toast("Alle Partien durch. Über Deine Partien kannst du jede noch mal raten.");
+        else GuessScreen.show(activity, game, this::fill);
     }
 
     private void opening(List<CoachGame> from, boolean white) {

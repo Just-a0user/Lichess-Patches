@@ -8,7 +8,9 @@ import android.speech.tts.TextToSpeech;
 
 import java.util.Locale;
 
+import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.diagnostics.Diagnostics;
 
 /**
  * The coach's voice: its own voice when the "Coach voice" patch is in, otherwise (or when it fails) the
@@ -21,6 +23,13 @@ public final class CoachVoice {
     private static boolean ready;
     private static volatile boolean warned;
     private static String pending;
+    /** Android's speech engine can fail to answer at all; without this every later text would wait for it. */
+    private static final long START_MS = 8_000;
+    private static final Runnable SILENT = () -> {
+        if (engine == null || ready) return;
+        shutdown();
+        problem("Die Sprachausgabe deines Handys antwortet nicht. Tipp noch mal auf Vorlesen.");
+    };
 
     private CoachVoice() {}
 
@@ -28,6 +37,8 @@ public final class CoachVoice {
     public static void read(Context context, String text) {
         if (context == null) return;
         warned = false;
+        // A tap deserves a new try, whatever went wrong before.
+        OwnVoice.retry();
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         if (audio != null && audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
             Utils.toast("Die Medienlautstärke steht auf null.");
@@ -39,6 +50,9 @@ public final class CoachVoice {
 
     public static void say(Context context, String text) {
         if (context == null || text == null || text.trim().isEmpty()) return;
+        Diagnostics.note("Stimme: " + text.length() + " Zeichen, gewählt " + (CoachSettings.voiceEngine() == 0 ? "Coach" : "Handy")
+            + ", Patch " + (Features.coachVoicePatched() ? "an" : "aus") + ", bereit " + OwnVoice.usable(context) + ", geladen "
+            + OwnVoice.loaded() + (OwnVoice.problem() == null ? "" : ", zuletzt: " + OwnVoice.problem()));
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         if (CoachSettings.voiceEngine() == 0 && OwnVoice.usable(app)) {
             // What it has not said yet goes to the phone's voice.
@@ -53,7 +67,6 @@ public final class CoachVoice {
 
     /** A sentence to hear the chosen voice with. */
     public static void sample(Context context) {
-        OwnVoice.retry();
         read(context, "Hallo, ich bin dein Coach. Besser war Springer f3. Der Zug bringt den Springer ins Spiel.");
     }
 
@@ -76,7 +89,13 @@ public final class CoachVoice {
                 pending = text;
                 ready = false;
                 // The answer always comes later, on this thread, after "engine" is set.
-                engine = new TextToSpeech(app, status -> MAIN.post(() -> started(status)));
+                TextToSpeech[] started = new TextToSpeech[1];
+                started[0] = new TextToSpeech(app, status -> MAIN.post(() -> {
+                    if (started[0] == engine) started(status);
+                }));
+                engine = started[0];
+                MAIN.removeCallbacks(SILENT);
+                MAIN.postDelayed(SILENT, START_MS);
                 return;
             }
             if (!ready) {
@@ -85,9 +104,9 @@ public final class CoachVoice {
             }
             engine.setSpeechRate(CoachSettings.voiceSpeed());
             if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "coach") != TextToSpeech.SUCCESS) {
-                // Its service was ended by Android; the next try starts it again.
+                // Its service was ended by Android; a new one takes the text.
                 shutdown();
-                problem("Die Sprachausgabe deines Handys antwortet nicht. Tipp noch mal auf Vorlesen.");
+                speak(app, text);
             }
         } catch (RuntimeException e) {
             Utils.logError("The coach voice failed", e);
@@ -127,6 +146,7 @@ public final class CoachVoice {
 
     private static void problem(String message) {
         Utils.log("Coach voice: " + message);
+        Diagnostics.note("Stimme: " + message);
         if (warned) return;
         warned = true;
         Utils.toast(message);

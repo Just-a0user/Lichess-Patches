@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
+import app.noam.extension.chesscom.patternmemory.AfterGame;
 import app.noam.extension.chesscom.patternmemory.DayReminder;
 import app.noam.extension.chesscom.crash.CrashHandler;
 import app.noam.extension.chesscom.diagnostics.Diagnostics;
@@ -183,6 +184,7 @@ public final class Utils {
         public void onActivityResumed(Activity activity) {
             resumedActivity = new WeakReference<>(activity);
             Diagnostics.onActivityResumed(activity);
+            AfterGame.onActivityResumed(activity);
             Welcome.onScreenShown(activity);
             try {
                 DiscordPresence.onActivityResumed(activity);

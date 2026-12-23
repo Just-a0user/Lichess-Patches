@@ -13,7 +13,7 @@ import java.util.Locale;
 
 import app.noam.extension.chesscom.gamereview.CoachBridge;
 
-/** Every analysed game with its accuracy, newest first; a tap goes through its mistakes. */
+/** Every analysed game with its accuracy, newest first; a tap opens its recap. */
 final class GamesScreen extends CoachUi {
     private static final int PAGE = 40;
 
@@ -27,20 +27,11 @@ final class GamesScreen extends CoachUi {
 
     static void show(Activity activity, List<CoachGame> all) {
         List<CoachGame> games = new ArrayList<>(all);
-        Collections.sort(games, (a, b) -> number(b).compareTo(number(a)));
+        Collections.sort(games, (a, b) -> Badges.order(b).compareTo(Badges.order(a)));
         GamesScreen screen = new GamesScreen(activity, games);
         LinearLayout root = screen.page("Deine Partien");
         screen.fill();
         screen.showFullScreen(root);
-    }
-
-    /** Dates sort as text ("2026.12.20"); within a day the higher game number is the newer one. */
-    private static String number(CoachGame game) {
-        String link = CoachGame.key(game.link, "");
-        String id = link.substring(link.indexOf('/') + 1);
-        StringBuilder key = new StringBuilder(game.date == null ? "" : game.date).append('|');
-        for (int i = id.length(); i < 20; i++) key.append('0');
-        return key.append(id).toString();
     }
 
     private void fill() {
@@ -67,7 +58,7 @@ final class GamesScreen extends CoachUi {
         int mistakes = Explained.mistakes(game).size();
         String detail = result(game, side) + (game.date == null ? "" : " · " + game.date)
             + " · " + (mistakes == 1 ? "1 Fehler" : mistakes + " Fehler");
-        LinearLayout row = row(into, title, detail, () -> ExplainScreen.show(activity, game, 0));
+        LinearLayout row = row(into, title, detail, () -> RecapScreen.show(activity, game));
 
         float[] local = game.chesscomReviewed() ? new float[]{game.chesscomWhite, game.chesscomBlack} : CoachBridge.accuracy(game);
         if (local == null) return;

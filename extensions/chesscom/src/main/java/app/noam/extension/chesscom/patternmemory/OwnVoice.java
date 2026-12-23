@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.diagnostics.Diagnostics;
 
 /**
  * The coach's own German voices: the Supertonic 3 model run by sherpa-onnx on the phone. The libraries
@@ -34,17 +35,18 @@ final class OwnVoice {
     /** Where earlier versions kept a voice that is no longer used. */
     private static final String OLD = "coach_voice";
 
-    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "coach-voice");
-        t.setDaemon(true);
-        return t;
-    });
+    /** How long a sentence may take before the voice counts as stuck; loading the model comes on top. */
+    private static final long STUCK_MS = 25_000, STUCK_LOADING_MS = 90_000;
 
-    private static final ExecutorService PLAYER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "coach-voice-player");
-        t.setDaemon(true);
-        return t;
-    });
+    private static volatile ExecutorService worker = thread("coach-voice"), player = thread("coach-voice-player");
+
+    private static ExecutorService thread(String name) {
+        return Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            return t;
+        });
+    }
 
     private static volatile OfflineTts tts;
     private static volatile boolean broken;
@@ -80,6 +82,7 @@ final class OwnVoice {
         broken = true;
         problem = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
         Utils.logError(what + "; using the phone's voice from now on", t);
+        Diagnostics.note("Stimme: " + what + " " + t);
     }
 
     /** Whether the voice is in memory, so it can start at once. */
@@ -113,7 +116,7 @@ final class OwnVoice {
         final int mine = ++generation;
         stopPlayback();
         BlockingQueue<Part> parts = new LinkedBlockingQueue<>();
-        WORKER.execute(() -> {
+        worker.execute(() -> {
             List<String> sentences = CoachSpeech.sentences(text);
             int at = 0;
             try {
@@ -136,10 +139,10 @@ final class OwnVoice {
                 parts.add(new Part(null, 0, String.join(" ", sentences.subList(at, sentences.size()))));
             }
         });
-        PLAYER.execute(() -> {
+        player.execute(() -> {
             String rest = null;
             try {
-                rest = play(parts, mine);
+                rest = play(parts, mine, text);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Throwable t) {
@@ -175,14 +178,25 @@ final class OwnVoice {
     }
 
     /** Plays the parts as they come in; returns the text left over when the voice failed on the way. */
-    private static String play(BlockingQueue<Part> parts, int mine) throws InterruptedException, IOException {
+    private static String play(BlockingQueue<Part> parts, int mine, String text) throws InterruptedException, IOException {
         AudioTrack track = null;
         int written = 0, rate = 0;
+        boolean loading = tts == null, heard = false;
+        long waiting = System.currentTimeMillis();
         String rest = null;
         try {
             while (mine == generation) {
                 Part part = parts.poll(200, TimeUnit.MILLISECONDS);
-                if (part == null) continue;
+                if (part == null) {
+                    if (System.currentTimeMillis() - waiting < (loading ? STUCK_LOADING_MS : STUCK_MS)) continue;
+                    // The engine hangs: leave it its thread, so that the next try is not stuck behind it.
+                    worker = thread("coach-voice");
+                    tts = null;
+                    failed("The coach's own voice hangs", new IOException("keine Antwort nach "
+                        + (System.currentTimeMillis() - waiting) / 1000 + " s"));
+                    return heard ? null : text;
+                }
+                loading = false;
                 if (part.samples == null) {
                     rest = part.rest;
                     break;
@@ -193,13 +207,35 @@ final class OwnVoice {
                     playing = track;
                     track.play();
                 }
-                // In short pieces, so a stop is heard at once.
+                // Never blocking: a write to a track that was paused meanwhile would wait forever, and with it
+                // everything read out afterwards.
+                long moved = System.currentTimeMillis();
                 for (int at = 0; at < part.samples.length && mine == generation; ) {
-                    int count = track.write(part.samples, at, Math.min(rate / 5, part.samples.length - at));
+                    int count = track.write(part.samples, at, Math.min(rate / 5, part.samples.length - at),
+                        AudioTrack.WRITE_NON_BLOCKING);
+                    if (count == AudioTrack.ERROR_DEAD_OBJECT) {
+                        // Android moved the sound elsewhere, such as to headphones: go on with a new track.
+                        track.release();
+                        track = track(rate);
+                        playing = track;
+                        track.play();
+                        written = 0;
+                        continue;
+                    }
                     if (count < 0) throw new IOException("AudioTrack write: " + count);
+                    if (count == 0) {
+                        // Its half a second is full, or the system paused it.
+                        if (System.currentTimeMillis() - moved > 10_000) throw new IOException("the sound does not move");
+                        if (track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) track.play();
+                        Thread.sleep(40);
+                        continue;
+                    }
+                    moved = System.currentTimeMillis();
                     at += count;
                     written += count;
                 }
+                heard = true;
+                waiting = System.currentTimeMillis();
             }
             if (track != null && mine == generation) {
                 // Plays what is still in the buffer; the head is only watched so it is not cut off.

@@ -35,6 +35,7 @@ public final class PatternMemoryCheck {
         trainers();
         basics();
         repeated();
+        recaps();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
@@ -502,6 +503,49 @@ public final class PatternMemoryCheck {
         String pgn = "[White \"Me\"]\n[Black \"Opp\"]\n[SetUp \"1\"]\n[FEN \"" + FenReplay.START + "\"]\n\n1. e4 e5 2. Nf3 d6 3. Ng5 Qxg5 0-1";
         check("the normal start may be named", PgnMoves.sans(pgn) != null && PgnMoves.sans(pgn).size() == 6);
         check("another start is not read", PgnMoves.sans("[FEN \"4k3/8/8/8/8/8/8/4K3 w - - 0 1\"]\n\n1. Kd1 *") == null);
+    }
+
+    private static void recaps() {
+        CoachGame lost = game(60, true, "0-1", "2026.12.20", "e2e4", "e7e5", "g1f3", "d7d6", "f3g5", "d8g5");
+        for (CoachPly ply : lost.plies) ply.bestMove = ply.uci;
+        CoachPly bad = lost.plies.get(4), punish = lost.plies.get(5);
+        bad.judgment = "blunder";
+        bad.bestMove = "d2d4";
+        bad.alternatives.add("f1c4");
+        bad.scoreAfter = -4f;
+        bad.lineAfter.add("d8g5");
+        Recap mine = Recap.of(lost, "me"), theirs = Recap.of(lost, "opp");
+        check("a recap", mine.worst == bad && "Verloren".equals(mine.result) && mine.lesson.contains("gedeckt"));
+        check("a clean side", theirs.worst == null && "Gewonnen".equals(theirs.result) && theirs.good.contains("bestraft"));
+        check("not your game", Recap.of(lost, "someone") == null);
+        check("moments of both kinds", Recap.moments(lost, true).equals(Arrays.asList(bad))
+            && Recap.moments(lost, false).equals(Arrays.asList(punish)));
+        check("guesses", Recap.right(bad, "d2d4") && Recap.right(bad, "f1c4") && !Recap.right(bad, "f3g5"));
+        System.out.println("      " + mine.spoken());
+
+        List<CoachGame> games = new ArrayList<>();
+        for (int g = 0; g < 7; g++) {
+            // Ten quiet moves each: the knights out and back.
+            String[] moves = new String[20];
+            for (int i = 0; i < 20; i++) moves[i] = new String[]{"g1f3", "g8f6", "f3g1", "f6g8"}[i % 4];
+            CoachGame game = game(70 + g, true, "1-0", "2026.12.0" + (g + 1), moves);
+            game.plies.get(8).scoreBefore = g < 3 ? -5f : 0f;
+            games.add(game);
+        }
+        CoachPly queen = games.get(1).plies.get(0);
+        queen.fenBefore = "3rk3/8/8/8/8/8/8/4K2Q w - - 0 1";
+        queen.uci = "h1d5";
+        queen.judgment = "blunder";
+        queen.lineAfter.add("d8d5");
+        java.util.Collections.reverse(games);
+        Badges badges = Badges.of(games, "me", 7, 3, 0);
+        java.util.Map<String, Badges.Badge> by = new java.util.HashMap<>();
+        for (Badges.Badge badge : badges.all) by.put(badge.id, badge);
+        check("a hung queen breaks the row", by.get("queen").have == 5 && by.get("queen").level() == 1);
+        check("wins from behind", by.get("comeback").have == 3);
+        check("the streak", by.get("streak").level() == 2 && by.get("streak").describe().startsWith("30 Tage"));
+        check("new steps once", badges.fresh(new java.util.HashSet<>()).size() > 0 && badges.fresh(badges.keys()).isEmpty());
+        check("no games, no badge", Badges.of(new ArrayList<>(), "me", 0, 0, 0).done() == 0);
     }
 
     private static void trainers() {

@@ -140,19 +140,7 @@ final class Week {
             if (most == null || entry.getValue() > now.motifs.get(most)) most = entry.getKey();
         }
         if (most == null) return "Spiel ein paar Partien und lass sie analysieren.";
-        switch (most) {
-            case MISSED_MATE: return "Schau bei jedem Zug zuerst alle deine Schachs an.";
-            case ALLOWED_MATE: return "Prüf vor jedem Zug, welche Schachs dein Gegner hat.";
-            case HANGING_PIECE: return "Frag dich vor jedem Zug: Ist danach alles gedeckt?";
-            case IGNORED_THREAT: return "Frag dich nach jedem Zug des Gegners: Was droht er?";
-            case MISSED_CAPTURE: return "Geh vor jedem Zug alle Schlagzüge durch.";
-            case ALLOWED_FORK:
-            case ALLOWED_PIN:
-            case ALLOWED_SKEWER: return "Achte darauf, welche deiner Figuren auf einer Linie oder in Springerweite stehen.";
-            case OPENING_MISTAKE: return "Übe jeden Tag eine Eröffnung im Eröffnungs-Trainer.";
-            case ENDGAME_MISTAKE: return "Spiel jeden Tag eine gewonnene Stellung zu Ende.";
-            default: return "Nimm dir vor jedem Zug Zeit für die Frage, welche Figur am schlechtesten steht.";
-        }
+        return Recap.advice(most);
     }
 
     String spoken() {

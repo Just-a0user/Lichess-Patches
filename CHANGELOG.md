@@ -1,3 +1,16 @@
+# [1.24.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.23.1...v1.24.0) (2026-12-23)
+
+### Features
+
+* **Pattern Memory Coach:** a recap after a game: once you have left a finished game against a person, the coach analyses it and offers what went well, your costliest mistake and one thing to take along, with one tap to practise that position. It can be switched off and never runs while a game is on screen
+* **Pattern Memory Coach:** "Rate den Zug": find the best move yourself at up to five important moments of your own game
+* **Pattern Memory Coach:** badges: eight goals in bronze, silver and gold, such as five games in a row without hanging the queen
+
+### Bug Fixes
+
+* **Coach voice:** stopping it while it speaks can no longer leave everything after it silent. A voice that hangs or fails is tried again with the next tap on "Vorlesen", and the phone's voice steps in meanwhile
+* **Diagnostics:** the report also says what the coach's voice did
+
 # [1.23.1](https://github.com/Just-a0user/Lichess-Patches/compare/v1.23.0...v1.23.1) (2026-12-23)
 
 ### Bug Fixes

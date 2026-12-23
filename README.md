@@ -158,6 +158,14 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 - Du spielst sie auf dem Brett des Coaches, dort zählt jeder gleich gute Zug, oder auf Chess.coms eigenem Brett.
 - Falsch gelöste kommen nach 1, 3 und 7 Tagen wieder. Dein Lichess-Rating ändert sich nicht.
 
+### Nach der Partie
+
+- **Fazit:** Hast du eine Partie beendet und verlassen, analysiert der Coach sie kurz und bietet dir unten in der App dein
+  Fazit an: was gut war, dein teuerster Fehler und was du mitnimmst. Mit einem Tipp übst du genau diese Stellung.
+  Abschaltbar unter **In der App**. Für ältere Partien steht es unter **Deine Partien**.
+- **Rate den Zug:** An bis zu 5 wichtigen Stellen deiner Partie suchst du selbst den besten Zug, mit einem Versuch.
+- **Abzeichen:** Acht Ziele in Bronze, Silber und Gold, zum Beispiel 5 Partien in Folge ohne eingestellte Dame.
+
 ### Tagesplan und Trainer
 
 - **Tagesplan:** etwa 10 Minuten mit fälligen Wiederholungen, neuen Fehlern, Drohungen und einer Partie. Mit Serie und auf

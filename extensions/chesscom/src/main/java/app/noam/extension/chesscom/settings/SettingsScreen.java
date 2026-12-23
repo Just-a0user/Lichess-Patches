@@ -681,6 +681,10 @@ public final class SettingsScreen extends ContextWrapper {
         list.addView(header("In der App"));
         LinearLayout app = card();
         list.addView(app, cardParams());
+        app.addView(switchRow("Fazit nach der Partie",
+            "Nach einer Partie analysiert der Coach sie kurz und bietet dir dein Fazit an.",
+            CoachSettings.afterGame(), CoachSettings::setAfterGame));
+        app.addView(divider(16));
         app.addView(switchRow("Warum? in der Partieanalyse",
             "Ein Knopf unten in der Leiste erklärt den Zug auf dem Brett, mit Stimme.",
             CoachSettings.reviewButton(), CoachSettings::setReviewButton));

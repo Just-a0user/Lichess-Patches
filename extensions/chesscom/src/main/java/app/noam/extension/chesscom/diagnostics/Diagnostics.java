@@ -146,6 +146,11 @@ public final class Diagnostics {
             + view.getHeight() + (view.isShown() ? "" : ", nicht sichtbar"));
     }
 
+    /** Something else worth knowing, without anything private in it. */
+    public static void note(String line) {
+        if (Features.diagnosticsPatched()) add(line);
+    }
+
     // Screens.
 
     public static void onActivityCreated(Activity activity) {

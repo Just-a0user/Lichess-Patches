@@ -384,6 +384,35 @@ public final class CoachSettings {
         putBool("coach_history_accuracy", on);
     }
 
+    /** The recap offered after a game. */
+    public static boolean afterGame() {
+        return bool("coach_after_game", true);
+    }
+
+    public static void setAfterGame(boolean on) {
+        putBool("coach_after_game", on);
+    }
+
+    /** How many moves were found in "Rate den Zug". */
+    static int guessed() {
+        return integer("coach_guessed", 0);
+    }
+
+    static void addGuessed() {
+        putInt("coach_guessed", guessed() + 1);
+    }
+
+    /** The badge steps already announced; null before the first count. */
+    static java.util.Set<String> badgesShown() {
+        SharedPreferences preferences = Features.preferences();
+        return preferences == null ? null : preferences.getStringSet("coach_badges_shown", null);
+    }
+
+    static void setBadgesShown(java.util.Set<String> keys) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putStringSet("coach_badges_shown", keys).apply();
+    }
+
     /** The coach's button in Game Review's bottom bar. */
     public static boolean reviewButton() {
         return bool("coach_review_button", true);
