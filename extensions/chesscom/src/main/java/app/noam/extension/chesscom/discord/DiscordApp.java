@@ -47,7 +47,8 @@ final class DiscordApp {
                 new ComponentName(context, DiscordCallbackActivity.class), PackageManager.GET_META_DATA);
             Bundle meta = info.metaData;
             String id = meta == null ? null : meta.getString(META_DATA);
-            return id == null ? "" : id.trim();
+            // The prefix keeps the resource compiler from making a rounded number of it.
+            return id == null ? "" : id.replace("id:", "").trim();
         } catch (Throwable throwable) {
             // The patched app was built without a Discord application: nothing can be connected.
             return "";

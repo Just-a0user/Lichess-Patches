@@ -78,13 +78,13 @@ public final class Board {
         return move.from == NONE || move.to == NONE || move.piece == 0 ? null : move;
     }
 
-    /** A legal-move hint: the square, negative when it captures; NONE if unreadable. */
+    /** A legal-move hint: the square, or -2 minus the square when it captures; NONE if unreadable. */
     public static int hint(Object hint) {
         Matcher matcher = HINT.matcher(String.valueOf(hint));
         if (!matcher.find()) return NONE;
         int square = square(matcher.group(1));
         if (square == NONE) return NONE;
-        return "true".equals(matcher.group(2)) ? -1 - square : square;
+        return "true".equals(matcher.group(2)) ? -2 - square : square;
     }
 
     /** The pieces of the app's board object by square, or null. */

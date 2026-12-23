@@ -196,6 +196,7 @@ public final class Utils {
         public void onActivityResumed(Activity activity) {
             resumedActivity = new WeakReference<>(activity);
             Diagnostics.onActivityResumed(activity);
+            CoachVoice.entered(activity);
             if (!Accuracies.refresh(activity)) AfterGame.onActivityResumed(activity);
             Welcome.onScreenShown(activity);
             try {
@@ -214,7 +215,9 @@ public final class Utils {
         public void onActivityStopped(Activity activity) {
             started = Math.max(0, started - 1);
             // Turning the phone only builds the screen anew.
-            if (!activity.isChangingConfigurations() && (started == 0 || activity.isFinishing())) CoachVoice.stop();
+            if (!activity.isChangingConfigurations() && (started == 0 || activity.isFinishing())) {
+                CoachVoice.left(activity, started == 0);
+            }
         }
 
         @Override

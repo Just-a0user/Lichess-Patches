@@ -18,6 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import app.noam.extension.chesscom.Features;
+import app.noam.extension.chesscom.diagnostics.Redact;
 
 /**
  * Keeps this app's own logcat entries in a small rotating file, so the lines from before a restart
@@ -146,7 +147,9 @@ public final class AppLog {
         File old = new File(context.getFilesDir(), OLD_FILE);
         old.delete();
         file.renameTo(old);
-        return new FileOutputStream(file, false);
+        new FileOutputStream(file, false).close();
+        // Appending, so that a file emptied by "clear" starts at its beginning again.
+        return new FileOutputStream(file, true);
     }
 
     /** The newest lines kept on this phone, oldest first, or a note when there are none yet. */
@@ -163,7 +166,7 @@ public final class AppLog {
                 int firstLine = text.indexOf('\n');
                 if (firstLine >= 0 && firstLine + 1 < text.length()) text = text.substring(firstLine + 1);
             }
-            return text;
+            return Redact.trace(text);
         } catch (Throwable throwable) {
             return "The log could not be read: " + throwable;
         }
@@ -183,7 +186,12 @@ public final class AppLog {
 
     public static void clear() {
         if (context == null) return;
-        file().delete();
+        // Emptied, not deleted: the reader goes on writing into the file it has open.
+        try {
+            new FileOutputStream(file(), false).close();
+        } catch (IOException e) {
+            // There is nothing to empty.
+        }
         new File(context.getFilesDir(), OLD_FILE).delete();
     }
 

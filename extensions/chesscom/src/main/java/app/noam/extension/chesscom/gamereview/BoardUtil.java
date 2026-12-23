@@ -210,6 +210,27 @@ public final class BoardUtil {
         return true;
     }
 
+    /** Whether the side to move has a piece that can make this move, leaving open whether its king stays safe. */
+    static boolean plausible(String fen, String uci) {
+        char[] b = parseBoard(fen);
+        int from = square(uci, 0), to = square(uci, 2);
+        String[] fields = fen.split(" ");
+        if (from < 0 || to < 0 || b[from] == '.' || Character.isUpperCase(b[from]) != fields[1].equals("w")) return false;
+        char piece = Character.toLowerCase(b[from]);
+        boolean white = Character.isUpperCase(b[from]);
+        if (piece == 'k' && Math.abs(to - from) == 2 && from == (white ? 60 : 4)) {
+            return fields[2].indexOf((char) ((to > from ? 'k' : 'q') - (white ? 32 : 0))) >= 0
+                && clear(b, from, to > from ? from + 3 : from - 4);
+        }
+        if (piece == 'p') {
+            int forward = white ? -8 : 8;
+            if (to == from + forward) return b[to] == '.';
+            if (to == from + 2 * forward) return from / 8 == (white ? 6 : 1) && b[from + forward] == '.' && b[to] == '.';
+            return attacks(b, from, to) && (b[to] != '.' ? Character.isUpperCase(b[to]) != white : squareName(to).equals(fields[3]));
+        }
+        return attacks(b, from, to) && (b[to] == '.' || Character.isUpperCase(b[to]) != white);
+    }
+
     /** Does the given side attack this square? */
     public static boolean attacked(char[] b, int square, boolean byWhite) {
         if (b == null || square < 0 || square >= 64) return false;

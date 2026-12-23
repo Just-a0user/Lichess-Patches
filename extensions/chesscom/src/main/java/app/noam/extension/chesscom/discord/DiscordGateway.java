@@ -25,7 +25,10 @@ final class DiscordGateway {
     private volatile String state = "Not connected";
     private volatile String userName = "";
     private volatile JSONObject presence;
-    private volatile DiscordWebSocket socket;
+    /** The presence has not been sent yet. */
+    private volatile boolean changed;
+    /** The number of Discord's last event, which every heartbeat repeats. */
+    private Object sequence = JSONObject.NULL;
     private Thread thread;
     /** How long to wait before the next attempt; a session that reaches READY starts it over. */
     private long backoff = 2_000;
@@ -62,22 +65,16 @@ final class DiscordGateway {
 
     /** Closing the session is what removes the activity from the Discord profile. */
     void stop() {
+        // The session's own thread closes it within a second: Android allows no network on the main thread.
         running = false;
         ready = false;
         state = "Not connected";
-        DiscordWebSocket current = socket;
-        if (current != null) current.close();
     }
 
+    /** The session sends it within a second, or as soon as Discord accepts the session. */
     void sendPresence(JSONObject desired) {
         presence = desired;
-        DiscordWebSocket current = socket;
-        if (!ready || current == null) return;
-        try {
-            current.sendText(presenceFrame(desired));
-        } catch (Throwable failure) {
-            Utils.log("Discord presence was not sent: " + failure);
-        }
+        changed = true;
     }
 
     private void loop() {
@@ -108,15 +105,14 @@ final class DiscordGateway {
         } finally {
             running = false;
             ready = false;
-            socket = null;
             state = "Not connected";
         }
     }
 
     private void session(String access) throws Exception {
         DiscordWebSocket ws = DiscordWebSocket.open();
-        socket = ws;
         ready = false;
+        sequence = JSONObject.NULL;
         state = "Connecting";
         long interval = 0;
         long nextBeat = 0;
@@ -126,6 +122,8 @@ final class DiscordGateway {
                 try {
                     text = ws.readText(1000);
                 } catch (DiscordWebSocket.Closed closed) {
+                    // The token was withdrawn before its time: the next start gets a new one.
+                    if (closed.code == 4004) DiscordSettings.putLong(DiscordSettings.KEY_EXPIRES, 0);
                     if (isFinal(closed.code)) throw new Fatal(closed.getMessage());
                     return;
                 }
@@ -133,6 +131,7 @@ final class DiscordGateway {
                 if (text != null && !text.isEmpty()) {
                     JSONObject message = new JSONObject(text);
                     int op = message.optInt("op", -1);
+                    if (!message.isNull("s")) sequence = message.opt("s");
                     JSONObject data = message.optJSONObject("d");
                     if (op == 10) {
                         interval = data == null ? 41250L : data.optLong("heartbeat_interval", 41250L);
@@ -149,9 +148,14 @@ final class DiscordGateway {
                         backoff = 2_000;
                         JSONObject user = data == null ? null : data.optJSONObject("user");
                         userName = user == null ? "" : user.optString("username", "");
-                        Utils.log("Discord connected as " + userName);
-                        push(ws);
+                        Utils.log("Discord connected");
+                        changed = true;
                     }
+                }
+                if (ready && changed) {
+                    changed = false;
+                    JSONObject desired = presence;
+                    if (desired != null) ws.sendText(frame(3, desired));
                 }
                 if (interval > 0 && now >= nextBeat) {
                     heartbeat(ws);
@@ -160,7 +164,6 @@ final class DiscordGateway {
             }
         } finally {
             ready = false;
-            socket = null;
             ws.close();
         }
     }
@@ -186,19 +189,10 @@ final class DiscordGateway {
     }
 
     private void heartbeat(DiscordWebSocket ws) throws Exception {
-        ws.sendText(frame(1, null));
+        ws.sendText(frame(1, sequence));
     }
 
-    private void push(DiscordWebSocket ws) throws Exception {
-        JSONObject desired = presence;
-        if (desired != null) ws.sendText(presenceFrame(desired));
-    }
-
-    private static String presenceFrame(JSONObject presence) throws Exception {
-        return frame(3, presence);
-    }
-
-    private static String frame(int op, JSONObject data) throws Exception {
+    static String frame(int op, Object data) throws Exception {
         JSONObject payload = new JSONObject();
         payload.put("op", op);
         payload.put("d", data);

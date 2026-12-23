@@ -3,6 +3,8 @@ package app.noam.extension.chesscom.gamereview;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -25,6 +27,7 @@ final class LichessLoginScreen extends ContextWrapper {
     private FrameLayout root;
     private Runnable close;
     private boolean reported;
+    private WebView web;
 
     LichessLoginScreen(Context base) {
         super(base);
@@ -54,11 +57,20 @@ final class LichessLoginScreen extends ContextWrapper {
         report(false);
     }
 
+    /** The page itself, which keeps its host in memory otherwise. */
+    void release() {
+        WebView old = web;
+        web = null;
+        root = null;
+        // Later: this can run inside one of the page's own callbacks.
+        if (old != null) new Handler(Looper.getMainLooper()).post(old::destroy);
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private void load() {
         if (root == null) return;
         root.removeAllViews();
-        WebView web = new WebView(this);
+        web = new WebView(this);
         web.setBackgroundColor(background);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);

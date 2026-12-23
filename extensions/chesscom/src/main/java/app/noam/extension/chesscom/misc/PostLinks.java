@@ -7,6 +7,7 @@ import java.util.Map;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.diagnostics.Diagnostics;
+import app.noam.extension.chesscom.patternmemory.Proof;
 
 /**
  * Notifications about a member's post come with a link that starts at "/member/". The app opens it as it is,
@@ -20,6 +21,7 @@ public final class PostLinks {
     /** The notification's link as the app reads it to pick a screen; only posts are touched. */
     public static Uri parse(String link) {
         String fixed = isPost(link) ? SITE + link : link;
+        if (isPost(link)) Proof.seen(Proof.POST);
         return Features.diagnosticsPatched() ? Diagnostics.parse(fixed) : Uri.parse(fixed);
     }
 

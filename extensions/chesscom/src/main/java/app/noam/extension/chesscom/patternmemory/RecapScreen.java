@@ -77,7 +77,9 @@ final class RecapScreen extends CoachUi {
         Activity owner = activity;
         new Thread(() -> {
             try {
-                BadgesScreen.announce(CoachBridge.allGames(owner));
+                List<CoachGame> games = CoachBridge.allGames(owner);
+                BadgesScreen.announce(games);
+                LearnScreen.announce(games, CoachSettings.username());
             } catch (Throwable t) {
                 app.noam.extension.chesscom.Utils.logError("The badges could not be counted", t);
             }

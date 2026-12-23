@@ -159,6 +159,7 @@ public final class Backup {
             String key = keys.next();
             if (!ours(key)) continue;
             if (!samePlayer && (key.equals("coach_user") || key.equals("coach_day") || key.equals("coach_games_seen")
+                || key.equals("coach_stages")
                 || key.startsWith("coach_puzzles_"))) continue;
             Object value = settings.get(key);
             Object old = now.get(key);

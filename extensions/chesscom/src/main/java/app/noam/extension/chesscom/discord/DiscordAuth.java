@@ -150,7 +150,7 @@ public final class DiscordAuth {
         try {
             JSONObject user = parse(request(DiscordApp.USER_ENDPOINT, "GET", null,
                 DiscordSettings.get(DiscordSettings.KEY_ACCESS, "")));
-            String global = user.optString("global_name", "");
+            String global = user.isNull("global_name") ? "" : user.optString("global_name", "");
             String name = global.isEmpty() ? user.optString("username", "") : global;
             DiscordSettings.put(DiscordSettings.KEY_USER, name);
             return name;
@@ -185,7 +185,9 @@ public final class DiscordAuth {
             int status = connection.getResponseCode();
             InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
             String text = read(stream);
-            if (status >= 400) throw new Refused(refusal(text, status));
+            // Too many requests or an outage at Discord says nothing about the login.
+            if (status == 400 || status == 401) throw new Refused(refusal(text, status));
+            if (status >= 400) throw new IOException(refusal(text, status));
             return text;
         } finally {
             if (connection != null) connection.disconnect();

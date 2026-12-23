@@ -20,6 +20,7 @@ import app.noam.extension.chesscom.patternmemory.CoachGame;
 import app.noam.extension.chesscom.patternmemory.CoachPly;
 import app.noam.extension.chesscom.patternmemory.Explained;
 import app.noam.extension.chesscom.patternmemory.Explainer;
+import app.noam.extension.chesscom.patternmemory.Proof;
 
 /**
  * Feeds the review's Stockfish evaluations to chess.com's explanation engine and turns its speech
@@ -92,8 +93,8 @@ public final class CeeExplanations {
         }
 
         List<Object> moves = new ArrayList<>();
-        for (String played : playedLans) {
-            Object move = chessMove(played);
+        for (int i = 0; i < playedLans.length; i++) {
+            Object move = chessMove(playedLans[i], moverIsKing(boardOf(fens, i), playedLans[i]));
             if (move != null) moves.add(move);
         }
         Log.i(TAG, "moves: " + moves.size() + ", first " + playedLans[0]
@@ -153,7 +154,7 @@ public final class CeeExplanations {
                 continue;
             }
             byte[] bytes = messageField(1,
-                evaluation(ply.scoreBefore, ply.mateBefore, ply.depth, line, moverIsWhite));
+                evaluation(ply.scoreBefore, ply.mateBefore, ply.depth, line, boardOf(fens, i), moverIsWhite));
             byte[] response = runFeature(wrapper, gamePoints.get(i),
                 featureId("FEATURE_ID_ADD_EVALUATIONS"), bytes, 20000);
             if (response == null) {
@@ -185,6 +186,12 @@ public final class CeeExplanations {
                 Log.i(TAG, "LoadCoach " + textId + " " + coachLocale + " " + coachBlob.length + " bytes: "
                     + (loadCoachResponse == null ? "null" : loadCoachResponse.length + " bytes")
                     + " in " + (System.currentTimeMillis() - loadStarted) + " ms");
+                if (loadCoachResponse == null) {
+                    // Such as a hotspot's sign-in page kept as the text: the next review downloads it again.
+                    coachBlob = null;
+                    java.io.File damaged = coachCache(textId, coachLocale);
+                    if (damaged != null) damaged.delete();
+                }
                 byte[] setCoachResponse = runFeature(wrapper, rootPoint, featureId("FEATURE_ID_SET_COACH"),
                     concat(utf8Field(1, textId), utf8Field(2, coachLocale)), 20000);
                 Log.i(TAG, "SetCoach " + textId + " " + coachLocale + ": "
@@ -213,8 +220,7 @@ public final class CeeExplanations {
         byte[] analysis = runFeature(wrapper, rootPoint, featureId("FEATURE_ID_GAME_REVIEW"), reviewBytes, timeoutMs);
         Log.i(TAG, "GameReview " + label + " in " + (System.currentTimeMillis() - started)
             + " ms, response " + (analysis == null ? "null" : analysis.length + " bytes"));
-        if (analysis != null) printReview(analysis);
-        return analysis;
+        return analysis != null && printReview(analysis) ? analysis : null;
     }
 
     /**
@@ -313,10 +319,12 @@ public final class CeeExplanations {
                                  List<String> pv, float score, int depth, boolean whiteToMove) {
         if (fen == null || !seen.add(fen) || pv == null || pv.isEmpty()) return 0;
         List<Integer> moves = new ArrayList<>();
+        char[] board = BoardUtil.parseBoard(fen);
         for (String uci : pv) {
-            Integer move = mockMove(uci);
+            Integer move = mockMove(uci, moverIsKing(board, uci));
             if (move == null) break;
             moves.add(move);
+            BoardUtil.apply(board, uci);
         }
         if (moves.isEmpty()) return 0;
         int cp = Math.round(score * 100f);
@@ -352,13 +360,14 @@ public final class CeeExplanations {
      * UCI move to the engine's encoding: from | to << 6 (a1 = 0), 0x3000 for castling,
      * and 0x4000 | piece << 12 for a promotion where queen, knight, rook, bishop are 0..3.
      */
-    private static Integer mockMove(String uci) {
+    static Integer mockMove(String uci, boolean king) {
         if (uci == null || uci.length() < 4) return null;
         int from = square(uci.charAt(0), uci.charAt(1));
         int to = square(uci.charAt(2), uci.charAt(3));
         if (from < 0 || to < 0) return null;
         int move = from | (to << 6);
-        if ((from >> 3) == (to >> 3) && Math.abs((from & 7) - (to & 7)) == 2) move |= 0x3000;
+        // Two squares along a rank: castling for the king, an ordinary move for a rook or a queen.
+        if (king && (from >> 3) == (to >> 3) && Math.abs((from & 7) - (to & 7)) == 2) move |= 0x3000;
         if (uci.length() >= 5) {
             int piece;
             switch (uci.charAt(4)) {
@@ -496,15 +505,21 @@ public final class CeeExplanations {
 
     /** The downloaded coach asset (its own base64 container), cached on disk after the first run. */
     private static volatile byte[] coachBlob;
+    /** Which coach and language it is. */
+    private static volatile String coachBlobOf;
+
+    private static java.io.File coachCache(String textId, String locale) {
+        android.content.Context context = app.noam.extension.chesscom.Utils.context();
+        java.io.File dir = context == null ? null : context.getExternalFilesDir(null);
+        if (dir == null && context != null) dir = context.getFilesDir();
+        return dir == null ? null : new java.io.File(dir, "coach-asset-" + textId + "-" + locale + ".bzp");
+    }
 
     private static byte[] coachAssetBlob(String textId, String locale) {
-        if (coachBlob != null) return coachBlob;
-        java.io.File cache = null;
+        String wanted = textId + "/" + locale;
+        if (coachBlob != null && wanted.equals(coachBlobOf)) return coachBlob;
         try {
-            android.content.Context context = app.noam.extension.chesscom.Utils.context();
-            java.io.File dir = context == null ? null : context.getExternalFilesDir(null);
-            if (dir == null && context != null) dir = context.getFilesDir();
-            cache = dir == null ? null : new java.io.File(dir, "coach-asset-" + textId + "-" + locale + ".bzp");
+            java.io.File cache = coachCache(textId, locale);
             if (cache != null && cache.isFile() && cache.length() > 0) {
                 byte[] cached = new byte[(int) cache.length()];
                 try (java.io.FileInputStream in = new java.io.FileInputStream(cache)) {
@@ -516,8 +531,9 @@ public final class CeeExplanations {
                     }
                 }
                 coachBlob = cached;
+                coachBlobOf = wanted;
                 Log.i(TAG, "coach asset from cache: " + cached.length + " bytes");
-                return coachBlob;
+                return cached;
             }
             String url = "https://text-and-audio.chess.com/text_prod/released/" + textId + "/"
                 + locale + "/cee_asset_v2.json.bzp";
@@ -539,16 +555,13 @@ public final class CeeExplanations {
                 while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
             }
             connection.disconnect();
-            coachBlob = out.toByteArray();
-            Log.i(TAG, "coach asset downloaded: " + coachBlob.length + " bytes");
-            if (cache != null) {
-                try (java.io.FileOutputStream file = new java.io.FileOutputStream(cache)) {
-                    file.write(coachBlob);
-                } catch (Throwable ignored) {
-                    // The cache is an optimisation only.
-                }
-            }
-            return coachBlob;
+            byte[] loaded = out.toByteArray();
+            coachBlob = loaded;
+            coachBlobOf = wanted;
+            Log.i(TAG, "coach asset downloaded: " + loaded.length + " bytes");
+            // The cache is an optimisation only.
+            if (cache != null) store(cache, loaded);
+            return loaded;
         } catch (Throwable t) {
             Log.e(TAG, "could not download the coach asset", t);
             return null;
@@ -567,7 +580,8 @@ public final class CeeExplanations {
     }
 
     /** One Evaluation message: score, depth, engine and the line. */
-    private static byte[] evaluation(float score, int mate, int depth, List<String> pv, boolean moverIsWhite) throws Exception {
+    private static byte[] evaluation(float score, int mate, int depth, List<String> pv, char[] board,
+                                     boolean moverIsWhite) throws Exception {
         int engine = ((Number) invoke(enumConstant("chesscom.engine.v1.Engine", "ENGINE_SF19_NNUE"), "getValue")).intValue();
         byte[] engineScore = concat(
             messageField(1, chessScore(score, mate, moverIsWhite)),
@@ -575,7 +589,7 @@ public final class CeeExplanations {
             varintField(6, 0L),
             varintField(3, engine)
         );
-        return concat(messageField(1, engineScore), variation(pv, PV_LIMIT));
+        return concat(messageField(1, engineScore), variation(pv, board, PV_LIMIT));
     }
 
     private static byte[] chessScore(float score, int mate, boolean moverIsWhite) throws Exception {
@@ -590,18 +604,18 @@ public final class CeeExplanations {
     }
 
     /** The evaluation's principal variation, up to {@code limit} moves. */
-    private static byte[] variation(List<String> pv, int limit) throws Exception {
+    private static byte[] variation(List<String> pv, char[] board, int limit) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         if (pv == null) return out.toByteArray();
         for (int i = 0; i < pv.size() && i < limit; i++) {
-            Object move = chessMove(pv.get(i));
+            Object move = chessMove(pv.get(i), moverIsKing(board, pv.get(i)));
+            if (board != null) BoardUtil.apply(board, pv.get(i));
             if (move == null) continue;
             out.write(messageField(2, (byte[]) invoke(move, "encode")));
         }
         return out.toByteArray();
     }
 
-    /**
     /** Runs one CEE feature and returns its response bytes. */
     private static byte[] runFeature(Object wrapper, int gamePoint, int featureId, byte[] request) throws Throwable {
         return runFeature(wrapper, gamePoint, featureId, request, 5000);
@@ -609,11 +623,22 @@ public final class CeeExplanations {
 
     private static byte[] runFeature(Object wrapper, int gamePoint, int featureId, byte[] request, long timeoutMs) throws Throwable {
         long started = System.currentTimeMillis();
+        if (latest != Thread.currentThread()) throw new java.io.IOException("a newer review took over");
         byte[] result;
         if (findMethod(wrapper.getClass(), "jniNewFeature", int.class, int.class, byte[].class) != null) {
-            result = runNativeFeature(wrapper, gamePoint, featureId, request);
+            result = runNativeFeature(wrapper, gamePoint, featureId, request, timeoutMs);
         } else {
-            result = runSocketFeature(wrapper, gamePoint, featureId, request, timeoutMs);
+            try {
+                result = runSocketFeature(wrapper, gamePoint, featureId, request, timeoutMs);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                // A connection whose other end died stays dead: the next call opens a new one.
+                Object dead = e.getCause() instanceof java.io.IOException ? field(wrapper, "c") : null;
+                if (dead instanceof LocalSocket) {
+                    setField(wrapper, "c", null);
+                    close((LocalSocket) dead);
+                }
+                throw e;
+            }
         }
         Log.i(TAG, "feature " + featureId + " at " + gamePoint + ": "
             + (System.currentTimeMillis() - started) + " ms, "
@@ -625,7 +650,8 @@ public final class CeeExplanations {
      * The JNI wrapper (the app's own coroutine wrapper cannot be used here: R8 renamed
      * kotlin.coroutines.Continuation, so a Java ContinuationImpl subclass cannot be built).
      */
-    private static byte[] runNativeFeature(Object wrapper, int gamePoint, int featureId, byte[] request) throws Throwable {
+    private static byte[] runNativeFeature(Object wrapper, int gamePoint, int featureId, byte[] request,
+                                           long timeoutMs) throws Throwable {
         long started = System.currentTimeMillis();
         Method newFeature = findMethod(wrapper.getClass(), "jniNewFeature", int.class, int.class, byte[].class);
         Method runFeature = findMethod(wrapper.getClass(), "jniRunFeature", int.class, boolean.class);
@@ -648,7 +674,7 @@ public final class CeeExplanations {
         int run = ((Number) runFeature.invoke(wrapper, feature, true)).intValue();
         Log.i(TAG, "run: " + run);
         byte[] buffer = new byte[64];
-        for (int attempt = 0; attempt < 4000; attempt++) {
+        while (System.currentTimeMillis() - started < timeoutMs) {
             int value = ((Number) getUpdate.invoke(wrapper, feature, buffer, true)).intValue();
             if (value >= 0) {
                 byte[] response = new byte[value];
@@ -656,12 +682,16 @@ public final class CeeExplanations {
                 dispose(wrapper, disposeFeature, feature);
                 return response;
             }
-            if (value >= -64) {
-                buffer = new byte[-value];
+            if (value == -2) { // TRY_LATER
+                Thread.sleep(20);
                 continue;
             }
-            if (value == -2) { // TRY_LATER
-                Thread.sleep(50);
+            if (value == -3) { // NO_UPDATE_EXPECTED: the feature finished with nothing to return
+                dispose(wrapper, disposeFeature, feature);
+                return new byte[0];
+            }
+            if (value <= -5 && value > -(64 << 20)) { // Too small a buffer: the size it takes, negated.
+                buffer = new byte[-value];
                 continue;
             }
             Log.e(TAG, "feature update error: " + value);
@@ -763,7 +793,7 @@ public final class CeeExplanations {
                         byte[] raw = toBytes(failedProto);
                         if (raw.length > 0) {
                             String text = new String(raw, "UTF-8");
-                            boolean printable = text.chars().allMatch(c -> c >= 32 || c == '\n' || c == '\t');
+                            boolean printable = !java.util.regex.Pattern.compile("[^\\P{Cntrl}\n\t]").matcher(text).find();
                             Log.e(TAG, "update error " + code + " proto (" + raw.length + "): "
                                 + (printable ? text : hex(raw)));
                         } else {
@@ -784,8 +814,19 @@ public final class CeeExplanations {
         }
     }
 
+    /** The board before a move of the game, or null when it is not known. */
+    private static char[] boardOf(String[] fens, int index) {
+        return fens == null || index >= fens.length || fens[index] == null ? null : BoardUtil.parseBoard(fens[index]);
+    }
+
+    /** "e1g1" is castling for the king only; a rook goes there too. True as well when the board is not known. */
+    private static boolean moverIsKing(char[] board, String uci) {
+        int from = BoardUtil.square(uci, 0);
+        return board == null || from >= 0 && Character.toLowerCase(board[from]) == 'k';
+    }
+
     /** One played move as chess.com's Move message (from and to squares are enough). */
-    private static Object chessMove(String uci) {
+    private static Object chessMove(String uci, boolean king) {
         if (uci == null || uci.length() < 4) return null;
         try {
             Object from = square(uci.substring(0, 2));
@@ -802,7 +843,7 @@ public final class CeeExplanations {
                 }
             }
             Object castling = null;
-            String key = uci.substring(0, 4);
+            String key = king ? uci.substring(0, 4) : "";
             if (key.equals("e1g1")) castling = castling("e1", "g1", "h1", "f1");
             else if (key.equals("e1c1")) castling = castling("e1", "c1", "a1", "d1");
             else if (key.equals("e8g8")) castling = castling("e8", "g8", "h8", "f8");
@@ -811,7 +852,7 @@ public final class CeeExplanations {
                 new Class<?>[]{classFor("chesscom.chess.v1.Square"), classFor("chesscom.chess.v1.Square"),
                     classFor("chesscom.chess.v1.PromotionPieceType"), Integer.class,
                     classFor("chesscom.chess.v1.CastlingDetails"), Integer.class,
-                    classFor("chesscom.chess.v1.PieceType"), java.time.Duration.class,
+                    classFor("chesscom.chess.v1.PieceType"), classFor("java.time.Duration"),
                     classFor("okio.ByteString")},
                 new Object[]{from, to, promotion, null, castling, null, null, null, emptyByteString()});
         } catch (Throwable t) {
@@ -857,6 +898,7 @@ public final class CeeExplanations {
                 socket.connect(address);
             } catch (java.io.IOException refused) {
                 Log.w(TAG, "CEE socket refused (" + refused.getMessage() + "); starting the sidecar");
+                close(socket);
                 if (!startSidecar(path)) return null;
                 boolean connected = false;
                 for (int attempt = 0; attempt < 40 && !connected; attempt++) {
@@ -867,6 +909,7 @@ public final class CeeExplanations {
                         connected = true;
                     } catch (java.io.IOException ignored) {
                         // Not listening yet.
+                        close(socket);
                     }
                 }
                 if (!connected) {
@@ -880,6 +923,14 @@ public final class CeeExplanations {
         } catch (Throwable t) {
             Log.e(TAG, "CEE socket connect failed", t);
             return null;
+        }
+    }
+
+    private static void close(LocalSocket socket) {
+        try {
+            socket.close();
+        } catch (java.io.IOException ignored) {
+            // Nothing more to do with it.
         }
     }
 
@@ -968,7 +1019,7 @@ public final class CeeExplanations {
         Class<?> type = classFor("chesscom.explanation_engine.v1alpha.ApiCall");
         Constructor<?> constructor = null;
         for (Constructor<?> candidate : type.getConstructors()) {
-            if (candidate.getParameterCount() == 23) { constructor = candidate; break; }
+            if (candidate.getParameterTypes().length == 23) { constructor = candidate; break; }
         }
         if (constructor == null) throw new NoSuchMethodException("ApiCall constructor");
         Object[] arguments = new Object[23];
@@ -987,7 +1038,7 @@ public final class CeeExplanations {
     /** ProtoAdapter.decode(byte[]) or decode(ByteString), whichever this build has. */
     private static Object decode(Object adapter, byte[] bytes) throws Exception {
         for (Method method : adapter.getClass().getMethods()) {
-            if (!method.getName().equals("decode") || method.getParameterCount() != 1) continue;
+            if (!method.getName().equals("decode") || method.getParameterTypes().length != 1) continue;
             Class<?> parameter = method.getParameterTypes()[0];
             if (parameter == byte[].class) return method.invoke(adapter, (Object) bytes);
             if (parameter.getName().equals("okio.ByteString")) return method.invoke(adapter, byteString(bytes));
@@ -997,7 +1048,7 @@ public final class CeeExplanations {
 
     private static Object byteString(byte[] bytes) throws Exception {        Class<?> companion = classFor("okio.ByteString$a");
         for (Method method : companion.getMethods()) {
-            if (method.getName().equals("e") && method.getParameterCount() == 1
+            if (method.getName().equals("e") && method.getParameterTypes().length == 1
                 && method.getParameterTypes()[0] == byte[].class) {
                 return method.invoke(null, (Object) bytes);
             }
@@ -1007,7 +1058,7 @@ public final class CeeExplanations {
 
     private static byte[] toBytes(Object byteString) throws Exception {
         for (Method method : classFor("okio.ByteString").getMethods()) {
-            if (method.getParameterCount() == 0 && method.getReturnType() == byte[].class) {
+            if (method.getParameterTypes().length == 0 && method.getReturnType() == byte[].class) {
                 return (byte[]) method.invoke(byteString);
             }
         }
@@ -1055,16 +1106,30 @@ public final class CeeExplanations {
         return options;
     }
 
-    /** Per-move coach lines the engine produced, filled by {@link #printReview}. */
-    private static java.util.Map<Integer, java.util.List<Object>> lastSpeech = new java.util.HashMap<>();
-    /** Per-move explain line, in the app's ExplainStep model, filled by {@link #printReview}. */
-    private static java.util.Map<Integer, java.util.List<Object>> lastExplain = new java.util.HashMap<>();
-    /** The engine's speech per 1-based ply and moveLan, kept when our line replaces its line. */
-    private static java.util.Map<Integer, java.util.Map<String, Object>> lastExplainSpeech = new java.util.HashMap<>();
+    /** One review's texts. */
+    private static final class Words {
+        /** Per-move coach lines the engine produced, filled by {@link #printReview}. */
+        final java.util.Map<Integer, java.util.List<Object>> speech = new java.util.HashMap<>();
+        /** Per-move explain line, in the app's ExplainStep model. */
+        java.util.Map<Integer, java.util.List<Object>> explain = new java.util.HashMap<>();
+        /** The engine's speech per 1-based ply and moveLan, kept when our line replaces its line. */
+        final java.util.Map<Integer, java.util.Map<String, Object>> explainSpeech = new java.util.HashMap<>();
+    }
+
+    /** Each review has a thread of its own: one that was left still runs while the next one is made. */
+    private static final ThreadLocal<Words> WORDS = new ThreadLocal<>();
+    /** The review that asked last; an older one gives up its place at chess.com's engine. */
+    private static volatile Thread latest;
+
+    private static Words words() {
+        Words words = WORDS.get();
+        if (words == null) WORDS.set(words = new Words());
+        return words;
+    }
 
     /** The engine's explain line per 1-based ply, ready for the review screen's Explain panel. */
     static java.util.Map<Integer, java.util.List<Object>> lastExplainSteps() {
-        return lastExplain;
+        return words().explain;
     }
 
     /**
@@ -1073,22 +1138,20 @@ public final class CeeExplanations {
      */
     static java.util.Map<Integer, java.util.List<Object>> explain(
         Object repository, String pgn, String[] fens, String[] playedLans, ReviewData data) {
-        lastSpeech = new java.util.HashMap<>();
-        lastExplain = new java.util.HashMap<>();
-        lastExplainSpeech = new java.util.HashMap<>();
-        if (pgn == null || data == null || data.plies == null) return lastSpeech;
+        WORDS.set(new Words());
+        if (pgn == null || data == null || data.plies == null) return words().speech;
         if (repository == null) {
             // Without chess.com's engine the coach's own reasons are still there.
             buildExplainLines(data, playedLans, fens);
-            return lastSpeech;
+            return words().speech;
         }
         byte[] cached = readCache(pgn);
-        if (cached != null) {
-            printReview(cached);
+        if (cached != null && printReview(cached)) {
             buildExplainLines(data, playedLans, fens);
-            Log.i(TAG, "coach lines from cache: " + lastSpeech.size());
-            return lastSpeech;
+            Log.i(TAG, "coach lines from cache: " + words().speech.size());
+            return words().speech;
         }
+        latest = Thread.currentThread();
         try {
             run(repository, pgn, fens, playedLans, data);
         } catch (Throwable t) {
@@ -1096,7 +1159,7 @@ public final class CeeExplanations {
         }
         // Also when chess.com's engine failed: the Explain button then opens with the coach's reasons.
         buildExplainLines(data, playedLans, fens);
-        return lastSpeech;
+        return words().speech;
     }
 
     private static java.io.File cacheFile(String pgn) {
@@ -1134,12 +1197,29 @@ public final class CeeExplanations {
 
     private static void writeCache(String pgn, byte[] response) {
         java.io.File file = cacheFile(pgn);
-        if (file == null) return;
-        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
-            out.write(response);
+        if (file == null || !store(file, response)) return;
+        java.io.File[] all = file.getParentFile().listFiles((dir, name) -> name.startsWith("cee-review-"));
+        if (all == null || all.length <= MOST_CACHED) return;
+        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (int i = MOST_CACHED; i < all.length; i++) all[i].delete();
+    }
+
+    /** Reviews whose texts are kept. */
+    private static final int MOST_CACHED = 100;
+
+    /** All of it or nothing: a file cut off by a full disk or a closed app would be read as a damaged text later. */
+    private static boolean store(java.io.File file, byte[] bytes) {
+        java.io.File part = new java.io.File(file.getPath() + ".part");
+        try {
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(part)) {
+                out.write(bytes);
+            }
+            if (part.renameTo(file)) return true;
         } catch (Throwable t) {
-            Log.w(TAG, "could not cache the coach lines", t);
+            Log.w(TAG, "could not cache " + file.getName(), t);
         }
+        part.delete();
+        return false;
     }
 
     /** The app's own sentence model, built from one engine sentence. */
@@ -1170,10 +1250,10 @@ public final class CeeExplanations {
         return result;
     }
 
-    private static void printReview(byte[] response) {
-        lastSpeech = new java.util.HashMap<>();
-        lastExplain = new java.util.HashMap<>();
-        lastExplainSpeech = new java.util.HashMap<>();
+    /** Reads the engine's answer into {@link #words()}; false when there is no review in it. */
+    private static boolean printReview(byte[] response) {
+        Words words = new Words();
+        WORDS.set(words);
         try {
             Object adapter = staticField("chesscom.explanation_engine.v1.GameReviewResponse", "ADAPTER");
             Object decoded = decode(adapter, response);
@@ -1181,7 +1261,7 @@ public final class CeeExplanations {
             Object review = gameReview == null ? null : field(gameReview, "review");
             if (review == null) {
                 Log.w(TAG, "the review has no body");
-                return;
+                return false;
             }
             Object moves = field(review, "played_moves");
             if (moves instanceof List) {
@@ -1192,9 +1272,9 @@ public final class CeeExplanations {
                     Object move = field(played, "played_move");
                     Object speech = move == null ? null : field(move, "speech");
                     java.util.List<Object> sentences = speechSentences(speech);
-                    if (!sentences.isEmpty()) lastSpeech.put(index, sentences);
+                    if (!sentences.isEmpty()) words.speech.put(index, sentences);
                     java.util.List<Object> explanation = explainSteps(played);
-                    if (!explanation.isEmpty()) lastExplain.put(index, explanation);
+                    if (!explanation.isEmpty()) words.explain.put(index, explanation);
                     // Keep the engine's speech per move: our own line replaces its line, but the
                     // sentences for the moves it did explain are still useful.
                     java.util.Map<String, Object> speechByMove = new java.util.HashMap<>();
@@ -1208,13 +1288,15 @@ public final class CeeExplanations {
                             if (itemLan != null && itemSpeech != null) speechByMove.put(itemLan, itemSpeech);
                         }
                     }
-                    lastExplainSpeech.put(index, speechByMove);
+                    words.explainSpeech.put(index, speechByMove);
                 }
             }
             Object summary = field(review, "game_summary");
             if (summary != null) Log.i(TAG, "game summary: " + summary);
+            return true;
         } catch (Throwable t) {
             Log.e(TAG, "could not read the review", t);
+            return false;
         }
     }
 
@@ -1261,7 +1343,8 @@ public final class CeeExplanations {
      * move is kept when the engine explained that move; the rest is left without a sentence.
      */
     private static void buildExplainLines(ReviewData data, String[] playedLans, String[] fens) {
-        lastExplain = new java.util.HashMap<>();
+        Words words = words();
+        words.explain = new java.util.HashMap<>();
         if (data == null || data.plies == null || playedLans == null) return;
         CoachGame coach = coachGame(data);
         for (int i = 0; i < data.plies.length && i < playedLans.length; i++) {
@@ -1273,12 +1356,11 @@ public final class CeeExplanations {
             for (int k = 0; k < ply.lineAfter.size() && line.size() < PV_LIMIT; k++) {
                 line.add(ply.lineAfter.get(k));
             }
-            java.util.Map<String, Object> speechByMove =
-                lastExplainSpeech.getOrDefault(i + 1, java.util.Collections.emptyMap());
+            java.util.Map<String, Object> speechByMove = words.explainSpeech.get(i + 1);
             java.util.List<Object> steps = new java.util.ArrayList<>();
             for (int k = 0; k < line.size(); k++) {
                 String lan = line.get(k);
-                Object speech = speechByMove.get(lan);
+                Object speech = speechByMove == null ? null : speechByMove.get(lan);
                 java.util.List<Object> sentences = speechSentences(speech);
                 if (k == 0) addReason(sentences, coach, i);
                 Float score = k == 0 ? ply.scoreAfter : null;
@@ -1292,19 +1374,18 @@ public final class CeeExplanations {
                     Log.w(TAG, "could not build an explain step: " + t);
                 }
             }
-            if (!steps.isEmpty()) lastExplain.put(i + 1, steps);
+            if (!steps.isEmpty()) words.explain.put(i + 1, steps);
             say(coach, i);
         }
         CoachBridge.wordsShown(coach != null);
-        Log.i(TAG, "our explain lines: " + lastExplain.size());
+        Log.i(TAG, "our explain lines: " + words.explain.size());
     }
 
     /** The coach's words alone, for a review chess.com's engine has no part in. */
     static java.util.Map<Integer, java.util.List<Object>> coachOnly(String[] fens, String[] playedLans, ReviewData data) {
-        lastSpeech = new java.util.HashMap<>();
-        lastExplainSpeech = new java.util.HashMap<>();
+        WORDS.set(new Words());
         buildExplainLines(data, playedLans, fens);
-        return lastSpeech;
+        return words().speech;
     }
 
     /**
@@ -1315,10 +1396,12 @@ public final class CeeExplanations {
         if (game == null || index >= game.plies.size()) return;
         try {
             CoachPly ply = game.plies.get(index);
-            if (!ply.isMistake() && !lastSpeech.getOrDefault(index + 1, java.util.Collections.emptyList()).isEmpty()) return;
+            java.util.Map<Integer, java.util.List<Object>> speech = words().speech;
+            if (!ply.isMistake() && speech.get(index + 1) != null) return;
             java.util.List<Object> bubble = new java.util.ArrayList<>();
             bubble.add(sentence(Explainer.bubble(ply, Explained.speaksToMover(game, ply))));
-            lastSpeech.put(index + 1, bubble);
+            speech.put(index + 1, bubble);
+            Proof.seen(Proof.BUBBLE);
         } catch (Throwable t) {
             Log.w(TAG, "could not put the coach's words into the bubble: " + t);
         }
@@ -1435,7 +1518,7 @@ public final class CeeExplanations {
 
     private static Object invoke(Object target, String name, Object... args) throws Exception {
         for (Method method : target.getClass().getMethods()) {
-            if (!method.getName().equals(name) || method.getParameterCount() != args.length) continue;
+            if (!method.getName().equals(name) || method.getParameterTypes().length != args.length) continue;
             try {
                 return method.invoke(target, args);
             } catch (java.lang.reflect.InvocationTargetException e) {
@@ -1478,7 +1561,7 @@ public final class CeeExplanations {
         }
         Class<?> companion = classFor("okio.ByteString$a");
         for (Method method : companion.getMethods()) {
-            if (method.getName().equals("e") && method.getParameterCount() == 1
+            if (method.getName().equals("e") && method.getParameterTypes().length == 1
                 && method.getParameterTypes()[0] == byte[].class) {
                 return method.invoke(null, (Object) new byte[0]);
             }

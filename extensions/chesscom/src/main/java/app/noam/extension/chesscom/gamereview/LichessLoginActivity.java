@@ -35,7 +35,9 @@ public final class LichessLoginActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        screen.destroy();
+        screen.release();
+        // Turned, the page opens again and the review goes on waiting for it.
+        if (!isChangingConfigurations()) screen.destroy();
         super.onDestroy();
     }
 }

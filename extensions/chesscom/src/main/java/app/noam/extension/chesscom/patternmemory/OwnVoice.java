@@ -5,6 +5,9 @@ import android.content.res.AssetManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
 import com.k2fsa.sherpa.onnx.OfflineTts;
@@ -48,13 +51,19 @@ final class OwnVoice {
         });
     }
 
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
     private static volatile OfflineTts tts;
     private static volatile boolean broken;
     /** Why the voice does not speak, for the settings; null while it does. */
     private static volatile String problem;
     private static volatile int steps = VoiceModel.STEPS;
     private static volatile AudioTrack playing;
-    private static volatile int generation;
+    /** The text that may be heard now, and the last one that ended by itself. */
+    private static volatile int generation, over;
+    /** How long the model may stay in memory after the last text; it takes well over 100 MB. */
+    private static final long IDLE_MS = 5 * 60_000;
+    private static volatile long used;
 
     private OwnVoice() {}
 
@@ -90,8 +99,14 @@ final class OwnVoice {
         return tts != null;
     }
 
+    /** Whether a text is being read out, or worked out to be. */
+    static boolean speaking() {
+        return over != generation;
+    }
+
     /** Loads the voice ahead of its first text, so that one starts at once. */
     static void prepare(Context context) {
+        used = SystemClock.elapsedRealtime();
         if (tts != null) return;
         worker.execute(() -> {
             try {
@@ -99,23 +114,49 @@ final class OwnVoice {
             } catch (Throwable t) {
                 failed("The coach's own voice could not be loaded", t);
             }
+            freeLater();
         });
     }
 
-    /** Loads the voice now, off the main thread; null when it is there, else what went wrong. */
+    /** Loads the voice and waits for it, for the self-test; null when it is there, else what went wrong. Not on the main thread. */
     static String load(Context context) {
+        used = SystemClock.elapsedRealtime();
         try {
-            engine(context);
-            return null;
-        } catch (Throwable t) {
-            failed("The coach's own voice could not be loaded", t);
-            return problem;
+            return worker.submit(() -> {
+                try {
+                    engine(context);
+                    return null;
+                } catch (Throwable t) {
+                    failed("The coach's own voice could not be loaded", t);
+                    return problem;
+                } finally {
+                    freeLater();
+                }
+            }).get(60, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return "Sie antwortet seit einer Minute nicht.";
         }
     }
 
-    interface Failure {
+    /** Gives the model's memory back once nobody has needed it for a while. Runs on the worker, as loading does. */
+    private static void freeLater() {
+        MAIN.removeCallbacks(FREE);
+        MAIN.postDelayed(FREE, IDLE_MS);
+    }
+
+    private static final Runnable FREE = () -> worker.execute(() -> {
+        OfflineTts old = tts;
+        if (old == null || speaking() || SystemClock.elapsedRealtime() - used < IDLE_MS) return;
+        tts = null;
+        old.release();
+    });
+
+    /** How a text ended that nobody stopped. */
+    interface Ending {
         /** What has not been said yet. */
         void onFailure(String rest);
+
+        void onEnd();
     }
 
     /** One sentence's sound on its way to the player: the samples, a failure with the text left, or the end. */
@@ -135,7 +176,7 @@ final class OwnVoice {
      * Speaks in the background, sentence by sentence: the first one is heard while the next is still worked out,
      * and a long explanation never has to fit into one piece of audio memory.
      */
-    static void say(Context context, String text, int voice, float speed, Failure failure) {
+    static synchronized void say(Context context, String text, int voice, float speed, Ending ending) {
         final int mine = ++generation;
         stopPlayback();
         BlockingQueue<Part> parts = new LinkedBlockingQueue<>();
@@ -161,6 +202,8 @@ final class OwnVoice {
                 failed("The coach's own voice failed", t);
                 parts.add(new Part(null, 0, String.join(" ", sentences.subList(at, sentences.size()))));
             }
+            used = SystemClock.elapsedRealtime();
+            freeLater();
         });
         player.execute(() -> {
             String rest = null;
@@ -172,12 +215,14 @@ final class OwnVoice {
                 failed("The coach's own voice could not be played", t);
                 rest = text;
             }
-            if (rest != null && mine == generation) failure.onFailure(rest);
+            if (mine != generation) return;
+            over = mine;
+            if (rest != null) ending.onFailure(rest); else ending.onEnd();
         });
     }
 
-    static void stop() {
-        generation++;
+    static synchronized void stop() {
+        over = ++generation;
         stopPlayback();
     }
 
@@ -205,18 +250,18 @@ final class OwnVoice {
         AudioTrack track = null;
         int written = 0, rate = 0;
         boolean loading = tts == null, heard = false;
-        long waiting = System.currentTimeMillis();
+        long waiting = SystemClock.elapsedRealtime();
         String rest = null;
         try {
             while (mine == generation) {
                 Part part = parts.poll(200, TimeUnit.MILLISECONDS);
                 if (part == null) {
-                    if (System.currentTimeMillis() - waiting < (loading ? STUCK_LOADING_MS : STUCK_MS)) continue;
+                    if (SystemClock.elapsedRealtime() - waiting < (loading ? STUCK_LOADING_MS : STUCK_MS)) continue;
                     // The engine hangs: leave it its thread, so that the next try is not stuck behind it.
                     worker = thread("coach-voice");
                     tts = null;
                     failed("The coach's own voice hangs", new IOException("keine Antwort nach "
-                        + (System.currentTimeMillis() - waiting) / 1000 + " s"));
+                        + (SystemClock.elapsedRealtime() - waiting) / 1000 + " s"));
                     return heard ? null : text;
                 }
                 loading = false;
@@ -232,10 +277,13 @@ final class OwnVoice {
                 }
                 // Never blocking: a write to a track that was paused meanwhile would wait forever, and with it
                 // everything read out afterwards.
-                long moved = System.currentTimeMillis();
+                long moved = SystemClock.elapsedRealtime();
                 for (int at = 0; at < part.samples.length && mine == generation; ) {
                     int count = track.write(part.samples, at, Math.min(rate / 5, part.samples.length - at),
                         AudioTrack.WRITE_NON_BLOCKING);
+                    if (count <= 0 && SystemClock.elapsedRealtime() - moved > 10_000) {
+                        throw new IOException("the sound does not move");
+                    }
                     if (count == AudioTrack.ERROR_DEAD_OBJECT) {
                         // Android moved the sound elsewhere, such as to headphones: go on with a new track.
                         track.release();
@@ -243,31 +291,29 @@ final class OwnVoice {
                         playing = track;
                         track.play();
                         written = 0;
+                        Thread.sleep(40);
                         continue;
                     }
                     if (count < 0) throw new IOException("AudioTrack write: " + count);
                     if (count == 0) {
                         // Its half a second is full, or the system paused it.
-                        if (System.currentTimeMillis() - moved > 10_000) throw new IOException("the sound does not move");
                         if (track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) track.play();
                         Thread.sleep(40);
                         continue;
                     }
-                    moved = System.currentTimeMillis();
+                    moved = SystemClock.elapsedRealtime();
                     at += count;
                     written += count;
                 }
                 heard = true;
-                waiting = System.currentTimeMillis();
+                waiting = SystemClock.elapsedRealtime();
             }
             if (track != null && mine == generation) {
-                // Plays what is still in the buffer; the head is only watched so it is not cut off.
+                // A stopped track plays what is still in its buffer, but its head reads 0 from then on: how much is
+                // left has to be known before, or releasing the track cuts off the last words.
+                long end = SystemClock.elapsedRealtime() + CoachSpeech.leftMs(written, track.getPlaybackHeadPosition(), rate);
                 track.stop();
-                long deadline = System.currentTimeMillis() + 3_000;
-                while (mine == generation && track.getPlaybackHeadPosition() < written
-                    && track.getPlaybackHeadPosition() > 0 && System.currentTimeMillis() < deadline) {
-                    Thread.sleep(40);
-                }
+                while (mine == generation && SystemClock.elapsedRealtime() < end) Thread.sleep(40);
             }
         } finally {
             if (playing == track) playing = null;
@@ -299,14 +345,23 @@ final class OwnVoice {
         return track;
     }
 
-    private static synchronized OfflineTts engine(Context context) throws IOException {
-        if (tts != null) return tts;
-        File directory = new File(context.getFilesDir(), ASSETS);
-        copyAssets(context.getAssets(), ASSETS, directory);
+    /** Only for the worker. Not synchronized: after a hang the next worker must not wait for the last one's lock. */
+    private static OfflineTts engine(Context context) throws IOException {
+        OfflineTts ready = tts;
+        if (ready != null) return ready;
+        File directory = new File(context.getFilesDir(), ASSETS), marker = new File(directory, COMPLETE);
+        copyAssets(context.getAssets(), ASSETS, directory, marker);
         delete(new File(context.getFilesDir(), OLD));
-        tts = VoiceModel.load(directory, Runtime.getRuntime().availableProcessors() >= 8 ? 4 : 2);
-        return tts;
+        // Damaged files can end the whole app in native code: while they load they do not count as complete, so
+        // that the next try copies them again.
+        if (!marker.delete()) throw new IOException("could not unmark the voice");
+        ready = VoiceModel.load(directory, Runtime.getRuntime().availableProcessors() >= 8 ? 4 : 2);
+        marker.createNewFile();
+        tts = ready;
+        return ready;
     }
+
+    private static final String COMPLETE = ".complete";
 
     private static void delete(File file) {
         File[] children = file.listFiles();
@@ -315,8 +370,7 @@ final class OwnVoice {
     }
 
     /** Copies the voice out of the APK once; the marker file says the copy is complete. */
-    private static void copyAssets(AssetManager assets, String from, File to) throws IOException {
-        File marker = new File(to, ".complete");
+    private static void copyAssets(AssetManager assets, String from, File to, File marker) throws IOException {
         if (marker.isFile()) return;
         copyTree(assets, from, to);
         if (!marker.createNewFile() && !marker.isFile()) throw new IOException("could not mark the voice as copied");
@@ -331,10 +385,13 @@ final class OwnVoice {
         }
         File parent = to.getParentFile();
         if (parent != null) parent.mkdirs();
-        try (InputStream in = assets.open(from); OutputStream out = new FileOutputStream(to)) {
+        // Under another name first: a voice that hangs may still have the old file open.
+        File part = new File(to.getPath() + ".part");
+        try (InputStream in = assets.open(from); OutputStream out = new FileOutputStream(part)) {
             byte[] buffer = new byte[1 << 16];
             int n;
             while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
         }
+        if (!part.renameTo(to)) throw new IOException("could not keep " + to.getName());
     }
 }

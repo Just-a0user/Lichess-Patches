@@ -145,7 +145,7 @@ final class Decor {
                 int hint = Board.hint(item);
                 if (hint == Board.NONE) continue;
                 boolean capture = hint < 0;
-                int square = capture ? -1 - hint : hint;
+                int square = capture ? -2 - hint : hint;
                 current.add(square);
                 Hint existing = state.get(square);
                 if (existing == null || existing.state == HIDE || existing.capture != capture) {

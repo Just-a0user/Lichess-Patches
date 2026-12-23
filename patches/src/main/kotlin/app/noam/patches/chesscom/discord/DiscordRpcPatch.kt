@@ -94,7 +94,7 @@ private val discordRedirectResourcePatch = patch(
                     appendChild(
                         document.createElement("meta-data").apply {
                             setAttributeNS(ANDROID_NAMESPACE, "android:name", CLIENT_ID_META_DATA)
-                            setAttributeNS(ANDROID_NAMESPACE, "android:value", DISCORD_CLIENT_ID)
+                            setAttributeNS(ANDROID_NAMESPACE, "android:value", "id:$DISCORD_CLIENT_ID")
                         },
                     )
                 },

@@ -58,7 +58,7 @@ public final class CoachBridge {
     private static volatile String[] requested;
 
     static void requested(String pgn, String link) {
-        if (pgn != null && !pgn.isEmpty()) requested = new String[]{pgn, link};
+        requested = pgn == null || pgn.isEmpty() ? null : new String[]{pgn, link};
         // Another review is on its way; the last one's game must not answer for it.
         open = null;
         words = false;
@@ -118,6 +118,12 @@ public final class CoachBridge {
         return data == null ? null : convert(data);
     }
 
+    /** A review made on this phone or the computer is on screen, whether or not the coach can read its game. */
+    public static boolean reviewOpen() {
+        return open != null;
+    }
+
+    /** Null as well for a game from a position of its own or Chess960: the coach would explain a board that never was. */
     static CoachGame convert(ReviewData data) {
         if (data.plies == null || data.sans == null) return null;
         int count = Math.min(data.plies.length, data.sans.length);
@@ -137,6 +143,7 @@ public final class CoachBridge {
         game.startFen = FenReplay.START;
         for (int i = 0; i < fens.size() && i < moves.size(); i++) {
             ReviewData.Ply source = data.plies[i];
+            if (source == null || !BoardUtil.plausible(fens.get(i), moves.get(i))) return null;
             CoachPly ply = new CoachPly();
             ply.index = i;
             ply.uci = moves.get(i);

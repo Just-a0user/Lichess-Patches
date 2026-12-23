@@ -61,6 +61,7 @@ public final class ReviewCoach {
     }
 
     public static Function0<Object> onWhy() {
+        Proof.seen(Proof.WHY);
         return WHY;
     }
 
@@ -116,6 +117,12 @@ public final class ReviewCoach {
         }
         if (ply != null) {
             ExplainScreen.showMove(activity, game, ply.index);
+            return;
+        }
+        // The review is made on this phone and not ready: starting it again would only throw the work away.
+        if (game == null && GameReview.local()) {
+            Utils.toast(CoachBridge.reviewOpen() ? "Diese Partie kann der Coach nicht lesen. Er kann nur normales Schach."
+                : "Sobald die Analyse fertig ist, erklärt dir der Coach die Züge.");
             return;
         }
         // chess.com's own review cannot take the coach's words. One by Stockfish can, on the same screen.
@@ -194,7 +201,7 @@ public final class ReviewCoach {
 
                         @Override
                         public boolean cancelled() {
-                            return cancel.get();
+                            return cancel.get() || activity.isDestroyed();
                         }
                     });
                 problem = outcome.problem;

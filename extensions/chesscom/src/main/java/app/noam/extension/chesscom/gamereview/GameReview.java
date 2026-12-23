@@ -6,7 +6,6 @@
 package app.noam.extension.chesscom.gamereview;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -202,9 +201,6 @@ public final class GameReview {
     public static final String LICHESS_SERVERS = "servers";
     public static final String LICHESS_BOARD = "board";
     private static final String LICHESS_METHOD = "lichess_review_method";
-    private static final String[] METHOD_TITLES = {
-        "Lichess's servers (log in once)", "Lichess analysis board (no login)",
-    };
 
     /** The method picked, or null when it has not been picked yet. */
     public static String lichessMethod() {
@@ -215,17 +211,6 @@ public final class GameReview {
     public static void setLichessMethod(String method) {
         SharedPreferences preferences = Features.preferences();
         if (preferences != null) preferences.edit().putString(LICHESS_METHOD, method).apply();
-    }
-
-    /** Asks how Lichess reviews should work (when the welcome screens did not), then runs next (if any). */
-    static void askLichessMethod(Activity activity, Runnable next) {
-        new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Analyze with Lichess")
-            .setItems(METHOD_TITLES, (shown, which) -> {
-                setLichessMethod(which == 0 ? LICHESS_SERVERS : LICHESS_BOARD);
-                if (next != null) next.run();
-            })
-            .show();
     }
 
     // How hard Local Stockfish looks: chess.com's AnalysisDepth names, each a node budget Lichess's

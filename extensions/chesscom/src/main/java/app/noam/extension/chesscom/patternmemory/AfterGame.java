@@ -178,6 +178,7 @@ public final class AfterGame {
         int side = Math.round(12 * density);
         params.setMargins(side, 0, side, Math.round(120 * density));
         activity.addContentView(bar, params);
+        Proof.seen(Proof.RECAP);
         bar.postDelayed(() -> remove(bar), BAR_MS);
     }
 

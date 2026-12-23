@@ -2,12 +2,18 @@ package app.noam.extension.chesscom.lichesspuzzle;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Lichess gives a puzzle's moves in UCI; chess.com reads them as PGN movetext. This turns UCI
  * into numbered SAN from the puzzle's FEN, with disambiguation and check marks.
  */
 public final class San {
+    /** Piece, from file, from rank, to square, promotion. */
+    private static final Pattern MOVE = Pattern.compile("([KQRBN])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?([QRBN]))?");
+
     private static final int[][] KNIGHT = {{1, 2}, {2, 1}, {2, -1}, {1, -2}, {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}};
     private static final int[][] KING = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
     private static final int[][] ROOK = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -19,14 +25,6 @@ public final class San {
     private String castling;
     private int enPassant = -1;
     private int fullMove;
-
-    private San(San other) {
-        System.arraycopy(other.board, 0, board, 0, 64);
-        whiteToMove = other.whiteToMove;
-        castling = other.castling;
-        enPassant = other.enPassant;
-        fullMove = other.fullMove;
-    }
 
     private San(String fen) {
         String[] fields = fen.trim().split(" +");
@@ -77,23 +75,44 @@ public final class San {
         try {
             San position = new San(fen);
             for (String san : sans) {
-                String wanted = clean(san);
-                String found = null;
-                for (int move : position.legalMoves(position.whiteToMove)) {
-                    int from = move / 64, to = move % 64;
-                    boolean promotes = Character.toLowerCase(position.board[from]) == 'p' && (to / 8 == 0 || to / 8 == 7);
-                    for (char promotion : promotes ? new char[]{'q', 'r', 'b', 'n'} : new char[]{0}) {
-                        String candidate = name(from) + name(to) + (promotion != 0 ? String.valueOf(promotion) : "");
-                        if (clean(new San(position).play(candidate)).equals(wanted)) found = candidate;
-                    }
-                }
+                String found = position.find(clean(san));
                 if (found == null) break;
-                position.play(found);
+                position.apply(square(found), square(found.substring(2)), found.length() > 4 ? found.charAt(4) : 0);
                 line.add(found);
             }
         } catch (RuntimeException ignored) {
         }
         return line;
+    }
+
+    /** The one legal move a SAN means, in UCI, or null. Some PGNs name the from square although they need not. */
+    private String find(String san) {
+        boolean castles = san.equals("O-O") || san.equals("O-O-O");
+        Matcher wanted = MOVE.matcher(san);
+        if (!castles && !wanted.matches()) return null;
+        char piece = castles ? 'K' : wanted.group(1) == null ? 'P' : wanted.group(1).charAt(0);
+        String found = null;
+        for (int move : legalMoves(whiteToMove)) {
+            int from = move / 64, to = move % 64;
+            if (Character.toUpperCase(board[from]) != piece) continue;
+            if (piece == 'K' && castles != (Math.abs(to - from) == 2)) continue;
+            String promotion = "";
+            if (castles) {
+                if ((to % 8 == 6) != san.equals("O-O")) continue;
+            } else {
+                String start = name(from);
+                if (!name(to).equals(wanted.group(4))) continue;
+                if (wanted.group(2) != null && start.charAt(0) != wanted.group(2).charAt(0)) continue;
+                if (wanted.group(3) != null && start.charAt(1) != wanted.group(3).charAt(0)) continue;
+                // "d5" is the push; a pawn that takes names its file.
+                if (piece == 'P' && wanted.group(2) == null && from % 8 != to % 8) continue;
+                if ((piece == 'P' && (to / 8 == 0 || to / 8 == 7)) != (wanted.group(5) != null)) continue;
+                if (wanted.group(5) != null) promotion = wanted.group(5).toLowerCase(Locale.ROOT);
+            }
+            if (found != null) return null;
+            found = name(from) + name(to) + promotion;
+        }
+        return found;
     }
 
     /** Every legal move in UCI, a promotion once without its piece ("a7a8"). */

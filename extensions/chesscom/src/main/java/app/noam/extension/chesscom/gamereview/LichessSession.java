@@ -8,6 +8,8 @@ import android.os.Looper;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -171,10 +173,23 @@ final class LichessSession {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (view != web) return;
                 pageReady = true;
                 Object waiting = view.getTag();
                 view.setTag(null);
                 if (waiting instanceof String) view.evaluateJavascript((String) waiting, null);
+            }
+
+            // Offline: the browser's own error page can run no script of Lichess's. The next try loads a new one.
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (!request.isForMainFrame() || view != web) return;
+                web = null;
+                pageReady = false;
+                MAIN.post(view::destroy);
+                Answer answer = pending;
+                pending = null;
+                if (answer != null) answer.accept(null);
             }
 
             // Left unhandled, a WebView whose renderer is gone takes the whole app down with it.

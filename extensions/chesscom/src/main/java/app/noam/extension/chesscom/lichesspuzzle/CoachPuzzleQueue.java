@@ -84,7 +84,8 @@ final class CoachPuzzleQueue {
         return claimed.add(number);
     }
 
-    static synchronized int left() {
-        return puzzles.size() - next;
+    /** Every puzzle of the session has been answered. */
+    static synchronized boolean finished() {
+        return claimed.size() >= puzzles.size();
     }
 }

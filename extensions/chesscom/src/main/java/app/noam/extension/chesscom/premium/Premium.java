@@ -75,9 +75,8 @@ public final class Premium {
         groups.add(group);
     }
 
-    /** Settings: drops the "Upgrade" row free accounts get. */
-    @SuppressWarnings("rawtypes")
     /** A mutable copy of a settings row list with the Upgrade row filtered, or null for null. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
     public static List copyFilteredSettingsRows(List rows) {
         if (rows == null) return null;
         List copy = new ArrayList(rows);
@@ -85,15 +84,21 @@ public final class Premium {
         return copy;
     }
 
+    /** Settings: drops the "Upgrade" row free accounts get. */
+    @SuppressWarnings("rawtypes")
     public static void filterSettingsRows(List rows) {
         if (rows == null || !enabled()) return;
         int upgrade = Utils.resourceId("upgrade", "string");
         if (upgrade == 0) return;
         // Rows print as "SettingsMenuItem(id=..., drawableResId=..., stringResId=...)".
         String marker = "stringResId=" + upgrade + ")";
-        Iterator iterator = rows.iterator();
-        while (iterator.hasNext()) {
-            if (String.valueOf(iterator.next()).endsWith(marker)) iterator.remove();
+        try {
+            Iterator iterator = rows.iterator();
+            while (iterator.hasNext()) {
+                if (String.valueOf(iterator.next()).endsWith(marker)) iterator.remove();
+            }
+        } catch (UnsupportedOperationException fixed) {
+            // A list that cannot be changed keeps its row.
         }
     }
 

@@ -437,6 +437,16 @@ public final class LichessPuzzles {
         pendingHubEnd = null;
     }
 
+    /** Next needs the Home screen the session started from; without a session a closed one must not be kept. */
+    private static void forgetClosedHub() {
+        Object hub = sessionActivity;
+        if (active || !(hub instanceof Activity) || !((Activity) hub).isDestroyed()) return;
+        sessionRouter = null;
+        sessionMethod = null;
+        sessionActivity = null;
+        sessionTarget = null;
+    }
+
     private static void onPuzzlePaused(Activity activity) {
         if (!isPuzzle(activity)) return;
         // Before the puzzle is hidden: whether it was the visible one decides if this ends the
@@ -462,6 +472,7 @@ public final class LichessPuzzles {
 
             @Override
             public void onActivityDestroyed(Activity activity) {
+                forgetClosedHub();
                 if (!isPuzzle(activity) || activity.isChangingConfigurations()) return;
                 // Next starts the replacement before the old screen is destroyed: it has already
                 // shown itself, and this instance's teardown must not hide it (or end the session).
@@ -492,6 +503,7 @@ public final class LichessPuzzles {
                     visiblePuzzle = new WeakReference<>(null);
                     puzzleVisible = false;
                 }
+                forgetClosedHub();
                 if (isHub(activity)) {
                     // Back at the hub means the session is over, so a chess.com puzzle started from
                     // here never sees it. Inside the Next window the hub may resume before the
@@ -876,7 +888,8 @@ public final class LichessPuzzles {
         if (!CoachSettings.voice()) return;
         app.noam.extension.chesscom.patternmemory.Puzzle puzzle = CoachPuzzleQueue.puzzle(number);
         if (puzzle == null || !CoachSettings.voiceExplains(puzzle.judgment)) return;
-        CoachVoice.say(context, CoachSpeech.afterPuzzle(puzzle, correct));
+        Activity screen = Utils.topActivity();
+        CoachVoice.say(screen != null ? screen : context, CoachSpeech.afterPuzzle(puzzle, correct));
     }
 
     /** A default instance of one of the app's empty Wire messages, or null if it is gone. */
@@ -916,6 +929,8 @@ public final class LichessPuzzles {
             List<PuzzleStore.Puzzle> puzzles = coachSession
                 ? CoachPuzzleQueue.take(count) : store.take(puzzleRating(), count);
             if (puzzles.isEmpty()) {
+                // The screen still holds a few of the coach's puzzles then: it says so after the last one.
+                if (coachSession && !CoachPuzzleQueue.finished()) return false;
                 Utils.toast(coachSession
                     ? "Das waren alle deine Fehler-Puzzles. Lass den Coach mehr Partien analysieren."
                     : "You've played all your downloaded Lichess puzzles. Download more in settings.");
@@ -1261,7 +1276,8 @@ public final class LichessPuzzles {
         int count = 0;
         for (String part : parts) {
             try {
-                values[count++] = Integer.parseInt(part.trim());
+                values[count] = Integer.parseInt(part.trim());
+                count++;
             } catch (NumberFormatException ignored) {
             }
         }
