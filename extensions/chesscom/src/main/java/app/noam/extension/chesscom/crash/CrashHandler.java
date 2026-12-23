@@ -10,6 +10,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 
 import app.noam.extension.chesscom.Features;
+import app.noam.extension.chesscom.diagnostics.Redact;
 
 /**
  * Shows a crash screen with the stack trace instead of the plain "app stopped" dialog, so a
@@ -20,6 +21,8 @@ public final class CrashHandler implements Thread.UncaughtExceptionHandler {
     private static final String FILE = "last-crash.txt";
     /** Keeps the text well below the Binder limit for intent extras. */
     private static final int MAX_CHARS = 100_000;
+
+    private static final long LOOP_MS = 10_000;
 
     private static volatile boolean handling;
     private static Context context;
@@ -47,6 +50,9 @@ public final class CrashHandler implements Thread.UncaughtExceptionHandler {
         handling = true;
         try {
             Log.e(TAG, "Uncaught exception", throwable);
+            // Another one right after the last is one that also ends the crash screen, over and over.
+            long since = System.currentTimeMillis() - new File(context.getFilesDir(), FILE).lastModified();
+            if (since >= 0 && since < LOOP_MS) throw new IllegalStateException("the app crashed " + since + " ms ago already");
             String trace = describe(throwable);
             keep(trace);
 
@@ -77,7 +83,7 @@ public final class CrashHandler implements Thread.UncaughtExceptionHandler {
             + "Patch: Sigma Patches\n"
             + "Device: " + android.os.Build.MODEL + "\n"
             + "Android: " + android.os.Build.VERSION.RELEASE + " (SDK " + android.os.Build.VERSION.SDK_INT + ")\n"
-            + "----------------\n\n" + trace;
+            + "----------------\n\n" + Redact.trace(trace);
     }
 
     private static String appVersion() {

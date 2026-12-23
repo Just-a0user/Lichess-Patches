@@ -15,6 +15,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -116,11 +117,20 @@ public final class CrashActivity extends Activity {
                 // The plain link still works.
             }
             Toast.makeText(this, "Copied. Paste it into the report.", Toast.LENGTH_LONG).show();
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (RuntimeException noBrowser) {
+                Toast.makeText(this, "Copied. There is no browser to open the report page.", Toast.LENGTH_LONG).show();
+            }
         });
         buttons.addView(report);
 
-        setContentView(root);
+        // Android 15 draws under the system bars; the frame keeps the buttons out from under them.
+        FrameLayout frame = new FrameLayout(this);
+        frame.setFitsSystemWindows(true);
+        frame.setBackgroundColor(0xFF121212);
+        frame.addView(root);
+        setContentView(frame);
     }
 
     private Button button(String text) {

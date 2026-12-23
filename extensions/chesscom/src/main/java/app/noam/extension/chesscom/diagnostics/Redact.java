@@ -4,16 +4,26 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Keeps the shape of a link and drops what is private in it, so that the report can be sent to someone. */
-final class Redact {
+public final class Redact {
     private static final Pattern LINK = Pattern.compile("(?:[a-zA-Z][a-zA-Z0-9+.-]*:/{1,3}|/)[^\\s\"'<>,)\\]}]+");
-    private static final Pattern MEMBER = Pattern.compile("(?i)(/(?:member|members|user|users|profile|player)/)[^/?#\\s]+");
+    private static final Pattern MEMBER = Pattern.compile("(?i)(/(?:member|members|user|users|profile|player|@|"
+        + "games/archive|stats/\\w+/\\w+|(?:blog|messages|message)/compose)/)[^/?#\\s]+");
     private static final Pattern VALUE = Pattern.compile("([?&#;]?[^?&#=;\\s]+)=([^&#;\\s]*)");
     private static final Pattern MAIL = Pattern.compile("[\\w.+-]+(?:@|%40)[\\w-]+\\.[\\w.-]+");
     /** Long runs that look like a token: a UUID, which names a post, is not one. */
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_+=-]{24,}(?:\\.[A-Za-z0-9_+=-]{8,})*");
+    /** Words written together, as in "KotlinNullPointerException" and "GAME_REVIEW_READY", or a line of dashes. */
+    private static final Pattern NAME = Pattern.compile("[=_+-]+|[A-Z_]+|(?:[A-Z]*+[a-z]{2,}+[_-]?+)++[A-Z]*+");
     private static final Pattern UUID = Pattern.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
 
     private Redact() {}
+
+    /** A stack trace or a log: links, mails and tokens go, the names of classes and methods stay. */
+    public static String trace(String text) {
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) if (!lines[i].contains("\tat ")) lines[i] = text(lines[i]);
+        return String.join("\n", lines);
+    }
 
     /** A link without names, query values, user info and tokens. */
     static String link(String link) {
@@ -59,7 +69,7 @@ final class Redact {
         Matcher tokens = TOKEN.matcher(MAIL.matcher(text).replaceAll("<mail>"));
         StringBuffer out = new StringBuffer();
         while (tokens.find()) {
-            boolean id = UUID.matcher(tokens.group()).matches();
+            boolean id = UUID.matcher(tokens.group()).matches() || NAME.matcher(tokens.group()).matches();
             tokens.appendReplacement(out, Matcher.quoteReplacement(id ? tokens.group() : "<" + tokens.group().length() + " Zeichen>"));
         }
         return tokens.appendTail(out).toString();

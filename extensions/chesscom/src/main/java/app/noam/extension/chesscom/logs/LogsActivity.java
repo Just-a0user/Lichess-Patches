@@ -13,6 +13,7 @@ import android.text.method.ScrollingMovementMethod;
 import android.util.TypedValue;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -22,6 +23,7 @@ import android.widget.Toast;
 /** The log screen: what this app logged, with Copy, Share and Refresh. */
 public final class LogsActivity extends Activity {
     private TextView text;
+    private ScrollView vertical;
     private String shown = "";
 
     @Override
@@ -61,7 +63,7 @@ public final class LogsActivity extends Activity {
         boxParams.bottomMargin = dp(18);
         box.setLayoutParams(boxParams);
 
-        ScrollView vertical = new ScrollView(this);
+        vertical = new ScrollView(this);
         HorizontalScrollView horizontal = new HorizontalScrollView(this);
         text = new TextView(this);
         text.setTextColor(0xFF9FD3A0);
@@ -115,7 +117,12 @@ public final class LogsActivity extends Activity {
         refresh.setOnClickListener(view -> load());
         buttons.addView(refresh);
 
-        setContentView(root);
+        // Android 15 draws under the system bars; the frame keeps the buttons out from under them.
+        FrameLayout frame = new FrameLayout(this);
+        frame.setFitsSystemWindows(true);
+        frame.setBackgroundColor(0xFF121212);
+        frame.addView(root);
+        setContentView(frame);
         load();
     }
 
@@ -128,6 +135,8 @@ public final class LogsActivity extends Activity {
                 if (isFinishing()) return;
                 shown = read;
                 text.setText(read);
+                // The newest lines are at the end, and they are the ones to look at.
+                vertical.post(() -> vertical.scrollTo(0, Math.max(0, text.getHeight() - vertical.getHeight())));
             });
         }, "morphe-logs-read").start();
     }
