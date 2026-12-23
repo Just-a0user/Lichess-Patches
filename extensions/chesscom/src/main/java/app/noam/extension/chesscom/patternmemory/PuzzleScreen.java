@@ -255,8 +255,7 @@ final class PuzzleScreen extends CoachUi {
         if (correct) right++;
         else wrong.add(puzzle);
         inRow = correct ? inRow + 1 : 0;
-        Practice.answered(puzzle, correct);
-        CoachSettings.answered(puzzle.key, correct);
+        CoachSettings.answered(puzzle, correct);
     }
 
     private void verdict(Puzzle puzzle, boolean correct, String text) {

@@ -304,6 +304,12 @@ public final class CoachSettings {
         return Math.floorDiv(now + java.util.TimeZone.getDefault().getOffset(now), 86_400_000L);
     }
 
+    /** The first answer to one of your puzzles, wherever it was given: for the day's plan, your level and its next date. */
+    public static synchronized void answered(Puzzle puzzle, boolean correct) {
+        Practice.answered(puzzle, correct);
+        answered(puzzle.key, correct);
+    }
+
     /** Keeps the first answer to a puzzle in a session: wrong ones come back after 1, 3 and 7 days. */
     public static synchronized void answered(String key, boolean correct) {
         SharedPreferences preferences = Features.preferences();
