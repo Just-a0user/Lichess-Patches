@@ -530,6 +530,23 @@ public final class CoachSettings {
         putInt("coach_rival", clamp(index, RIVALS.length));
     }
 
+    /** The stages of the {@link LearnPlan} done so far. */
+    static java.util.Set<String> stagesPassed() {
+        SharedPreferences preferences = Features.preferences();
+        java.util.Set<String> passed = preferences == null ? null : preferences.getStringSet("coach_stages", null);
+        return passed == null ? new java.util.HashSet<>() : new java.util.HashSet<>(passed);
+    }
+
+    static boolean stagesKnown() {
+        SharedPreferences preferences = Features.preferences();
+        return preferences != null && preferences.contains("coach_stages");
+    }
+
+    static void setStagesPassed(java.util.Set<String> passed) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putStringSet("coach_stages", passed).apply();
+    }
+
     /** The report's options, from these settings. */
     public static PatternMiner.Options options() {
         PatternMiner.Options options = new PatternMiner.Options();

@@ -102,6 +102,17 @@ final class OwnVoice {
         });
     }
 
+    /** Loads the voice now, off the main thread; null when it is there, else what went wrong. */
+    static String load(Context context) {
+        try {
+            engine(context);
+            return null;
+        } catch (Throwable t) {
+            failed("The coach's own voice could not be loaded", t);
+            return problem;
+        }
+    }
+
     interface Failure {
         /** What has not been said yet. */
         void onFailure(String rest);
