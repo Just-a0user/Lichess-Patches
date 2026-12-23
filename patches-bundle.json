@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T08:55:56",
-  "description": "### Features\n\n* **Diagnostics:** a new patch, off by default, for tracking down posts that end in \"Webpage not available\" and an empty Verification screen. It writes down which screens and web pages the app opens, with which link and error, and shows the report behind an app icon of its own that works without signing in. Names, mail addresses and values in links are left out; nothing is sent by itself",
-  "download_url": "https://github.com/Just-a0user/Lichess-Patches/releases/download/v1.23.0/ChessCoach-Patches-1.23.0.mpp",
+  "created_at": "2026-12-23T09:15:07",
+  "description": "### Bug Fixes\n\n* **Fix posts from notifications:** a member's post opened from the notifications no longer ends in \"Webpage not available\" (`file:///member/…`). The app leaves the host out of the link; a new patch, on by default, adds it",
+  "download_url": "https://github.com/Just-a0user/Lichess-Patches/releases/download/v1.23.1/ChessCoach-Patches-1.23.1.mpp",
   "signature_download_url": "",
-  "version": "1.23.0"
+  "version": "1.23.1"
 }
