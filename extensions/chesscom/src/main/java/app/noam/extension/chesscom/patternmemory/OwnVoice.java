@@ -118,6 +118,26 @@ final class OwnVoice {
         });
     }
 
+    /** Loads the voice and waits for it, for the self-test; null when it is there, else what went wrong. Not on the main thread. */
+    static String load(Context context) {
+        used = SystemClock.elapsedRealtime();
+        try {
+            return worker.submit(() -> {
+                try {
+                    engine(context);
+                    return null;
+                } catch (Throwable t) {
+                    failed("The coach's own voice could not be loaded", t);
+                    return problem;
+                } finally {
+                    freeLater();
+                }
+            }).get(60, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return "Sie antwortet seit einer Minute nicht.";
+        }
+    }
+
     /** Gives the model's memory back once nobody has needed it for a while. Runs on the worker, as loading does. */
     private static void freeLater() {
         MAIN.removeCallbacks(FREE);
