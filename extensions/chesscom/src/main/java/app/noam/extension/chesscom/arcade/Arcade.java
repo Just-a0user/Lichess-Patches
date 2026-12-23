@@ -59,7 +59,8 @@ public final class Arcade {
         }
     };
 
-    private static final Map<ViewGroup, ArcadeLayer[]> LAYERS = new WeakHashMap<>();
+    /** A board's two layers. Weak, because they hold their board: strong ones would keep every board ever opened. */
+    private static final Map<ViewGroup, List<WeakReference<ArcadeLayer>>> LAYERS = new WeakHashMap<>();
     private static final List<WeakReference<View>> HOSTS = new ArrayList<>();
     private static Object castlingRook;
     private static volatile Object dragCancelAnimation;
@@ -190,7 +191,7 @@ public final class Arcade {
             pieceView.addView(above, Math.min(3, pieceView.getChildCount()));
             BoardViews.fill(pieceView, below);
             BoardViews.fill(pieceView, above);
-            LAYERS.put(pieceView, new ArcadeLayer[]{below, above});
+            LAYERS.put(pieceView, java.util.Arrays.asList(new WeakReference<>(below), new WeakReference<>(above)));
             Object host = host(pieceView);
             if (host instanceof View) HOSTS.add(new WeakReference<>((View) host));
             Sprites.prepare();
@@ -201,7 +202,14 @@ public final class Arcade {
 
     private static ArcadeLayer[] layers(View piece) {
         ViewParent parent = piece == null ? null : piece.getParent();
-        return parent instanceof ViewGroup ? LAYERS.get(parent) : null;
+        return parent instanceof ViewGroup ? layersOf((ViewGroup) parent) : null;
+    }
+
+    private static ArcadeLayer[] layersOf(ViewGroup pieceView) {
+        List<WeakReference<ArcadeLayer>> kept = LAYERS.get(pieceView);
+        if (kept == null) return null;
+        ArcadeLayer below = kept.get(0).get(), above = kept.get(1).get();
+        return below == null || above == null ? null : new ArcadeLayer[]{below, above};
     }
 
     /** Before a move is animated: the second piece of a castling move is the rook. */
@@ -272,7 +280,7 @@ public final class Arcade {
 
     /** The square under a dragged piece. Arcade outlines it itself, so the app's mark is hidden. */
     public static Object onHover(ViewGroup pieceView, Object square) {
-        ArcadeLayer[] layers = LAYERS.get(pieceView);
+        ArcadeLayer[] layers = layersOf(pieceView);
         if (layers == null || !enabled()) return square;
         hoverSquare = Board.square(square);
         layers[0].setHover(hoverSquare);

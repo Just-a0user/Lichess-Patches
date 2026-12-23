@@ -185,10 +185,14 @@ final class Sprites {
         if (sheet.color != null) svg = svg.replace("{{color}}", sheet.color);
         Bitmap bitmap = SvgRaster.render(svg, scale);
         File partial = new File(directory, file.getName() + ".part");
+        boolean whole = false;
         try (FileOutputStream out = new FileOutputStream(partial)) {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+            // False on a full disk, without an exception.
+            whole = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        } catch (java.io.IOException e) {
+            // Shown all the same, and fetched again next time.
         }
-        if (!partial.renameTo(file)) partial.delete();
+        if (!whole || !partial.renameTo(file)) partial.delete();
         return bitmap;
     }
 

@@ -66,7 +66,7 @@ final class ArcadeLayer extends View {
         pulse.setRepeatCount(ValueAnimator.INFINITE);
         pulse.setInterpolator(new LinearInterpolator());
         pulse.addUpdateListener(animation -> {
-            if (piece.getVisibility() != VISIBLE) {
+            if (piece.getVisibility() != VISIBLE || !piece.isAttachedToWindow()) {
                 animation.cancel();
                 return;
             }
@@ -150,6 +150,7 @@ final class ArcadeLayer extends View {
         private final View follow;
         private final boolean hold;
         private float x = Float.NaN, y = Float.NaN;
+        private boolean seen;
 
         Burst(Sprites.Sheet sheet, long start, float scale, int square, View follow, boolean hold) {
             this.sheet = sheet;
@@ -176,7 +177,12 @@ final class ArcadeLayer extends View {
                 if (!hold) return false;
                 frame = sheet.frames() - 1;
             }
-            if (follow != null && follow.getVisibility() == VISIBLE) {
+            boolean visible = follow != null && follow.getVisibility() == VISIBLE;
+            // A held piece that is gone was let go where the app does not say so: without this the burst would stay
+            // and redraw the board forever.
+            if (hold && seen && !visible) return false;
+            seen |= visible;
+            if (visible) {
                 x = follow.getX() + follow.getWidth() / 2f;
                 y = follow.getY() + follow.getHeight() / 2f;
             } else if (square != Board.NONE) {
