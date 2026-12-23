@@ -33,6 +33,7 @@ final class LichessLoginDialog extends OverlayDialog {
     @Override
     protected void onDismissed() {
         if (screen != null) {
+            screen.release();
             screen.destroy();
             screen = null;
         }

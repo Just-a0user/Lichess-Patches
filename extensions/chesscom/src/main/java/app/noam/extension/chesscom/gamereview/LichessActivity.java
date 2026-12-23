@@ -92,7 +92,11 @@ public final class LichessActivity extends Activity {
         TextView browser = text("Open in browser", 14, Accent.current());
         browser.setPadding(dp(12), dp(12), dp(16), dp(12));
         browser.setOnClickListener(view -> {
-            if (pageUrl != null) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl)));
+            try {
+                if (pageUrl != null) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl)));
+            } catch (Throwable ignored) {
+                Utils.toast("There is no browser to open it in");
+            }
         });
         bar.addView(browser);
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -176,8 +180,8 @@ public final class LichessActivity extends Activity {
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
 
-        if (savedInstanceState != null) {
-            web.restoreState(savedInstanceState);
+        // Turned while the game was still being imported, there is no page to go back to yet.
+        if (savedInstanceState != null && web.restoreState(savedInstanceState) != null) {
             status.setVisibility(View.GONE);
             return;
         }

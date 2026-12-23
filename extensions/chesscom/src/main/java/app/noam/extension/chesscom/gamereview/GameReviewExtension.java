@@ -63,7 +63,7 @@ public final class GameReviewExtension {
     private static String gameLink(Object config) {
         if (config == null || config instanceof String) return null;
         for (Method method : config.getClass().getMethods()) {
-            if (method.getParameterCount() != 0 || method.getReturnType() != String.class) continue;
+            if (method.getParameterTypes().length != 0 || method.getReturnType() != String.class) continue;
             String name = method.getName().toLowerCase(java.util.Locale.ROOT);
             if (!name.contains("url") && !name.contains("link")) continue;
             try {
