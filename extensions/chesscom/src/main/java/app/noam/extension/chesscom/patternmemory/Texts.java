@@ -316,6 +316,12 @@ final class Texts {
         return out.toString();
     }
 
+    /** The PGN's "2026.12.05" as "5.12.2026"; anything else as it is. */
+    static String date(String date) {
+        if (date == null || !date.matches("\\d{4}\\.\\d\\d\\.\\d\\d")) return date == null ? "" : date;
+        return Integer.parseInt(date.substring(8)) + "." + Integer.parseInt(date.substring(5, 7)) + "." + date.substring(0, 4);
+    }
+
     static String trend(int recent, int earlier) {
         if (earlier == 0 && recent == 0) return "";
         if (recent > earlier) return "steigt";

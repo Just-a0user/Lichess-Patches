@@ -62,7 +62,7 @@ public final class Repetition {
             return false;
         }
         if (entry == null) return true;
-        if (entry.due > today) return false;
+        if (left(entry, today) > 0) return false;
         if (entry.stage + 1 >= DAYS.length) {
             entries.remove(key);
             return true;
@@ -78,13 +78,19 @@ public final class Repetition {
 
     public boolean due(String key, long today) {
         Entry entry = entries.get(key);
-        return entry != null && entry.due <= today;
+        return entry != null && left(entry, today) == 0;
     }
 
     /** Days until the puzzle is back, or -1 when it is not scheduled. */
     public int daysLeft(String key, long today) {
         Entry entry = entries.get(key);
-        return entry == null ? -1 : (int) Math.max(0, entry.due - today);
+        return entry == null ? -1 : left(entry, today);
+    }
+
+    /** A wait longer than there is comes from a clock that was wrong: such a puzzle is due. */
+    private static int left(Entry entry, long today) {
+        long days = entry.due - today;
+        return days <= 0 || days > DAYS[DAYS.length - 1] ? 0 : (int) days;
     }
 
     public int size() {

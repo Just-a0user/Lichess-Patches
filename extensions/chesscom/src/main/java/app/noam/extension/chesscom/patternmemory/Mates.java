@@ -55,6 +55,7 @@ final class Mates {
             // The engine's move has to hold up: a score from elsewhere may count differently.
             if (ply.bestMove == null || !inTwo(fen, ply.bestMove) || inTwo(fen, ply.uci)) return null;
             puzzle.mate = 2;
+            puzzle.hardness = Choice.MIDDLE;
             puzzle.solutionUci = ply.bestMove;
         }
         puzzle.fen = fen;

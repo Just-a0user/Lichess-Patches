@@ -71,6 +71,7 @@ final class Threats {
         puzzle.setupUci = ply.uci;
         Motifs.Result why = Motifs.classify(ply);
         puzzle.motif = why.motif;
+        puzzle.hardness = Choice.hardness(idea);
         puzzle.judgment = ply.judgment;
         puzzle.loss = ply.loss();
         puzzle.gameLink = game.link;

@@ -72,7 +72,7 @@ final class Repertoire {
     }
 
     /** Positions are the same whatever way they came about, so the move counters do not count. */
-    private static String key(String fen) {
+    static String key(String fen) {
         String[] fields = fen.trim().split(" +");
         return fields.length < 4 ? fen : fields[0] + ' ' + fields[1] + ' ' + fields[2];
     }

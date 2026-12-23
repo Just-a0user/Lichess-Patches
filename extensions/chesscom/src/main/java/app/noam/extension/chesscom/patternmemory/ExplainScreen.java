@@ -18,9 +18,11 @@ final class ExplainScreen extends CoachUi {
     /** Every move of the game instead of only the mistakes. */
     private final boolean all;
     private BoardView board;
-    private TextView verdict, explanation, more, back, next;
+    private TextView verdict, explanation, more, back, next, keep;
     private int index;
     private Runnable closed;
+    /** Going through all mistakes from the first one, not only looking at one. */
+    private boolean whole;
 
     private ExplainScreen(Activity activity, CoachGame game, List<CoachPly> mistakes, int index, boolean all) {
         super(activity);
@@ -43,9 +45,13 @@ final class ExplainScreen extends CoachUi {
             return;
         }
         int start = 0;
+        // Opened from the beginning, a game goes on where you stopped.
+        boolean whole = ply == 0;
+        if (whole) ply = CoachSettings.place(CoachGame.key(game));
         while (start < mistakes.size() - 1 && mistakes.get(start).index < ply) start++;
         ExplainScreen screen = new ExplainScreen(activity, game, mistakes, start, false);
         screen.closed = closed;
+        screen.whole = whole;
         screen.build();
     }
 
@@ -85,6 +91,11 @@ final class ExplainScreen extends CoachUi {
         LinearLayout tools = new LinearLayout(getContext());
         tool(tools, "Vorlesen", this::speak);
         tool(tools, "Drehen", board::flip);
+        keep = tool(tools, "Merken", () -> {
+            CoachPly ply = mistakes.get(index);
+            KeptScreen.toggle(keep, Kept.key(CoachGame.key(game), ply.index), ply.fenBefore, title(ply));
+        });
+        tool(tools, "Teilen", () -> Sharing.show(getContext(), title(mistakes.get(index)), mistakes.get(index).fenBefore, game));
         LinearLayout.LayoutParams toolParams = wide();
         toolParams.setMargins(dp(12), dp(4), dp(12), dp(8));
         column.addView(tools, toolParams);
@@ -104,12 +115,17 @@ final class ExplainScreen extends CoachUi {
     private void go(int to) {
         CoachVoice.stop();
         if (to >= mistakes.size()) {
-            if (!all) Practice.wentThrough(game);
+            if (!all) {
+                CoachSettings.setPlace("", 0);
+                Practice.wentThrough(game);
+            }
             dismiss();
             return;
         }
         index = Math.max(0, to);
         CoachPly ply = mistakes.get(index);
+        if (whole) CoachSettings.setPlace(CoachGame.key(game), index == 0 ? 0 : ply.index);
+        KeptScreen.label(keep, KeptScreen.kept(Kept.key(CoachGame.key(game), ply.index)));
         title((all ? "Zug " + (ply.index / 2 + 1) + " von " + (game.plies.size() + 1) / 2
             : "Fehler " + (index + 1) + " von " + mistakes.size()));
         Boolean side = Explained.side(game);
@@ -123,6 +139,13 @@ final class ExplainScreen extends CoachUi {
         back.setAlpha(index > 0 ? 1f : 0.4f);
         next.setText(index + 1 < mistakes.size() ? all ? "Weiter" : "Nächster Fehler" : "Fertig");
         if (CoachSettings.voice() && CoachSettings.voiceExplains(ply.judgment)) CoachVoice.say(getContext(), brief(game, ply));
+    }
+
+    /** For a list of positions from many games: "Gegen Anna, Zug 12". */
+    private String title(CoachPly ply) {
+        Boolean side = Explained.side(game);
+        return (side == null ? name(game.white) + " gegen " + name(game.black) : "Gegen " + name(side ? game.black : game.white))
+            + ", Zug " + (ply.index / 2 + 1);
     }
 
     private String heading(CoachPly ply) {

@@ -27,6 +27,8 @@ public final class PatternMiner {
     /** What a report counts as recent, how many puzzles it keeps and which moves become puzzles. */
     public static final class Options {
         public int recentGames = RECENT_GAMES;
+        /** How hard the puzzles picked first are, from {@link Choice#EASY} to {@link Choice#HARD}. */
+        public int level;
         public int puzzleLimit = PUZZLE_LIMIT;
         /** Inaccuracies become puzzles too, not only mistakes and blunders. */
         public boolean inaccuracyPuzzles;
@@ -127,8 +129,10 @@ public final class PatternMiner {
         Map<String, Set<String>> patternGames = new HashMap<>();
         Map<String, OpeningStat> openings = new LinkedHashMap<>();
         Map<String, Float> openingLoss = new HashMap<>();
-        Set<String> seenFens = new HashSet<>();
+        Map<String, Puzzle> seen = new HashMap<>();
         List<Puzzle> puzzles = new ArrayList<>();
+        // How many of your games came after each puzzle's.
+        List<Integer> ago = new ArrayList<>();
 
         Repeated repeated = new Repeated(games, user, options.repeatedClasses, options.repeatedTimes);
         // Games between other players do not push yours out of the recent ones.
@@ -197,10 +201,19 @@ public final class PatternMiner {
 
                 boolean big = options.inaccuracyPuzzles
                     || "mistake".equals(ply.judgment) || "blunder".equals(ply.judgment);
-                if (big && ply.bestMove != null && seenFens.add(ply.fenBefore)) {
+                Puzzle known = seen.get(Repertoire.key(ply.fenBefore));
+                if (known != null && !known.key.startsWith(CoachGame.key(game) + "#")) {
+                    // The same position went wrong again: still one puzzle, but a more important one.
+                    known.times++;
+                    if (puzzles.contains(known)) ago.set(puzzles.indexOf(known), total - gameIndex);
+                } else if (known == null && big && ply.bestMove != null) {
                     Puzzle puzzle = puzzle(game, ply, why);
-                    puzzles.add(puzzle);
+                    seen.put(Repertoire.key(ply.fenBefore), puzzle);
                     p.examples.add(puzzle);
+                    if (options.trainer == TRAINER_ALL || ply.index < OPENING_PLIES == (options.trainer == TRAINER_OPENINGS)) {
+                        puzzles.add(puzzle);
+                        ago.add(total - gameIndex);
+                    }
                 }
             }
         }
@@ -224,16 +237,7 @@ public final class PatternMiner {
         Collections.sort(report.openings, (a, b) -> a.mistakes != b.mistakes
             ? Integer.compare(b.mistakes, a.mistakes) : Integer.compare(b.games, a.games));
 
-        if (options.trainer != TRAINER_ALL) {
-            List<Puzzle> kept = new ArrayList<>();
-            for (Puzzle p : puzzles) {
-                boolean opening = p.ply < OPENING_PLIES;
-                if (options.trainer == TRAINER_OPENINGS ? opening : !opening) kept.add(p);
-            }
-            puzzles = kept;
-        }
-        Collections.sort(puzzles, (a, b) -> Float.compare(b.loss, a.loss));
-        report.puzzles.addAll(puzzles.subList(0, Math.min(options.puzzleLimit, puzzles.size())));
+        report.puzzles.addAll(Choice.pick(puzzles, ago, options.level, options.puzzleLimit));
         return report;
     }
 
@@ -254,7 +258,7 @@ public final class PatternMiner {
         opening.deviations.add(d);
     }
 
-    private static Puzzle puzzle(CoachGame game, CoachPly ply, Motifs.Result why) {
+    static Puzzle puzzle(CoachGame game, CoachPly ply, Motifs.Result why) {
         Puzzle puzzle = new Puzzle();
         puzzle.fen = ply.fenBefore;
         puzzle.whiteToMove = ply.white;
@@ -267,6 +271,7 @@ public final class PatternMiner {
         puzzle.playedText = Texts.move(ply.fenBefore, ply.uci);
         puzzle.motif = why.motif;
         puzzle.loss = ply.loss();
+        puzzle.hardness = Choice.hardness(Strategy.idea(ply.fenBefore, ply.bestMove, Motifs.owed(ply.before, ply.fenBefore, ply.bestMove)));
         puzzle.explanation = Explainer.explain(ply, why);
         puzzle.gameLink = game.link;
         puzzle.gameDate = game.date;

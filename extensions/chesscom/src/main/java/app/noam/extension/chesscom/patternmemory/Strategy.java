@@ -157,12 +157,12 @@ final class Strategy {
         }
         int balance = Exchange.balance(board, white);
         if (balance <= -2 && trades(played) && !best.captures()) {
-            out.add("Du hast weniger Material. Mit jedem Abtausch wird der Vorsprung des Gegners größer, also lass die "
+            out.add("Du hast weniger Material, und mit jedem Abtausch wird der Vorsprung des Gegners größer. Lass die "
                 + "Figuren lieber auf dem Brett und such Drohungen.");
         }
         if (balance >= 3 && trades(best) && !played.captures()) {
-            out.add("Du hast mehr Material. Dann hilft dir jeder Tausch von gleich viel wert: Je weniger Figuren der Gegner "
-                + "hat, desto sicherer gewinnst du.");
+            out.add("Du hast mehr Material, also hilft dir jeder Tausch gleich starker Figuren. Je weniger der Gegner "
+                + "noch hat, desto sicherer gewinnst du.");
         }
         if (ply.uci.length() > 4 && Character.toLowerCase(ply.uci.charAt(4)) != 'q' && ply.bestMove != null
             && ply.bestMove.toLowerCase(java.util.Locale.ROOT).endsWith("q") && sameTo(played, best)) {

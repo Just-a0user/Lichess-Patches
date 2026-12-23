@@ -530,6 +530,75 @@ public final class CoachSettings {
         putInt("coach_rival", clamp(index, RIVALS.length));
     }
 
+    /** How the puzzles went, as {@link Answers} keeps it. */
+    static Answers answers() {
+        return Answers.decode(string("coach_answers", ""));
+    }
+
+    static void setAnswers(Answers answers) {
+        putString("coach_answers", answers.encode());
+    }
+
+    /** The positions you marked. */
+    static Kept kept() {
+        return Kept.decode(string("coach_kept", ""));
+    }
+
+    static void setKept(Kept kept) {
+        putString("coach_kept", kept.encode());
+    }
+
+    /** Your notes on games, by {@link CoachGame#key}. */
+    static java.util.Map<String, String> notes() {
+        java.util.Map<String, String> notes = new java.util.LinkedHashMap<>();
+        for (String line : string("coach_notes", "").split("\n")) {
+            int tab = line.indexOf('\t');
+            if (tab > 0 && tab < line.length() - 1) notes.put(line.substring(0, tab), line.substring(tab + 1));
+        }
+        return notes;
+    }
+
+    /** An empty note takes the old one away. */
+    static void setNote(String game, String note) {
+        java.util.Map<String, String> notes = notes();
+        String text = Kept.clean(note);
+        if (text.isEmpty()) notes.remove(game);
+        else notes.put(game, text);
+        StringBuilder all = new StringBuilder();
+        for (java.util.Map.Entry<String, String> entry : notes.entrySet()) {
+            all.append(entry.getKey()).append('\t').append(entry.getValue()).append('\n');
+        }
+        putString("coach_notes", all.toString());
+    }
+
+    /** What the list of games shows, as {@link GameFilter} writes it. */
+    static GameFilter gameFilter() {
+        return GameFilter.decode(string("coach_games_filter", ""));
+    }
+
+    static void setGameFilter(GameFilter filter) {
+        putString("coach_games_filter", filter.encode());
+    }
+
+    /** Where you stopped going through a game: the half-move, or 0. Only the last game is kept. */
+    static int place(String game) {
+        String[] place = string("coach_place", "").split("\t");
+        return place.length == 2 && place[0].equals(game) && place[1].matches("\\d{1,5}") ? Integer.parseInt(place[1]) : 0;
+    }
+
+    static void setPlace(String game, int ply) {
+        putString("coach_place", ply <= 0 ? "" : game + "\t" + ply);
+    }
+
+    /** A short buzz for right and wrong answers; the phone's own setting for touch feedback counts as well. */
+    public static boolean haptics() {
+        return bool("coach_haptics", true);
+    }
+
+    public static void setHaptics(boolean on) {
+        putBool("coach_haptics", on);
+    }
+
     /** The report's options, from these settings. */
     public static PatternMiner.Options options() {
         PatternMiner.Options options = new PatternMiner.Options();
@@ -537,6 +606,7 @@ public final class CoachSettings {
         options.puzzleLimit = puzzleCount();
         options.inaccuracyPuzzles = inaccuracyPuzzles();
         options.trainer = trainer();
+        options.level = answers().level();
         options.repeatedClasses = repeatedClasses();
         options.repeatedTimes = REPEATED_TIMES[repeatedTimesIndex()];
         return options;

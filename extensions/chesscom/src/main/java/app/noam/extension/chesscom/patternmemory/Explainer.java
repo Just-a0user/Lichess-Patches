@@ -109,7 +109,7 @@ public final class Explainer {
         if (ply.lineAfter.isEmpty() || after == null) return "";
         String answer = ply.lineAfter.get(0), idea = Strategy.idea(after, answer, Motifs.owed(ply, after, answer));
         if (!Strategy.forcing(idea)) return "";
-        return "Der Gegner antwortet am besten mit " + Texts.dative(Texts.move(after, answer)) + ". Das " + idea + ".";
+        return "Der Gegner antwortet am besten mit " + Texts.dative(Texts.move(after, answer)) + ": Das " + idea + ".";
     }
 
     private static void sentence(StringBuilder out, String text) {
