@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds coach-voice.zip: sherpa-onnx's Android libraries plus a German Piper voice, in the layout the
-"Coach voice (Piper)" patch copies into the APK. Stored without compression and with fixed timestamps,
+"""Builds coach-voice-2.zip: sherpa-onnx's Android libraries plus the Supertonic 3 voices, in the layout the
+"Coach voice" patch copies into the APK. Stored without compression and with fixed timestamps,
 so the same inputs always give the same file and its SHA-256 can be pinned in the patch.
 
 usage: build_voice_zip.py OUT.zip [CACHE_DIR]
@@ -19,13 +19,13 @@ SOURCES = {
         "f173fd0253aba5a2258816a72dc2789e34f9a7ac27d29994e347adb9bdfe7305",
     ),
     "voice": (
-        "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-thorsten-medium.tar.bz2",
-        "50487d9c95fdf2191f31d2588569381063ba1591dcd4c7d4bdd30f12b2191714",
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+        "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
     ),
 }
 ABIS = ["arm64-v8a", "armeabi-v7a"]
 LIBS = ["libonnxruntime.so", "libsherpa-onnx-jni.so"]
-VOICE_DIR = "vits-piper-de_DE-thorsten-medium"
+VOICE_DIR = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11"
 DATE = (2026, 1, 1, 0, 0, 0)
 
 
@@ -64,8 +64,10 @@ def main():
             if not member.isfile() or not member.name.startswith(VOICE_DIR + "/"):
                 continue
             relative = member.name[len(VOICE_DIR) + 1:]
-            entries[f"assets/coach_voice/{relative}"] = tar.extractfile(member).read()
-    required = ["assets/coach_voice/de_DE-thorsten-medium.onnx", "assets/coach_voice/tokens.txt"]
+            entries[f"assets/coach_supertonic/{relative}"] = tar.extractfile(member).read()
+    required = ["assets/coach_supertonic/" + name for name in (
+        "duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx",
+        "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin", "LICENSE")]
     for name in required:
         if name not in entries:
             sys.exit("missing in the voice archive: " + name)

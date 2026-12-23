@@ -8,9 +8,6 @@ import android.media.AudioTrack;
 
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
 import com.k2fsa.sherpa.onnx.OfflineTts;
-import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
-import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
-import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -28,42 +25,61 @@ import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
 
 /**
- * The coach's own German voice: a Piper voice (Thorsten) run by sherpa-onnx on the phone. The libraries
- * and the voice are put into the app by the "Coach voice (Piper)" patch. Without that patch, or when
+ * The coach's own German voices: the Supertonic 3 model run by sherpa-onnx on the phone. The libraries
+ * and the model are put into the app by the "Coach voice" patch. Without that patch, or when
  * anything here fails, {@link CoachVoice} falls back to the phone's speech engine.
  */
-final class PiperVoice {
-    private static final String ASSETS = "coach_voice";
-    private static final String MODEL = "de_DE-thorsten-medium.onnx";
+final class OwnVoice {
+    private static final String ASSETS = "coach_supertonic";
+    /** Where earlier versions kept a voice that is no longer used. */
+    private static final String OLD = "coach_voice";
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "coach-piper");
+        Thread t = new Thread(r, "coach-voice");
         t.setDaemon(true);
         return t;
     });
 
     private static final ExecutorService PLAYER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "coach-piper-player");
+        Thread t = new Thread(r, "coach-voice-player");
         t.setDaemon(true);
         return t;
     });
 
     private static volatile OfflineTts tts;
     private static volatile boolean broken;
+    /** Why the voice does not speak, for the settings; null while it does. */
+    private static volatile String problem;
+    private static volatile int steps = VoiceModel.STEPS;
     private static volatile AudioTrack playing;
     private static volatile int generation;
 
-    private PiperVoice() {}
+    private OwnVoice() {}
 
     /** True when the patch is in, the voice is in the app and nothing has failed yet. */
     static boolean usable(Context context) {
         if (broken || !Features.coachVoicePatched()) return false;
         try {
-            context.getAssets().open(ASSETS + "/tokens.txt").close();
+            context.getAssets().open(ASSETS + "/tts.json").close();
             return true;
         } catch (IOException e) {
             return false;
         }
+    }
+
+    static String problem() {
+        return problem;
+    }
+
+    /** Gives a voice that failed another try. */
+    static void retry() {
+        broken = false;
+    }
+
+    private static void failed(String what, Throwable t) {
+        broken = true;
+        problem = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+        Utils.logError(what + "; using the phone's voice from now on", t);
     }
 
     /** Whether the voice is in memory, so it can start at once. */
@@ -93,7 +109,7 @@ final class PiperVoice {
      * Speaks in the background, sentence by sentence: the first one is heard while the next is still worked out,
      * and a long explanation never has to fit into one piece of audio memory.
      */
-    static void say(Context context, String text, float speed, Failure failure) {
+    static void say(Context context, String text, int voice, float speed, Failure failure) {
         final int mine = ++generation;
         stopPlayback();
         BlockingQueue<Part> parts = new LinkedBlockingQueue<>();
@@ -102,15 +118,21 @@ final class PiperVoice {
             int at = 0;
             try {
                 for (; at < sentences.size() && mine == generation; at++) {
-                    GeneratedAudio audio = engine(context).generate(sentences.get(at), 0, speed);
+                    OfflineTts ready = engine(context);
+                    long start = System.nanoTime();
+                    GeneratedAudio audio = ready.generateWithConfig(CoachSpeech.squares(sentences.get(at)),
+                        VoiceModel.german(voice, speed, steps));
                     float[] samples = audio.getSamples();
                     if (samples == null || samples.length == 0) throw new IOException("no sound for a sentence");
+                    // Slower than it speaks would leave gaps between the sentences.
+                    double seconds = (System.nanoTime() - start) / 1e9;
+                    if (seconds > 0.8 * samples.length / audio.getSampleRate()) steps = VoiceModel.QUICK_STEPS;
+                    problem = null;
                     parts.add(new Part(pcm(samples), audio.getSampleRate(), null));
                 }
                 parts.add(new Part(null, 0, null));
             } catch (Throwable t) {
-                broken = true;
-                Utils.logError("The Piper voice failed; using the phone's voice from now on", t);
+                failed("The coach's own voice failed", t);
                 parts.add(new Part(null, 0, String.join(" ", sentences.subList(at, sentences.size()))));
             }
         });
@@ -121,8 +143,7 @@ final class PiperVoice {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Throwable t) {
-                broken = true;
-                Utils.logError("The Piper voice could not be played; using the phone's voice from now on", t);
+                failed("The coach's own voice could not be played", t);
                 rest = text;
             }
             if (rest != null && mine == generation) failure.onFailure(rest);
@@ -223,18 +244,15 @@ final class PiperVoice {
         if (tts != null) return tts;
         File directory = new File(context.getFilesDir(), ASSETS);
         copyAssets(context.getAssets(), ASSETS, directory);
-        OfflineTtsVitsModelConfig vits = OfflineTtsVitsModelConfig.builder()
-            .setModel(new File(directory, MODEL).getPath())
-            .setTokens(new File(directory, "tokens.txt").getPath())
-            .setDataDir(new File(directory, "espeak-ng-data").getPath())
-            .build();
-        OfflineTtsModelConfig model = OfflineTtsModelConfig.builder()
-            .setVits(vits)
-            .setNumThreads(2)
-            .setDebug(false)
-            .build();
-        tts = new OfflineTts(OfflineTtsConfig.builder().setModel(model).build());
+        delete(new File(context.getFilesDir(), OLD));
+        tts = VoiceModel.load(directory, Runtime.getRuntime().availableProcessors() >= 8 ? 4 : 2);
         return tts;
+    }
+
+    private static void delete(File file) {
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) delete(child);
+        file.delete();
     }
 
     /** Copies the voice out of the APK once; the marker file says the copy is complete. */

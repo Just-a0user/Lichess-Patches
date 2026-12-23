@@ -18,13 +18,13 @@ private val logger = Logger.getLogger("Coach voice")
 
 /**
  * The voice package: sherpa-onnx v2.0.4's Android libraries (Apache-2.0, with ONNX Runtime, MIT) and
- * the German Piper voice Thorsten (medium) with espeak-ng's data. tools/build_voice_zip.py builds it
+ * the ten voices of Supertonic 3 (Supertone, OpenRAIL-M). tools/build_voice_zip.py builds it
  * from the projects' own releases, byte for byte the same every time, which is why its SHA-256 can
  * be pinned here. The workflow "Voice package" publishes it as the release "voice-assets".
  */
-private const val VOICE_SIZE = 130_740_234L
-private const val VOICE_SHA256 = "952ca81299fd32ad4bf09e845a34772ea3202c08a62b7a3de3bd00aa567efa3a"
-private const val VOICE_PATH = "Just-a0user/Lichess-Patches/releases/download/voice-assets/coach-voice.zip"
+private const val VOICE_SIZE = 194_851_212L
+private const val VOICE_SHA256 = "8f9f739fd03d8af3a49d340a98c1f577205409ca9f3c37d71cc8b84c63f50d26"
+private const val VOICE_PATH = "Just-a0user/Lichess-Patches/releases/download/voice-assets/coach-voice-2.zip"
 private val VOICE_URLS = listOf(
     "https://github.com/$VOICE_PATH",
     "https://ghproxy.net/https://github.com/$VOICE_PATH",
@@ -34,7 +34,7 @@ private const val CACHE_FOLDER = ".morphe"
 private const val BUFFER = 1 shl 16
 
 private val coachVoiceResourcePatch = patch(
-    description = "Adds sherpa-onnx and a German Piper voice (130 MB) to the app, downloaded while patching " +
+    description = "Adds sherpa-onnx and the Supertonic 3 voices (195 MB) to the app, downloaded while patching " +
         "from this bundle's GitHub release. The libraries go into the ABI folders the app already has.",
 ) {
     execute {
@@ -63,15 +63,15 @@ private val coachVoiceResourcePatch = patch(
 }
 
 /**
- * Switches the Piper voice on. It needs the Pattern Memory Coach, which speaks; the voice itself is
+ * Switches the coach's own voices on. It needs the Pattern Memory Coach, which speaks; the voice itself is
  * the libraries and model above. If anything about it fails on the phone, the coach talks with the
  * phone's own speech engine instead.
  */
 @Suppress("unused")
 val coachVoicePatch = bytecodePatch(
-    name = "Coach voice (Piper)",
-    description = "Gives the Pattern Memory Coach its own German voice that works offline, with sherpa-onnx " +
-        "and the Piper voice Thorsten. Adds about 130 MB to the app and downloads that much while patching. " +
+    name = "Coach voice",
+    description = "Gives the Pattern Memory Coach ten German voices that work offline, with sherpa-onnx " +
+        "and Supertonic 3. Adds about 175 MB to the app and downloads 195 MB while patching. " +
         "Without it the coach uses your phone's speech engine.",
     default = true,
 ) {
@@ -104,12 +104,15 @@ private fun cachedOrDownloaded(): File {
         return file
     }
     file.delete()
+    // Packages of earlier versions only take up space.
+    directory.listFiles { old -> old.name.startsWith("coach-voice-") && !old.name.startsWith(file.name) }
+        ?.forEach { it.delete() }
     // Kept after a failure, so the next try or the next patch run continues where this one stopped.
     val partial = File(directory, file.name + ".part")
     val problems = ArrayList<String>()
     for (url in VOICE_URLS) {
         try {
-            logger.info("Downloading the voice package (130 MB) from $url")
+            logger.info("Downloading the voice package (195 MB) from $url")
             if (partial.length() > VOICE_SIZE) partial.delete()
             if (partial.length() < VOICE_SIZE) download(url, partial)
             if (partial.length() != VOICE_SIZE) throw IOException("stopped at ${partial.length()} of $VOICE_SIZE bytes")
@@ -126,7 +129,7 @@ private fun cachedOrDownloaded(): File {
     }
     throw app.morphe.patcher.patch.PatchException(
         "The voice package could not be downloaded:\n" + problems.joinToString("\n") +
-            "\nPatch again to continue the download, or turn off the patch \"Coach voice (Piper)\".",
+            "\nPatch again to continue the download, or turn off the patch \"Coach voice\".",
     )
 }
 

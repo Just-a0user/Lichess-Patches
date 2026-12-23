@@ -852,9 +852,26 @@ public final class SettingsScreen extends ContextWrapper {
 
         list.addView(header("Stimme"));
         if (Features.coachVoicePatched()) {
-            list.addView(segments(new String[]{"Piper", "Handy"}, CoachSettings.voiceEngine(),
-                CoachSettings::setVoiceEngine), cardParams());
-            list.addView(caption("Piper läuft auf dem Handy, ohne Internet. Handy ist die Sprachausgabe von Android."));
+            list.addView(segments(new String[]{"Coach-Stimme", "Handy-Stimme"}, CoachSettings.voiceEngine(), engine -> {
+                CoachSettings.setVoiceEngine(engine);
+                CoachVoice.sample(activity());
+                render();
+            }), cardParams());
+            if (CoachSettings.voiceEngine() == 0) {
+                int person = CoachSettings.voicePerson();
+                list.addView(segments(new String[]{"Frau", "Mann"}, person / 5, group -> {
+                    CoachSettings.setVoicePerson(group * 5 + CoachSettings.voicePerson() % 5);
+                    CoachVoice.sample(activity());
+                }), cardParams());
+                list.addView(segments(new String[]{"1", "2", "3", "4", "5"}, person % 5, number -> {
+                    CoachSettings.setVoicePerson(CoachSettings.voicePerson() / 5 * 5 + number);
+                    CoachVoice.sample(activity());
+                }), cardParams());
+            }
+            String problem = CoachVoice.ownProblem();
+            list.addView(caption((CoachSettings.voiceEngine() == 0 ? "Tipp eine Stimme an, um sie zu hören. Beim ersten Mal lädt "
+                + "sie ein paar Sekunden. Alle laufen ohne Internet." : "Das ist die Sprachausgabe von Android.")
+                + (problem == null ? "" : " Die Coach-Stimme ist zuletzt ausgefallen: " + problem)));
             list.addView(segments(new String[]{"Langsam", "Normal", "Schnell"}, CoachSettings.voiceSpeedIndex(),
                 CoachSettings::setVoiceSpeedIndex), cardParams());
         }

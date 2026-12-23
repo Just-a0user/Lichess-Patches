@@ -146,7 +146,10 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 - Die Gründe sind feste Regeln im Code, kein Sprachmodell. Passt keine Regel, sagt er das, statt etwas zu erfinden.
 - In der Partieanalyse öffnet der Knopf **Warum?** unten in der Leiste den Zug auf dem Brett und liest die Erklärung
   vor. Kennt der Coach die Partie noch nicht, analysiert er sie kurz mit Stockfish.
-- Mit dem Patch **Coach voice (Piper)** spricht eine eigene Offline-Stimme, sonst die deutsche Sprachausgabe des Handys.
+- Mit dem Patch **Coach voice** sprechen eigene Offline-Stimmen: fünf Frauen und fünf Männer, wählbar unter
+  **Fehler-Puzzles → Stimme**. Ohne ihn spricht die deutsche Sprachausgabe des Handys. Die Stimmen sind
+  [Supertonic 3](https://github.com/supertone-inc/supertonic) von Supertone (Modell unter OpenRAIL-M), abgespielt mit
+  [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
 
 ### Fehler-Puzzles
 

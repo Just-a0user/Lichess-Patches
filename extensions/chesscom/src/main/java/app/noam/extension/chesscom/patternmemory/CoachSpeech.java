@@ -11,6 +11,8 @@ public final class CoachSpeech {
     private static final Pattern MOVE = Pattern.compile("(?<![\\p{L}\\d-])(O-O-O|O-O|[KDTLS][a-h]?[1-8]?x?[a-h][1-8]|"
         + "[a-h]x[a-h][1-8](?:=[DTLS])?|[a-h][18]=[DTLS]|[a-h][1-8](?=[+#]))[+#]?(?![\\p{L}\\d-])");
 
+    private static final Pattern SQUARE = Pattern.compile("(?<![\\p{L}\\d])([a-h])([1-8])(?![\\p{L}\\d])");
+
     private CoachSpeech() {}
 
     /** What is said right after an answer: the verdict and the point, nothing more. */
@@ -60,6 +62,18 @@ public final class CoachSpeech {
         while (matcher.find()) matcher.appendReplacement(out, Matcher.quoteReplacement(move(matcher.group())));
         matcher.appendTail(out);
         return out.toString().replace(" / ", " und ");
+    }
+
+    /** Squares spelled out, "g5" as "G fünf": speech models stumble over the short form. */
+    static String squares(String text) {
+        String[] numbers = {"eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht"};
+        Matcher matcher = SQUARE.matcher(text);
+        StringBuffer out = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(out, matcher.group(1).toUpperCase(java.util.Locale.ROOT) + " "
+                + numbers[matcher.group(2).charAt(0) - '1']);
+        }
+        return matcher.appendTail(out).toString();
     }
 
     /** A move as it is said: pieces by their German names, captures and checks in words. Takes both alphabets. */

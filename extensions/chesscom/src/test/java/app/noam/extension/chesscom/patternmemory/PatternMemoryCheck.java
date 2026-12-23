@@ -469,6 +469,7 @@ public final class PatternMemoryCheck {
         Progress progress = Progress.of(Arrays.asList(old, recent), "me", 20808);
         check("weeks", progress.weeks() == 2 && progress.points.get(0).mistakes() == 1f
             && progress.points.get(progress.points.size() - 1).mistakes() == 0f && progress.describe().startsWith("Du wirst besser"));
+        check("squares spelled out", CoachSpeech.squares("Nach Springer g5, Zug 12, a8.").equals("Nach Springer G fünf, Zug 12, A acht."));
         check("one sentence", Explainer.brief("Nach Dame d1 nach h5 ist es aus. Mehr dazu.").equals("Nach Dame d1 nach h5 ist es aus."));
     }
 

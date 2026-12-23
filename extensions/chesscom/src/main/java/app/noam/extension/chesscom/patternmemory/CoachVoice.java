@@ -11,7 +11,7 @@ import java.util.Locale;
 import app.noam.extension.chesscom.Utils;
 
 /**
- * The coach's voice: the Piper voice when the "Coach voice" patch is in, otherwise (or when it fails) the
+ * The coach's voice: its own voice when the "Coach voice" patch is in, otherwise (or when it fails) the
  * phone's own speech engine, in German. The phone's engine needs the main thread, so calls hop there.
  */
 public final class CoachVoice {
@@ -31,7 +31,7 @@ public final class CoachVoice {
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         if (audio != null && audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
             Utils.toast("Die Medienlautstärke steht auf null.");
-        } else if (CoachSettings.voiceEngine() == 0 && !PiperVoice.loaded() && PiperVoice.usable(context)) {
+        } else if (CoachSettings.voiceEngine() == 0 && !OwnVoice.loaded() && OwnVoice.usable(context)) {
             Utils.toast("Die Stimme wird geladen …");
         }
         say(context, text);
@@ -40,16 +40,30 @@ public final class CoachVoice {
     public static void say(Context context, String text) {
         if (context == null || text == null || text.trim().isEmpty()) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
-        if (CoachSettings.voiceEngine() == 0 && PiperVoice.usable(app)) {
-            // What Piper has not said yet goes to the phone's voice.
-            PiperVoice.say(app, text, CoachSettings.voiceSpeed(), rest -> MAIN.post(() -> speak(app, rest)));
+        if (CoachSettings.voiceEngine() == 0 && OwnVoice.usable(app)) {
+            // What it has not said yet goes to the phone's voice.
+            OwnVoice.say(app, text, CoachSettings.voicePerson(), CoachSettings.voiceSpeed(), rest -> MAIN.post(() -> {
+                Utils.toast("Die Coach-Stimme startet nicht, jetzt spricht dein Handy. Grund: " + OwnVoice.problem());
+                speak(app, rest);
+            }));
             return;
         }
         MAIN.post(() -> speak(app, text));
     }
 
+    /** A sentence to hear the chosen voice with. */
+    public static void sample(Context context) {
+        OwnVoice.retry();
+        read(context, "Hallo, ich bin dein Coach. Besser war Springer f3. Der Zug bringt den Springer ins Spiel.");
+    }
+
+    /** Why the coach's own voice does not speak; null when nothing is wrong. */
+    public static String ownProblem() {
+        return OwnVoice.problem();
+    }
+
     public static void stop() {
-        PiperVoice.stop();
+        OwnVoice.stop();
         MAIN.post(() -> {
             pending = null;
             if (engine != null) engine.stop();

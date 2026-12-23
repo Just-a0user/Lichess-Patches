@@ -1,3 +1,13 @@
+# [1.22.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.21.0...v1.22.0) (2026-12-23)
+
+### Features
+
+* **Coach voice:** ten natural German voices (Supertonic 3) to choose from, each with a sample; replaces Piper
+
+### Bug Fixes
+
+* **Coach voice:** the coach's own voice never spoke, because sherpa-onnx 2 dropped what Piper voices need; the phone's voice stood in without a word. A failure is now shown with its reason
+
 # [1.21.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.20.1...v1.21.0) (2026-12-23)
 
 ### Features

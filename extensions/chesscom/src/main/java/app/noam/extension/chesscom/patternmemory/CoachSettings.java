@@ -321,7 +321,17 @@ public final class CoachSettings {
         if (preferences != null) preferences.edit().remove(DONE).remove(REPEAT).apply();
     }
 
-    /** 0: the Piper voice (when the patch is in), 1: the phone's own speech engine. */
+    /** Which of the coach's own voices: 0 to 4 are women, 5 to 9 men. */
+    public static int voicePerson() {
+        return clamp(integer("pm_voice_person", 1), 10);
+    }
+
+    public static void setVoicePerson(int voice) {
+        SharedPreferences preferences = Features.preferences();
+        if (preferences != null) preferences.edit().putInt("pm_voice_person", clamp(voice, 10)).apply();
+    }
+
+    /** 0: the coach's own voice (when the patch is in), 1: the phone's own speech engine. */
     public static int voiceEngine() {
         return clamp(integer("pm_voice_engine", 0), 2);
     }
