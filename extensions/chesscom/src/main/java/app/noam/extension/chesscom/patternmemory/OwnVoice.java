@@ -90,6 +90,18 @@ final class OwnVoice {
         return tts != null;
     }
 
+    /** Loads the voice ahead of its first text, so that one starts at once. */
+    static void prepare(Context context) {
+        if (tts != null) return;
+        worker.execute(() -> {
+            try {
+                engine(context);
+            } catch (Throwable t) {
+                failed("The coach's own voice could not be loaded", t);
+            }
+        });
+    }
+
     interface Failure {
         /** What has not been said yet. */
         void onFailure(String rest);

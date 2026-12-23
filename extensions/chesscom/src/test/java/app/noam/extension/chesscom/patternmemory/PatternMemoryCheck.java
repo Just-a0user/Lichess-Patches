@@ -522,6 +522,10 @@ public final class PatternMemoryCheck {
             && Recap.moments(lost, false).equals(Arrays.asList(punish)));
         check("guesses", Recap.right(bad, "d2d4") && Recap.right(bad, "f1c4") && !Recap.right(bad, "f3g5"));
         System.out.println("      " + mine.spoken());
+        String bubble = Explainer.bubble(bad, true), answer = Explainer.bubble(bad, false);
+        System.out.println("      Blase: " + bubble + " / " + answer);
+        check("the bubble has the point and the better move", bubble.startsWith("Nach Springer g5") && bubble.endsWith("Besser war Bauer d4."));
+        check("the opponent's mistake has your answer", answer.contains("Deine beste Antwort ist") && !answer.contains("Besser"));
 
         List<CoachGame> games = new ArrayList<>();
         for (int g = 0; g < 7; g++) {

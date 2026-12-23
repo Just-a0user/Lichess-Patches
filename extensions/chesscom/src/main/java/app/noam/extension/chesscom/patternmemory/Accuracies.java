@@ -1,8 +1,12 @@
 package app.noam.extension.chesscom.patternmemory;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -48,7 +52,54 @@ public final class Accuracies {
         Printed.layouts(layouts());
     }
 
+    /** Games the app has shown without an accuracy, for when the coach gets to know them later. */
+    private static final int MOST_WAITING = 400;
+    private static final java.util.ArrayDeque<WeakReference<Object>> WAITING = new java.util.ArrayDeque<>();
+    private static WeakReference<Object> section = new WeakReference<>(null);
+    private static volatile boolean news;
+    private static final String HOME = "com.chess.home.HomeActivity";
+
     private Accuracies() {}
+
+    /**
+     * Called for every screen that comes to the front. Back on Home after a game was analysed, the value goes
+     * into the list that is already there, and Home is built anew to show it. True when it is. Never throws.
+     */
+    public static boolean refresh(Activity activity) {
+        try {
+            if (!news || !HOME.equals(activity.getClass().getName())) return false;
+            news = false;
+            int filled = 0;
+            List<WeakReference<Object>> waiting;
+            synchronized (WAITING) {
+                waiting = new ArrayList<>(WAITING);
+                WAITING.clear();
+            }
+            for (WeakReference<Object> reference : waiting) {
+                Object game = reference.get();
+                if (game != null && entered(game)) filled++;
+            }
+            Object list = section.get();
+            if (list != null) filled += historyFilled(list);
+            if (filled == 0) return false;
+            Utils.log("Accuracy: " + filled + " games in the list were filled in later");
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) activity.recreate();
+            });
+            return true;
+        } catch (Throwable t) {
+            Utils.logError("The game history could not be refreshed", t);
+            return false;
+        }
+    }
+
+    /** For a game that became known while Home may already be on screen. */
+    public static void recorded() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            Activity top = Utils.resumedActivity();
+            if (top != null) refresh(top);
+        });
+    }
 
     /** A game's accuracy on this phone, for the two colours in percent. */
     static final class Local {
@@ -79,6 +130,7 @@ public final class Accuracies {
         int slash = key.indexOf('/');
         if (store == null || slash < 0) return;
         store.edit().putString(key.substring(slash + 1), white + "|" + black + "|" + (whiteName == null ? "" : whiteName)).apply();
+        news = true;
     }
 
     private static Local local(SharedPreferences store, String number) {
@@ -112,14 +164,19 @@ public final class Accuracies {
      * own. Never throws.
      */
     public static void entry(Object game) {
+        entered(game);
+    }
+
+    /** Whether the coach's value went in; a game it does not know yet is kept in mind. */
+    private static boolean entered(Object game) {
         try {
             if (game == null || !Features.patternMemoryPatched() || !Features.isEnabled(Features.PATTERN_MEMORY)
-                || !CoachSettings.historyAccuracy()) return;
+                || !CoachSettings.historyAccuracy()) return false;
             SharedPreferences store = store();
-            if (store == null) return;
+            if (store == null) return false;
             build(store);
             Map<String, Field> fields = Printed.fields(game);
-            if (fields == null) return;
+            if (fields == null) return false;
             String name = game.getClass().getName();
             if (SEEN.add(name)) Utils.log("Accuracy model: " + name + " " + fields.keySet());
             Local local = null;
@@ -134,20 +191,34 @@ public final class Accuracies {
                 Matcher printed = PRINTED_ID.matcher(String.valueOf(game));
                 while (local == null && printed.find()) local = local(store, printed.group(1));
             }
-            boolean filled = local != null && fill(game, local, 1);
+            if (local == null) {
+                synchronized (WAITING) {
+                    if (WAITING.size() >= MOST_WAITING) WAITING.removeFirst();
+                    WAITING.addLast(new WeakReference<>(game));
+                }
+                return false;
+            }
+            boolean filled = fill(game, local, 1);
             if (filled && SEEN.add(name + "+")) Utils.log("Accuracy model: the coach's value went into " + name);
+            return filled;
         } catch (Throwable t) {
             if (SEEN.add("failed")) Utils.logError("A game's accuracy could not be filled in", t);
+            return false;
         }
     }
 
     /** Called by the patch with the Home screen's game history before it is drawn. Never throws. */
     public static void history(Object section) {
+        if (section != null) Accuracies.section = new WeakReference<>(section);
+        historyFilled(section);
+    }
+
+    private static int historyFilled(Object section) {
         if (section == null || !Features.patternMemoryPatched() || !Features.isEnabled(Features.PATTERN_MEMORY)
-            || !CoachSettings.historyAccuracy()) return;
+            || !CoachSettings.historyAccuracy()) return 0;
         try {
             SharedPreferences store = store();
-            if (store == null) return;
+            if (store == null) return 0;
             build(store);
             int[] count = new int[2];
             List<List<?>> lists = new ArrayList<>();
@@ -168,8 +239,10 @@ public final class Accuracies {
                 logged = true;
                 Utils.log("Game history: " + count[0] + " games, accuracy added to " + count[1]);
             }
+            return count[1];
         } catch (Throwable t) {
             Utils.logError("The game history's accuracy failed", t);
+            return 0;
         }
     }
 

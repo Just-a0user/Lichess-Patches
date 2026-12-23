@@ -1293,8 +1293,43 @@ public final class CeeExplanations {
                 }
             }
             if (!steps.isEmpty()) lastExplain.put(i + 1, steps);
+            say(coach, i);
         }
+        CoachBridge.wordsShown(coach != null);
         Log.i(TAG, "our explain lines: " + lastExplain.size());
+    }
+
+    /** The coach's words alone, for a review chess.com's engine has no part in. */
+    static java.util.Map<Integer, java.util.List<Object>> coachOnly(String[] fens, String[] playedLans, ReviewData data) {
+        lastSpeech = new java.util.HashMap<>();
+        lastExplainSpeech = new java.util.HashMap<>();
+        buildExplainLines(data, playedLans, fens);
+        return lastSpeech;
+    }
+
+    /**
+     * Puts the coach's words into the review's own speech bubble: for every mistake, and for any other move
+     * where chess.com's engine has nothing to say.
+     */
+    private static void say(CoachGame game, int index) {
+        if (game == null || index >= game.plies.size()) return;
+        try {
+            CoachPly ply = game.plies.get(index);
+            if (!ply.isMistake() && !lastSpeech.getOrDefault(index + 1, java.util.Collections.emptyList()).isEmpty()) return;
+            java.util.List<Object> bubble = new java.util.ArrayList<>();
+            bubble.add(sentence(Explainer.bubble(ply, Explained.speaksToMover(game, ply))));
+            lastSpeech.put(index + 1, bubble);
+        } catch (Throwable t) {
+            Log.w(TAG, "could not put the coach's words into the bubble: " + t);
+        }
+    }
+
+    private static Object sentence(String text) throws Exception {
+        java.util.List<String> words = new java.util.ArrayList<>();
+        words.add(text);
+        return newInstance("com.chess.compengine.entities.SpeechSentence",
+            new Class<?>[]{String.class, int.class, List.class, List.class, List.class},
+            new Object[]{null, -1, words, new java.util.ArrayList<>(), new java.util.ArrayList<>()});
     }
 
     /** The game for the coach's own reasons; null without the coach, or when the app is not in German. */
@@ -1318,11 +1353,8 @@ public final class CeeExplanations {
         try {
             CoachPly ply = game.plies.get(index);
             if (!ply.isMistake() && !sentences.isEmpty()) return;
-            java.util.List<String> words = new java.util.ArrayList<>();
-            words.add((sentences.isEmpty() ? "" : " ") + Explainer.comment(ply, Explained.speaksToMover(game, ply)));
-            sentences.add(newInstance("com.chess.compengine.entities.SpeechSentence",
-                new Class<?>[]{String.class, int.class, List.class, List.class, List.class},
-                new Object[]{null, -1, words, new java.util.ArrayList<>(), new java.util.ArrayList<>()}));
+            sentences.add(sentence((sentences.isEmpty() ? "" : " ")
+                + Explainer.comment(ply, Explained.speaksToMover(game, ply))));
         } catch (Throwable t) {
             Log.w(TAG, "could not add the coach's reason: " + t);
         }

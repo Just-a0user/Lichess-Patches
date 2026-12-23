@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 23.12.2026 · Version 1.24.0 auf `main`.
+Stand: 23.12.2026 · Version 1.25.0 auf `main`.
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -33,10 +33,11 @@ Stand: 23.12.2026 · Version 1.24.0 auf `main`.
 - 1.23.0 (23.12.): Patch "Diagnostics" (standardmäßig aus, `diagnostics/`, `DiagnosticsPatch.kt`), Bericht über eigenes App-Icon "Sigma Diagnose".
 - 1.23.1 (23.12.): Patch "Fix posts from notifications" (`PostLinks`, `PostLinksPatch.kt`). Ursache laut Diagnose-Bericht: `NotificationsActivity$openAlert` reicht `/member/…/activity/…` ohne Host an `FeatureWebViewActivity`/`WebViewFragment` weiter. Vom Nutzer bestätigt: Beiträge öffnen sich wieder.
 - 1.24.0 (23.12.): Fazit nach der Partie (`Recap`, `RecapScreen`; Angebot durch `AfterGame`, erst wenn der Partie-Bildschirm `RealGameActivity` verlassen ist), "Rate den Zug" (`GuessScreen`), Abzeichen (`Badges`, `BadgesScreen`). Vorlesen: Der Nutzer meldete, dass es plötzlich stumm blieb. Aus dem Code abgeleitete Ursache, auf dem Gerät nicht nachgestellt: `AudioTrack.write` blockierte auf einer pausierten Spur und hielt damit alle späteren Texte auf. Jetzt nicht blockierend, mit Zeitlimits, neuem Versuch bei jedem Tippen auf Vorlesen und "Stimme:"-Zeilen im Diagnose-Bericht.
+- 1.25.0 (23.12.): Erklärungen des Coaches stehen in Chess.coms eigener Sprechblase und im Explain-Bereich (`CeeExplanations.say`, `Explainer.bubble`; nur bei deutschem Handy und lokalen Analysen). "Warum?" liest nur noch vor; bei einer Analyse von Chess.com startet es die Seite neu mit Stockfish (`GameReview.reviewLocally`). Stimme wird beim Laden der Analyse vorbereitet (`CoachVoice.prepare`) und stoppt beim Verlassen der App (`Utils.ActivityTracker`). Genauigkeit nach manueller Analyse: Partienummer aus der Konfiguration oder über die Züge (`numberedLink`, `CoachBridge.recordUnlinked`), Startseite wird einmal neu aufgebaut (`Accuracies.refresh`). Auf dem Gerät ungeprüft.
 - Offen: grauer Screen "Verification" auf dem Honor Magic 7 Lite, noch ohne Diagnose-Bericht (Nutzer kommt gerade nicht an die Logs). Keine Verifizierung umgehen.
 
 ## Offen
-1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Vorlesen nach dem Fix in 1.24.0, Fazit-Leiste nach einer Partie.
+1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Vorlesen nach dem Fix in 1.24.0, Fazit-Leiste nach einer Partie, Coach-Text in der Sprechblase, Genauigkeit nach manueller Analyse.
 2. **Genauigkeit im Spielverlauf:** blind gebaut. In 1.18.0 und 1.19.0 ohne Wirkung auf dem Gerät. Ab 1.19.0 füllt `hookAccuracyModels` die Datenklassen der App; im Patch-Log steht "the accuracy goes into …", im App-Protokoll "Accuracy model: …". Zeigt die Liste nichts, im App-Protokoll nach "Game history entry:" suchen; dort stehen die echten Feldnamen für `Accuracies.fill`.
 3. **Coach-Eintrag im "Anschauen"-Tab:** blockiert ohne den Chess.com-APK-Code. Nur angehen, wenn der Nutzer die APK schickt.
 

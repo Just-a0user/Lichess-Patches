@@ -1,3 +1,15 @@
+# [1.25.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.24.0...v1.25.0) (2026-12-23)
+
+### Features
+
+* **Pattern Memory Coach:** in Game Review the coach's explanations are now in chess.com's own speech bubble and Explain panel, no longer on a page of their own. "Warum?" reads them out. On a review made by chess.com it starts one with Stockfish on the same screen, which can show them. The phone has to be set to German
+* **Coach voice:** gets ready while a review loads, so it starts without a wait
+
+### Bug Fixes
+
+* **Coach voice:** stops when the app is closed or left
+* **Pattern Memory Coach:** a game you analyse by hand shows its accuracy in the Home screen's history, also when the review does not carry the game's address, and as soon as you are back on Home
+
 # [1.24.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.23.1...v1.24.0) (2026-12-23)
 
 ### Features

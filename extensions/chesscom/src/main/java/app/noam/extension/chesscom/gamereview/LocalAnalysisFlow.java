@@ -382,7 +382,8 @@ final class LocalAnalysisFlow {
                 SavedReviews.saveMeta(context, savedKey, data);
             }
             CoachBridge.opened(data);
-            Accuracies.record(data.link, data.whiteAccuracy, data.blackAccuracy, data.white);
+            if (data.link != null) Accuracies.record(data.link, data.whiteAccuracy, data.blackAccuracy, data.white);
+            else CoachBridge.recordUnlinked(pgn, data);
             // Where Lichess marked a move, chess.com shows Lichess's better move; Stockfish keeps off it.
             if (lichess) GameReview.setLichessReview(fens, data);
 
@@ -432,8 +433,8 @@ final class LocalAnalysisFlow {
             Object colorBlack = Enum.valueOf((Class<Enum>) colorClass, "BLACK");
 
             List<Object> positions = new ArrayList<>();
-            // The coach lines are produced by chess.com's engine on our evaluations. Lichess
-            // reviews keep their own text, so only the chess.com path is explained.
+            // The coach lines are produced by chess.com's engine on our evaluations, and by the Pattern
+            // Memory Coach; a Lichess review only has the latter.
             java.util.Map<Integer, java.util.List<Object>> coachSpeech = java.util.Collections.emptyMap();
             java.util.Map<Integer, java.util.List<Object>> explainSteps = java.util.Collections.emptyMap();
             if (!lichess) {
@@ -451,6 +452,9 @@ final class LocalAnalysisFlow {
                 explainSteps = CeeExplanations.lastExplainSteps();
                 Log.i(TAG, "coach lines: " + coachSpeech.size() + ", explain lines: " + explainSteps.size()
                     + " in " + (System.currentTimeMillis() - coachStarted) + " ms");
+            } else {
+                coachSpeech = CeeExplanations.coachOnly(fens, playedLans, data);
+                explainSteps = CeeExplanations.lastExplainSteps();
             }
             // Tally order matches MovesTally: book, brilliant, greatFind, best, excellent, good,
             // inaccuracy, mistake, blunder, forced, miss

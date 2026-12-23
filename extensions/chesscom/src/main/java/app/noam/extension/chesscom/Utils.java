@@ -16,7 +16,9 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
+import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.patternmemory.AfterGame;
+import app.noam.extension.chesscom.patternmemory.CoachVoice;
 import app.noam.extension.chesscom.patternmemory.DayReminder;
 import app.noam.extension.chesscom.crash.CrashHandler;
 import app.noam.extension.chesscom.diagnostics.Diagnostics;
@@ -117,6 +119,11 @@ public final class Utils {
         }
     }
 
+    /** Whether the phone is set to German, the language the coach writes in. */
+    public static boolean german() {
+        return "de".equals(java.util.Locale.getDefault().getLanguage());
+    }
+
     public static String appString(String name, String fallback) {
         Context c = application;
         if (c == null) return fallback;
@@ -164,6 +171,9 @@ public final class Utils {
     }
 
     private static final class ActivityTracker implements Application.ActivityLifecycleCallbacks {
+        /** Screens that are visible; none means the app was left or closed. */
+        private int started;
+
         @Override
         public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
             synchronized (LIVE_ACTIVITIES) {
@@ -178,13 +188,15 @@ public final class Utils {
         }
 
         @Override
-        public void onActivityStarted(Activity activity) {}
+        public void onActivityStarted(Activity activity) {
+            started++;
+        }
 
         @Override
         public void onActivityResumed(Activity activity) {
             resumedActivity = new WeakReference<>(activity);
             Diagnostics.onActivityResumed(activity);
-            AfterGame.onActivityResumed(activity);
+            if (!Accuracies.refresh(activity)) AfterGame.onActivityResumed(activity);
             Welcome.onScreenShown(activity);
             try {
                 DiscordPresence.onActivityResumed(activity);
@@ -199,7 +211,11 @@ public final class Utils {
         }
 
         @Override
-        public void onActivityStopped(Activity activity) {}
+        public void onActivityStopped(Activity activity) {
+            started = Math.max(0, started - 1);
+            // Turning the phone only builds the screen anew.
+            if (!activity.isChangingConfigurations() && (started == 0 || activity.isFinishing())) CoachVoice.stop();
+        }
 
         @Override
         public void onActivitySaveInstanceState(Activity activity, Bundle outState) {}

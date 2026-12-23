@@ -46,6 +46,20 @@ public final class Explainer {
         return text == null ? "" : text.trim().split("(?<=[.!?])\\s+(?=\\p{Lu})", 2)[0];
     }
 
+    /** For chess.com's speech bubble, which is small: the point, and the better move or the answer to it. */
+    public static String bubble(CoachPly ply, boolean mine) {
+        String full = comment(ply, mine).trim();
+        if (!ply.isMistake()) return full;
+        String[] sentences = full.split("(?<=[.!?])\\s+(?=\\p{Lu})");
+        StringBuilder out = new StringBuilder(sentences[0]);
+        for (int i = 1; i < sentences.length; i++) {
+            if (!sentences[i].startsWith(mine ? "Besser war " : "Deine beste Antwort ")) continue;
+            out.append(' ').append(sentences[i]);
+            break;
+        }
+        return out.toString();
+    }
+
     static String explain(CoachPly ply, Motifs.Result why) {
         String played = Texts.move(ply.fenBefore, ply.uci);
         boolean general = why.motif == Motif.OPENING_MISTAKE || why.motif == Motif.ENDGAME_MISTAKE

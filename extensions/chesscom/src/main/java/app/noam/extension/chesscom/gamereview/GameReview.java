@@ -18,6 +18,7 @@ import java.util.Set;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.stockfish.BridgeSettings;
 import app.noam.extension.chesscom.stockfish.FishnetSearch;
 
 /** Game Review, run locally with Stockfish instead of chess.com's quota-limited server review. */
@@ -390,6 +391,15 @@ public final class GameReview {
      */
     public static boolean localReview() {
         return enabled() && (Features.stockfishPatched() || computerReview());
+    }
+
+    /** Makes the next review one of Stockfish's, on the phone or else on the computer; false when there is neither. */
+    public static boolean reviewLocally() {
+        if (!enabled()) return false;
+        if (Features.stockfishPatched()) setMode(Mode.STOCKFISH);
+        else if (computerReview() && BridgeSettings.configured()) setMode(Mode.LAPTOP);
+        else return false;
+        return true;
     }
 
     /** Whether the last review navigation found a signed-out session; null until one runs. */

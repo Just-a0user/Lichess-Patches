@@ -12,6 +12,10 @@ import android.util.Log;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import app.noam.extension.chesscom.patternmemory.ReviewCoach;
 
 /** Entry points the Game Review patch's bytecode hooks call into. */
 public final class GameReviewExtension {
@@ -33,6 +37,7 @@ public final class GameReviewExtension {
     public static void noteReview(Object config) {
         try {
             CoachBridge.requested(pgn(config), gameLink(config));
+            ReviewCoach.reviewStarts();
         } catch (Throwable t) {
             Log.e(TAG, "noteReview failed", t);
         }
@@ -69,6 +74,27 @@ public final class GameReviewExtension {
                 }
             } catch (Throwable ignored) {
                 // A getter that needs something this fork cannot give it: try the next one.
+            }
+        }
+        return numberedLink(config);
+    }
+
+    private static final Pattern GAME_NUMBER = Pattern.compile("(?<![\\w-])\\d{6,}(?![\\w-])");
+
+    /** The address made from the game's number, for a configuration that only carries that. */
+    static String numberedLink(Object config) {
+        for (Field field : config.getClass().getDeclaredFields()) {
+            String name = (field.getName() + " " + field.getType().getSimpleName()).toLowerCase(java.util.Locale.ROOT);
+            if (!name.contains("game") || !name.contains("id") || java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+            try {
+                field.setAccessible(true);
+                String text = String.valueOf(field.get(config));
+                Matcher number = GAME_NUMBER.matcher(text);
+                if (!number.find()) continue;
+                boolean daily = text.toLowerCase(java.util.Locale.ROOT).contains("daily");
+                return "https://www.chess.com/game/" + (daily ? "daily/" : "live/") + number.group();
+            } catch (Throwable ignored) {
+                // Not readable: the next one.
             }
         }
         return null;

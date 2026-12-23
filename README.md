@@ -144,8 +144,9 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
   spielt und was der bessere Zug bringt.
 - Zuerst steht nur ein kurzer Satz da, **Mehr dazu** zeigt den Rest.
 - Die Gründe sind feste Regeln im Code, kein Sprachmodell. Passt keine Regel, sagt er das, statt etwas zu erfinden.
-- In der Partieanalyse öffnet der Knopf **Warum?** unten in der Leiste den Zug auf dem Brett und liest die Erklärung
-  vor. Kennt der Coach die Partie noch nicht, analysiert er sie kurz mit Stockfish.
+- In der Partieanalyse steht die Erklärung in Chess.coms eigener Sprechblase, ausführlich hinter **Erklären**. Der Knopf
+  **Warum?** unten in der Leiste liest sie vor. Hat Chess.com die Partie analysiert, startet er dort eine Analyse mit
+  Stockfish. Das Handy muss auf Deutsch gestellt sein.
 - Mit dem Patch **Coach voice** sprechen eigene Offline-Stimmen: fünf Frauen und fünf Männer, wählbar unter
   **Puzzles und Stimme**. Ohne ihn spricht die deutsche Sprachausgabe des Handys. Die Stimmen sind
   [Supertonic 3](https://github.com/supertone-inc/supertonic) von Supertone (Modell unter OpenRAIL-M), abgespielt mit

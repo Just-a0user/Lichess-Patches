@@ -170,6 +170,27 @@ public final class GameFetcher {
         }
     }
 
+    /** The address of a game known only by its moves, looked up in the month it was played; or null. */
+    public static String link(Raw game) throws IOException {
+        String user = CoachSettings.username();
+        if (!user.equalsIgnoreCase(game.white) && !user.equalsIgnoreCase(game.black)) return null;
+        if (game.date == null || !game.date.matches("\\d{4}\\.\\d{2}\\.\\d{2}")) return null;
+        String month = game.date.substring(0, 4) + "/" + game.date.substring(5, 7);
+        try {
+            JSONArray games = new JSONObject(get(API + URLEncoder.encode(user.toLowerCase(Locale.ROOT), "UTF-8")
+                + "/games/" + month)).getJSONArray("games");
+            for (int g = games.length() - 1; g >= 0; g--) {
+                JSONObject one = games.getJSONObject(g);
+                List<String> sans = PgnMoves.sans(one.optString("pgn", ""));
+                if (sans == null || sans.size() != game.uci.size()) continue;
+                if (San.uci(FenReplay.START, sans).equals(game.uci)) return one.optString("url", null);
+            }
+            return null;
+        } catch (JSONException e) {
+            throw new IOException("The month's games could not be read", e);
+        }
+    }
+
     private static Raw convert(JSONObject game, String user, int classes, boolean ratedOnly, SimpleDateFormat pgnDate)
             throws JSONException {
         if (!"chess".equals(game.optString("rules", "chess"))) return null;

@@ -27,8 +27,7 @@ public final class CoachVoice {
     private static final long START_MS = 8_000;
     private static final Runnable SILENT = () -> {
         if (engine == null || ready) return;
-        shutdown();
-        problem("Die Sprachausgabe deines Handys antwortet nicht. Tipp noch mal auf Vorlesen.");
+        unavailable("Die Sprachausgabe deines Handys antwortet nicht. Tipp noch mal auf Vorlesen.");
     };
 
     private CoachVoice() {}
@@ -65,6 +64,23 @@ public final class CoachVoice {
         MAIN.post(() -> speak(app, text));
     }
 
+    /** Gets the chosen voice ready without a sound. */
+    public static void prepare(Context context) {
+        if (context == null) return;
+        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        if (CoachSettings.voiceEngine() == 0 && OwnVoice.usable(app)) {
+            OwnVoice.prepare(app);
+            return;
+        }
+        MAIN.post(() -> {
+            try {
+                if (engine == null) start(app);
+            } catch (RuntimeException e) {
+                Utils.logError("The phone's voice could not be prepared", e);
+            }
+        });
+    }
+
     /** A sentence to hear the chosen voice with. */
     public static void sample(Context context) {
         read(context, "Hallo, ich bin dein Coach. Besser war Springer f3. Der Zug bringt den Springer ins Spiel.");
@@ -86,16 +102,8 @@ public final class CoachVoice {
     private static void speak(Context app, String text) {
         try {
             if (engine == null) {
+                start(app);
                 pending = text;
-                ready = false;
-                // The answer always comes later, on this thread, after "engine" is set.
-                TextToSpeech[] started = new TextToSpeech[1];
-                started[0] = new TextToSpeech(app, status -> MAIN.post(() -> {
-                    if (started[0] == engine) started(status);
-                }));
-                engine = started[0];
-                MAIN.removeCallbacks(SILENT);
-                MAIN.postDelayed(SILENT, START_MS);
                 return;
             }
             if (!ready) {
@@ -114,17 +122,34 @@ public final class CoachVoice {
         }
     }
 
+    private static void start(Context app) {
+        ready = false;
+        // The answer always comes later, on this thread, after "engine" is set.
+        TextToSpeech[] started = new TextToSpeech[1];
+        started[0] = new TextToSpeech(app, status -> MAIN.post(() -> {
+            if (started[0] == engine) started(status);
+        }));
+        engine = started[0];
+        MAIN.removeCallbacks(SILENT);
+        MAIN.postDelayed(SILENT, START_MS);
+    }
+
+    /** Ends the phone's voice; says so only when somebody is waiting to hear something. */
+    private static void unavailable(String message) {
+        boolean waiting = pending != null;
+        shutdown();
+        if (waiting) problem(message);
+    }
+
     private static void started(int status) {
         if (engine == null) return;
         if (status != TextToSpeech.SUCCESS) {
-            shutdown();
-            problem("Die Sprachausgabe deines Handys startet nicht.");
+            unavailable("Die Sprachausgabe deines Handys startet nicht.");
             return;
         }
         int language = engine.setLanguage(Locale.GERMAN);
         if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-            shutdown();
-            problem("Deutsche Sprachausgabe fehlt. Installier sie in den Handy-Einstellungen unter Sprachausgabe.");
+            unavailable("Deutsche Sprachausgabe fehlt. Installier sie in den Handy-Einstellungen unter Sprachausgabe.");
             return;
         }
         ready = true;

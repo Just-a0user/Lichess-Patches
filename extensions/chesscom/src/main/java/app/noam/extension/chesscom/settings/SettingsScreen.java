@@ -686,7 +686,7 @@ public final class SettingsScreen extends ContextWrapper {
             CoachSettings.afterGame(), CoachSettings::setAfterGame));
         app.addView(divider(16));
         app.addView(switchRow("Warum? in der Partieanalyse",
-            "Ein Knopf unten in der Leiste erklärt den Zug auf dem Brett, mit Stimme.",
+            "Ein Knopf unten in der Leiste liest die Erklärung zum Zug vor. Sie steht in der Sprechblase von Chess.com.",
             CoachSettings.reviewButton(), CoachSettings::setReviewButton));
         app.addView(divider(16));
         app.addView(switchRow("Genauigkeit im Spielverlauf",

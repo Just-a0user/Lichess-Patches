@@ -7,7 +7,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import app.noam.extension.chesscom.Features;
+import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.patternmemory.CoachGame;
+import app.noam.extension.chesscom.patternmemory.GameFetcher;
+import app.noam.extension.chesscom.patternmemory.ReviewCoach;
 import app.noam.extension.chesscom.patternmemory.CoachPly;
 import app.noam.extension.chesscom.patternmemory.FenReplay;
 
@@ -54,6 +59,9 @@ public final class CoachBridge {
 
     static void requested(String pgn, String link) {
         if (pgn != null && !pgn.isEmpty()) requested = new String[]{pgn, link};
+        // Another review is on its way; the last one's game must not answer for it.
+        open = null;
+        words = false;
     }
 
     /** The game the review screen shows, not analysed; null when it is not known or does not start normally. */
@@ -64,6 +72,41 @@ public final class CoachBridge {
 
     /** The review on screen, when it was made on this phone or the computer. */
     private static volatile ReviewData open;
+
+    /** Whether the open review's own bubble and Explain panel hold the coach's words. */
+    private static volatile boolean words;
+
+    static void wordsShown(boolean shown) {
+        words = shown;
+    }
+
+    public static boolean wordsShown() {
+        return words;
+    }
+
+    /** Keeps the accuracy of a review that came without the game's address, once that is found by its moves. */
+    static void recordUnlinked(String pgn, ReviewData data) {
+        if (!Features.patternMemoryPatched() || !Features.isEnabled(Features.PATTERN_MEMORY)) return;
+        new Thread(() -> {
+            try {
+                GameFetcher.Raw raw = GameFetcher.Raw.of(pgn, null);
+                if (raw == null) return;
+                String link = null;
+                for (CoachGame game : allGames(Utils.context())) {
+                    if (game.link != null && ReviewCoach.same(java.util.Collections.singletonList(game), raw) != null) {
+                        link = game.link;
+                        break;
+                    }
+                }
+                if (link == null) link = GameFetcher.link(raw);
+                if (link == null) return;
+                Accuracies.record(link, data.whiteAccuracy, data.blackAccuracy, data.white);
+                Accuracies.recorded();
+            } catch (Throwable t) {
+                Utils.logError("The reviewed game's address was not found, so the history has no accuracy for it", t);
+            }
+        }, "coach-link").start();
+    }
 
     static void opened(ReviewData data) {
         open = data;

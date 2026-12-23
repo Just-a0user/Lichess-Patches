@@ -19,12 +19,13 @@ import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.board.BoardViews;
 import app.noam.extension.chesscom.gamereview.CoachAnalyzer;
 import app.noam.extension.chesscom.gamereview.CoachBridge;
+import app.noam.extension.chesscom.gamereview.GameReview;
 import app.noam.extension.chesscom.stockfish.Analysis;
 import kotlin.jvm.functions.Function0;
 
 /**
- * The coach in Game Review: its own button in the bottom bar opens the explanation of the move on screen,
- * and the app's Explain button reads it out. Finished games only, like the review itself.
+ * The coach in Game Review: its words are in the review's own speech bubble and Explain panel, and its button in
+ * the bottom bar reads them out in full. Finished games only, like the review itself.
  */
 public final class ReviewCoach {
     private static final String REVIEW = "com.chess.gamereview.v2.GameReviewActivity";
@@ -95,13 +96,34 @@ public final class ReviewCoach {
         }
     }
 
+    /** Called when a review begins to load: by the time it shows, the voice is ready. */
+    public static void reviewStarts() {
+        if (!Features.patternMemoryPatched() || !Features.isEnabled(Features.PATTERN_MEMORY)
+            || !CoachSettings.voice() && !CoachSettings.reviewButton()) return;
+        CoachVoice.prepare(Utils.context());
+    }
+
     private static void why() {
         Activity activity = Utils.topActivity();
         CoachGame game = CoachBridge.openGame();
         if (activity == null) return;
         CoachPly ply = current(game);
+        // The words are on the review's own screen already: in the bubble, and in full behind Explain.
+        if (game != null && CoachBridge.wordsShown()) {
+            if (ply != null) CoachVoice.read(activity, ExplainScreen.spoken(game, ply));
+            else Utils.toast("Geh zu einem Zug der Partie, dann erklärt ihn der Coach.");
+            return;
+        }
         if (ply != null) {
             ExplainScreen.showMove(activity, game, ply.index);
+            return;
+        }
+        // chess.com's own review cannot take the coach's words. One by Stockfish can, on the same screen.
+        if (game == null && Utils.german() && CoachBridge.requestedGame() != null && GameReview.reviewLocally()) {
+            Utils.toast("Der Coach analysiert die Partie. Danach steht seine Erklärung hier in der Sprechblase.");
+            android.content.Intent again = new android.content.Intent(activity.getIntent());
+            activity.finish();
+            activity.startActivity(again);
             return;
         }
         // A review chess.com made itself: the coach may have analysed the game on its own, else it does so now.
@@ -135,7 +157,7 @@ public final class ReviewCoach {
     }
 
     /** The same game among the coach's, by chess.com's number or by its moves. */
-    static CoachGame same(List<CoachGame> games, GameFetcher.Raw raw) {
+    public static CoachGame same(List<CoachGame> games, GameFetcher.Raw raw) {
         String key = CoachGame.key(raw.link, String.join(" ", raw.uci));
         for (CoachGame game : games) if (CoachGame.key(game).equals(key)) return game;
         // One side may lack the address.
