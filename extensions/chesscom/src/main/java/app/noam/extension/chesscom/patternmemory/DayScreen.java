@@ -109,7 +109,7 @@ final class DayScreen extends CoachUi {
     private CoachGame nextGame() {
         Set<String> seen = new HashSet<>(CoachSettings.gamesSeen());
         List<CoachGame> newest = new ArrayList<>(games);
-        Collections.sort(newest, (a, b) -> (b.date == null ? "" : b.date).compareTo(a.date == null ? "" : a.date));
+        Collections.sort(newest, (a, b) -> Badges.order(b).compareTo(Badges.order(a)));
         for (CoachGame game : newest) {
             if (Explained.side(game) != null && !seen.contains(CoachGame.key(game)) && !Explained.mistakes(game).isEmpty()) return game;
         }

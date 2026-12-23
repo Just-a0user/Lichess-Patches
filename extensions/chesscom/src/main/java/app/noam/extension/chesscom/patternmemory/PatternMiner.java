@@ -123,7 +123,7 @@ public final class PatternMiner {
         Report report = new Report();
         report.user = user;
         List<CoachGame> games = new ArrayList<>(input);
-        Collections.sort(games, Comparator.comparing((CoachGame g) -> g.date == null ? "" : g.date));
+        Collections.sort(games, Comparator.comparing(Badges::order));
 
         Map<String, Pattern> patterns = new LinkedHashMap<>();
         Map<String, Set<String>> patternGames = new HashMap<>();

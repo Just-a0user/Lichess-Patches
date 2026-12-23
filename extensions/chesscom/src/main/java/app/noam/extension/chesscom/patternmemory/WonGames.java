@@ -38,7 +38,8 @@ final class WonGames {
         List<Chance> chances = new ArrayList<>();
         for (CoachGame game : games) {
             Boolean white = PatternMiner.sideOf(game, user);
-            if (white == null || game.result == null || game.result.equals(white ? "1-0" : "0-1")) continue;
+            int result = white == null ? GameFilter.ALL : GameFilter.result(game, white);
+            if (result != GameFilter.LOST && result != GameFilter.DRAWN) continue;
             Chance last = null;
             for (CoachPly ply : game.plies) {
                 float ahead = white ? ply.scoreBefore : -ply.scoreBefore;
@@ -54,7 +55,7 @@ final class WonGames {
             }
             if (last != null) chances.add(last);
         }
-        chances.sort((a, b) -> (b.game.date == null ? "" : b.game.date).compareTo(a.game.date == null ? "" : a.game.date));
+        chances.sort((a, b) -> Badges.order(b.game).compareTo(Badges.order(a.game)));
         return chances;
     }
 }

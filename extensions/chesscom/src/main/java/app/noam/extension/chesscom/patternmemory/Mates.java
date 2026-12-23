@@ -22,7 +22,7 @@ final class Mates {
     /** The newest games first. */
     static List<Puzzle> of(List<CoachGame> games, String user) {
         List<CoachGame> newest = new ArrayList<>(games);
-        newest.sort((a, b) -> (b.date == null ? "" : b.date).compareTo(a.date == null ? "" : a.date));
+        newest.sort((a, b) -> Badges.order(b).compareTo(Badges.order(a)));
         List<Puzzle> mates = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (CoachGame game : newest) {
@@ -34,7 +34,7 @@ final class Mates {
                 float score = white ? ply.scoreBefore : -ply.scoreBefore;
                 if (ply.white != white || score < IN_TWO || ply.index - last < APART) continue;
                 Puzzle mate = missed(game, ply);
-                if (mate == null || !seen.add(mate.fen)) continue;
+                if (mate == null || !seen.add(Repertoire.key(mate.fen))) continue;
                 mates.add(mate);
                 last = ply.index;
             }

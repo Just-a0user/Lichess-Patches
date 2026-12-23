@@ -1,7 +1,9 @@
 package app.noam.extension.chesscom.patternmemory;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Positions you marked, the newest first, each with a note of your own. Plain Java. */
 final class Kept {
@@ -72,11 +74,34 @@ final class Kept {
         while (positions.size() > MOST) positions.remove(positions.size() - 1);
     }
 
+    /** Adds what is not there yet, behind the own ones. */
+    void add(Kept other) {
+        for (Position position : other.positions) if (at(position.key) < 0 && positions.size() < MOST) positions.add(position);
+    }
+
     boolean remove(String key) {
         int at = at(key);
         if (at < 0) return false;
         positions.remove(at);
         return true;
+    }
+
+    /** Notes on games: a line each with the game, a tab and the text. */
+    static Map<String, String> notes(String text) {
+        Map<String, String> notes = new LinkedHashMap<>();
+        for (String line : (text == null ? "" : text).split("\n")) {
+            int tab = line.indexOf('\t');
+            if (tab > 0 && tab < line.length() - 1) notes.put(line.substring(0, tab), line.substring(tab + 1));
+        }
+        return notes;
+    }
+
+    static String encode(Map<String, String> notes) {
+        StringBuilder out = new StringBuilder();
+        for (Map.Entry<String, String> note : notes.entrySet()) {
+            out.append(note.getKey()).append('\t').append(note.getValue()).append('\n');
+        }
+        return out.toString();
     }
 
     /** One line without the characters that hold the list together. */

@@ -31,10 +31,10 @@ final class Habits {
                 + " Niederlagen)";
         }
 
-        private void add(String result, boolean white) {
+        private void add(int result) {
             games++;
-            if (result.startsWith("1/2")) draws++;
-            else if (result.startsWith("1") == white) wins++;
+            if (result == GameFilter.DRAWN) draws++;
+            else if (result == GameFilter.WON) wins++;
             else losses++;
         }
     }
@@ -51,15 +51,16 @@ final class Habits {
         for (int i = 0; i < times.length; i++) times[i] = new Group(TIMES[i]);
         for (CoachGame game : games) {
             Boolean white = PatternMiner.sideOf(game, user);
-            if (white == null || game.result == null || game.result.equals("*")) continue;
+            int result = white == null ? GameFilter.ALL : GameFilter.result(game, white);
+            if (result == GameFilter.ALL) continue;
             String name = (white ? "Mit Weiß: " : "Mit Schwarz: ") + opening(game);
-            openings.computeIfAbsent(name, Group::new).add(game.result, white);
+            openings.computeIfAbsent(name, Group::new).add(result);
             if (game.end == 0) {
                 habits.untimed++;
                 continue;
             }
             long local = game.end * 1000 + zone.getOffset(game.end * 1000);
-            times[(int) (Math.floorMod(local, 86_400_000L) / 21_600_000L)].add(game.result, white);
+            times[(int) (Math.floorMod(local, 86_400_000L) / 21_600_000L)].add(result);
         }
         for (Group group : openings.values()) if (group.games >= ENOUGH) habits.openings.add(group);
         habits.openings.sort((a, b) -> a.score() != b.score() ? Integer.compare(a.score(), b.score())

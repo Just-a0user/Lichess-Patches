@@ -550,12 +550,7 @@ public final class CoachSettings {
 
     /** Your notes on games, by {@link CoachGame#key}. */
     static java.util.Map<String, String> notes() {
-        java.util.Map<String, String> notes = new java.util.LinkedHashMap<>();
-        for (String line : string("coach_notes", "").split("\n")) {
-            int tab = line.indexOf('\t');
-            if (tab > 0 && tab < line.length() - 1) notes.put(line.substring(0, tab), line.substring(tab + 1));
-        }
-        return notes;
+        return Kept.notes(string("coach_notes", ""));
     }
 
     /** An empty note takes the old one away. */
@@ -564,11 +559,21 @@ public final class CoachSettings {
         String text = Kept.clean(note);
         if (text.isEmpty()) notes.remove(game);
         else notes.put(game, text);
-        StringBuilder all = new StringBuilder();
-        for (java.util.Map.Entry<String, String> entry : notes.entrySet()) {
-            all.append(entry.getKey()).append('\t').append(entry.getValue()).append('\n');
+        putString("coach_notes", Kept.encode(notes));
+    }
+
+    /** Marks and notes from a backup, next to the ones that are here. */
+    static void addWritten(String marks, String notes) {
+        if (marks != null) {
+            Kept kept = kept();
+            kept.add(Kept.decode(marks));
+            setKept(kept);
         }
-        putString("coach_notes", all.toString());
+        if (notes != null) {
+            java.util.Map<String, String> all = Kept.notes(notes);
+            all.putAll(notes());
+            putString("coach_notes", Kept.encode(all));
+        }
     }
 
     /** What the list of games shows, as {@link GameFilter} writes it. */

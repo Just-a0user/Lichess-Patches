@@ -185,9 +185,10 @@ final class GamesScreen extends CoachUi {
     }
 
     private static String result(CoachGame game, Boolean side) {
-        if (game.result == null) return "Beendet";
-        if (game.result.startsWith("1/2")) return "Remis";
-        if (side == null) return game.result;
-        return game.result.startsWith("1") == side ? "Sieg" : "Niederlage";
+        // Between two others the result is read from White's side.
+        int result = GameFilter.result(game, side == null || side);
+        if (result == GameFilter.ALL) return "Beendet";
+        if (result == GameFilter.DRAWN) return "Remis";
+        return side == null ? game.result : result == GameFilter.WON ? "Sieg" : "Niederlage";
     }
 }
