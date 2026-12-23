@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -35,6 +37,8 @@ public final class CoachStyle {
     public static final class Look {
         public final boolean light;
         public final int background, card, raised, field, line, text, soft, faint, accent, onAccent;
+        /** The accent for words and icons on a card: darker on a light page, where the green is too pale to read. */
+        public final int accentText;
 
         Look(boolean light, int background, int card, int raised, int field, int accent) {
             this.light = light;
@@ -44,10 +48,17 @@ public final class CoachStyle {
             this.field = field;
             this.accent = accent | 0xFF000000;
             onAccent = contrast(accent);
+            accentText = !light || luminance(accent) < 0.4 ? this.accent
+                : this.accent == Accent.CHESS_GREEN ? INKS[0][1] : mix(this.accent, 0xFF000000, 0.42f);
             line = light ? 0x1A000000 : 0x14FFFFFF;
             text = light ? 0xFF312E2B : 0xFFFFFFFF;
             soft = light ? 0xFF5C5A57 : 0xFFC3C2C1;
             faint = light ? 0xFF716F6C : 0xFF9B9997;
+        }
+
+        /** The same page with another accent, to show what one would look like. */
+        public Look(Look page, int accent) {
+            this(page.light, page.background, page.card, page.raised, page.field, accent);
         }
     }
 
@@ -120,7 +131,7 @@ public final class CoachStyle {
     }
 
     /** A mark's colour, readable on the page as it is now. */
-    static int ink(int color) {
+    public static int ink(int color) {
         if (appLight && !Amoled.enabled()) for (int[] ink : INKS) if (ink[0] == color) return ink[1];
         return color;
     }
@@ -203,6 +214,12 @@ public final class CoachStyle {
         if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
     }
 
+    /** Long German words break where they may, at a hyphen or a syllable; Android else cuts them anywhere. */
+    public static void hyphens(TextView view) {
+        view.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
+        view.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
+    }
+
     /** One line that gets smaller before it is cut off, for a label with a fixed width. */
     public static void fitLine(TextView view, int smallest, int size) {
         view.setMaxLines(1);
@@ -263,6 +280,11 @@ public final class CoachStyle {
             }
             return insets;
         });
+    }
+
+    /** One of the coach's pieces, for a picture of a board. */
+    public static void piece(Canvas canvas, Paint paint, char piece, float left, float top, float size) {
+        BoardView.drawPiece(canvas, paint, piece, left, top, size);
     }
 
     public static int lighter(int color) {

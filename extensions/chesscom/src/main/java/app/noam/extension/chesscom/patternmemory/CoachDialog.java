@@ -266,6 +266,7 @@ public final class CoachDialog extends OverlayDialog {
     public static TextView button(Context context, CoachStyle.Look look, String label, boolean green) {
         float density = context.getResources().getDisplayMetrics().density;
         TextView view = new TextView(context);
+        CoachStyle.hyphens(view);
         view.setText(label);
         view.setTextSize(green ? 17 : 16);
         view.setTextColor(green ? look.onAccent : look.text);
@@ -331,7 +332,7 @@ public final class CoachDialog extends OverlayDialog {
         if (icon != null) {
             LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(Math.round(26 * density), Math.round(26 * density));
             iconParams.setMarginEnd(side);
-            row.addView(CoachIcon.view(context, icon, look.accent), iconParams);
+            row.addView(CoachIcon.view(context, icon, look.accentText), iconParams);
         }
         LinearLayout lines = new LinearLayout(context);
         lines.setOrientation(LinearLayout.VERTICAL);
@@ -349,6 +350,7 @@ public final class CoachDialog extends OverlayDialog {
             lines.addView(mark, markParams);
         }
         TextView name = new TextView(context);
+        CoachStyle.hyphens(name);
         name.setText(title);
         name.setTextSize(16);
         name.setTextColor(look.text);
@@ -356,6 +358,7 @@ public final class CoachDialog extends OverlayDialog {
         lines.addView(name);
         if (detail != null) {
             TextView small = new TextView(context);
+            CoachStyle.hyphens(small);
             small.setText(detail);
             small.setTextSize(13.5f);
             small.setTextColor(look.soft);
@@ -381,6 +384,7 @@ public final class CoachDialog extends OverlayDialog {
 
     private TextView text(String value, float size, int color) {
         TextView view = new TextView(getContext());
+        CoachStyle.hyphens(view);
         view.setText(value);
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         view.setTextColor(color);

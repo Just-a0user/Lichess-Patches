@@ -128,6 +128,7 @@ abstract class CoachUi extends OverlayDialog {
                 super.setTextColor(CoachStyle.ink(color));
             }
         };
+        CoachStyle.hyphens(view);
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
@@ -204,7 +205,7 @@ abstract class CoachUi extends OverlayDialog {
         if (icon != null) {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(24), dp(24));
             params.setMarginEnd(dp(14));
-            row.addView(CoachIcon.view(getContext(), icon, click == null ? look.faint : accent), params);
+            row.addView(CoachIcon.view(getContext(), icon, click == null ? look.faint : look.accentText), params);
         }
         LinearLayout words = new LinearLayout(getContext());
         words.setOrientation(LinearLayout.VERTICAL);
@@ -260,7 +261,7 @@ abstract class CoachUi extends OverlayDialog {
         LinearLayout box = new LinearLayout(getContext());
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        ImageView picture = CoachIcon.view(getContext(), icon, accent);
+        ImageView picture = CoachIcon.view(getContext(), icon, look.accentText);
         picture.setPadding(dp(20), dp(20), dp(20), dp(20));
         picture.setBackground(CoachStyle.fill(card, dp(44)));
         box.addView(picture, new LinearLayout.LayoutParams(dp(88), dp(88)));

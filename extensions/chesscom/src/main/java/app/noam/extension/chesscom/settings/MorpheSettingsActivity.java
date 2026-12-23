@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 import app.noam.extension.chesscom.Utils;
@@ -16,8 +17,11 @@ import app.noam.extension.chesscom.Utils;
  */
 public final class MorpheSettingsActivity extends Activity {
     public static final String EXTRA_PAGE = "morphe_page";
+    private static final String EXTRA_MARK = "morphe_mark";
 
     private SettingsScreen screen;
+    /** The callback while back has something to do in here; without one Android shows where back leads. */
+    private Object backCallback;
 
     /** Opens the screen: its own window when the app's manifest has it, else a dialog. */
     public static boolean show(Context context, String page) {
@@ -41,15 +45,30 @@ public final class MorpheSettingsActivity extends Activity {
         screen = new SettingsScreen(this);
         screen.window(getWindow());
         screen.onClose(this::finish);
+        screen.onBackChanged(this::updateBack);
         // Every page is a window of its own here, as before the dialog existed.
-        screen.pages(page -> startActivity(new Intent(this, MorpheSettingsActivity.class)
-            .putExtra(EXTRA_PAGE, page)));
-        int step = savedInstanceState == null ? 0 : savedInstanceState.getInt("welcome_step");
-        setContentView(screen.create(getIntent().getStringExtra(EXTRA_PAGE), step));
-        // Back goes a welcome screen or a page back; Android 13 and later asks the callback.
-        if (Build.VERSION.SDK_INT >= 33) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
+        screen.pages((page, mark) -> startActivity(new Intent(this, MorpheSettingsActivity.class)
+            .putExtra(EXTRA_PAGE, page).putExtra(EXTRA_MARK, mark)));
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        setContentView(screen.create(getIntent().getStringExtra(EXTRA_PAGE), getIntent().getStringExtra(EXTRA_MARK),
+            savedInstanceState));
+    }
+
+    /** Whether this is the setup, which nothing may open over. */
+    boolean settingUp() {
+        return screen != null && screen.settingUp();
+    }
+
+    /** Android 13 and later asks a callback; one that is always there would hide the picture of the page below. */
+    private void updateBack() {
+        if (Build.VERSION.SDK_INT < 33 || screen == null || screen.canGoBack() == (backCallback != null)) return;
+        if (backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((OnBackInvokedCallback) backCallback);
+            backCallback = null;
+        } else {
+            OnBackInvokedCallback callback = this::back;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            backCallback = callback;
         }
     }
 
@@ -70,20 +89,20 @@ public final class MorpheSettingsActivity extends Activity {
     }
 
     @Override
-    protected void onPause() {
-        screen.pause();
-        super.onPause();
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        screen.resume();
     }
 
     @Override
     protected void onDestroy() {
-        screen.destroy();
+        screen.closed();
         super.onDestroy();
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putInt("welcome_step", screen.welcomeStep());
+        screen.save(outState);
     }
 }
