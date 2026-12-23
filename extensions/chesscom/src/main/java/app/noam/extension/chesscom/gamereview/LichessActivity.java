@@ -95,7 +95,8 @@ public final class LichessActivity extends Activity {
             try {
                 if (pageUrl != null) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl)));
             } catch (Throwable ignored) {
-                Utils.toast("There is no browser to open it in");
+                Utils.toast(Utils.said("There is no browser to open it in",
+                    "Dafür fehlt ein Browser"));
             }
         });
         bar.addView(browser);

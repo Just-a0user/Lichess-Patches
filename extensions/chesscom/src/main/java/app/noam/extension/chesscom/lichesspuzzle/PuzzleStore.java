@@ -147,13 +147,15 @@ final class PuzzleStore extends SQLiteOpenHelper {
             return null;
         } catch (SQLiteFullException e) {
             Utils.logError("Lichess puzzle pack failed", e);
-            return "Not enough free space on this phone for that pack.";
+            return Utils.said("Not enough free space on this phone for that pack.",
+                    "Auf dem Handy ist dafür nicht genug Platz frei.");
         } catch (IOException e) {
             Utils.logError("Lichess puzzle pack failed", e);
             return OFFLINE;
         } catch (Throwable e) {
             Utils.logError("Lichess puzzle pack failed", e);
-            return "Couldn't store the Lichess puzzles.";
+            return Utils.said("Couldn't store the Lichess puzzles.",
+                    "Die Lichess-Puzzles ließen sich nicht speichern.");
         } finally {
             try {
                 if (db != null && db.inTransaction()) db.endTransaction();
@@ -164,7 +166,8 @@ final class PuzzleStore extends SQLiteOpenHelper {
         }
     }
 
-    private static final String OFFLINE = "Couldn't download Lichess puzzles. Check your connection.";
+    private static final String OFFLINE = Utils.said("Couldn't download Lichess puzzles. Check your connection.",
+        "Die Lichess-Puzzles ließen sich nicht laden. Prüf dein Internet.");
 
     /** The download's bytes as they arrive, reported as a percentage. */
     private static final class CountingStream extends FilterInputStream {

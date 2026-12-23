@@ -85,7 +85,7 @@ final class LineChart extends View {
         for (int i = 0; i <= 2; i++) {
             float at = low + (high - low) * i / 2;
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0x1FFFFFFF);
+            paint.setColor(CoachUi.TEXT & 0xFFFFFF | 0x1F000000);
             canvas.drawRect(dp(40), y(at) - dp(0.5f), getWidth() - dp(20), y(at) + dp(0.5f), paint);
             paint.setColor(CoachUi.SOFT);
             paint.setTextAlign(Paint.Align.RIGHT);
@@ -112,7 +112,7 @@ final class LineChart extends View {
             }
         }
         if (!Float.isNaN(values[picked])) {
-            paint.setColor(0x40FFFFFF);
+            paint.setColor(CoachUi.TEXT & 0xFFFFFF | 0x40000000);
             canvas.drawRect(x(picked) - dp(0.5f), dp(30), x(picked) + dp(0.5f), getHeight() - dp(28), paint);
         }
         paint.setStyle(Paint.Style.STROKE);

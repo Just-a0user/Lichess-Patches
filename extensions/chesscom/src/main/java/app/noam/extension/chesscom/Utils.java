@@ -114,7 +114,8 @@ public final class Utils {
             return true;
         } catch (Throwable throwable) {
             logError("Could not open " + intent.getComponent(), throwable);
-            toast("Root mount cannot open this screen. Install the patched app normally to use it.");
+            toast(said("Root mount cannot open this screen. Install the patched app normally to use it.",
+                "Mit Root-Mount geht diese Seite nicht. Installier die gepatchte App normal."));
             return false;
         }
     }
@@ -122,6 +123,11 @@ public final class Utils {
     /** Whether the phone is set to German, the language the coach writes in. */
     public static boolean german() {
         return "de".equals(java.util.Locale.getDefault().getLanguage());
+    }
+
+    /** A short message in the phone's language, as far as this app has it. */
+    public static String said(String english, String german) {
+        return german() ? german : english;
     }
 
     public static String appString(String name, String fallback) {

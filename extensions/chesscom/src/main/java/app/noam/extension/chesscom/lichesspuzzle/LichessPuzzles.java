@@ -173,7 +173,8 @@ public final class LichessPuzzles {
             if (context == null) context = app;
             if (context == null) return HANDLED;
             if (MorpheSettingsActivity.show(context, Features.PAGE_PUZZLES)) {
-                Utils.toast("Download Lichess puzzles to play them offline");
+                Utils.toast(Utils.said("Download Lichess puzzles to play them offline",
+                    "Lade zuerst Lichess-Puzzles, dann gehen sie ohne Internet"));
             }
             return HANDLED;
         }
@@ -212,7 +213,8 @@ public final class LichessPuzzles {
                 freezeActive = false;
                 frozenPath = null;
                 frozenUser = null;
-                Utils.toast("Couldn't open Lichess puzzles");
+                Utils.toast(Utils.said("Couldn't open Lichess puzzles",
+                    "Die Lichess-Puzzles ließen sich nicht öffnen"));
             }
         }
         return true;
@@ -933,7 +935,8 @@ public final class LichessPuzzles {
                 if (coachSession && !CoachPuzzleQueue.finished()) return false;
                 Utils.toast(coachSession
                     ? "Das waren alle deine Fehler-Puzzles. Lass den Coach mehr Partien analysieren."
-                    : "You've played all your downloaded Lichess puzzles. Download more in settings.");
+                    : Utils.said("You've played all your downloaded Lichess puzzles. Download more in settings.",
+                    "Du hast alle geladenen Lichess-Puzzles gespielt. In den Einstellungen kannst du neue laden."));
                 return false;
             }
             Class<?> sourceClass = Class.forName("com.chess.features.puzzles.db.model.ProblemSource");
@@ -1198,7 +1201,8 @@ public final class LichessPuzzles {
             String error = PuzzleStore.get(context).download(pack, percent -> downloading = percent);
             counts = null;
             downloading = null;
-            Utils.toast(error == null ? "Lichess puzzles downloaded" : error);
+            Utils.toast(error == null ? Utils.said("Lichess puzzles downloaded",
+                    "Lichess-Puzzles geladen") : error);
         });
     }
 

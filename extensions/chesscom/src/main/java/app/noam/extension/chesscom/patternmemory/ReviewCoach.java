@@ -1,7 +1,6 @@
 package app.noam.extension.chesscom.patternmemory;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -183,9 +182,9 @@ public final class ReviewCoach {
             return;
         }
         AtomicBoolean cancel = new AtomicBoolean();
-        AlertDialog loading = new AlertDialog.Builder(activity).setTitle("Coach")
-            .setMessage("Ich schaue mir die Partie einmal an …").setCancelable(false)
-            .setNegativeButton("Abbrechen", (d, w) -> cancel.set(true)).show();
+        CoachDialog loading = CoachDialog.loading(activity, "Coach", "Ich schaue mir die Partie einmal an …", "Abbrechen",
+            () -> cancel.set(true));
+        if (loading == null) return;
         loading.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         new Thread(() -> {
             String problem = null;
@@ -195,8 +194,7 @@ public final class ReviewCoach {
                     Collections.singletonList(raw), new CoachAnalyzer.Listener() {
                         @Override
                         public void progress(int number, int numbers, int ply, int plies) {
-                            activity.runOnUiThread(() -> loading.setMessage("Ich schaue mir die Partie einmal an … "
-                                + 100 * (ply - 1) / plies + " %"));
+                            activity.runOnUiThread(() -> loading.fraction((ply - 1f) / plies));
                         }
 
                         @Override

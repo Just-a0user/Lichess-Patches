@@ -140,15 +140,16 @@ public final class AfterGame {
         Recap recap = game == null ? null : Recap.of(game, CoachSettings.username());
         if (recap == null) return;
         float density = activity.getResources().getDisplayMetrics().density;
+        CoachStyle.Look look = CoachStyle.look(activity);
         LinearLayout bar = new LinearLayout(activity);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(CoachStyle.card(0xFF3A3734, Math.round(12 * density), Math.max(1, Math.round(density))));
+        bar.setBackground(CoachStyle.card(look.light ? look.card : CoachStyle.mix(look.card, 0xFFFFFFFF, 0.08f), Math.round(12 * density), Math.max(1, Math.round(density))));
         bar.setElevation(8 * density);
         int pad = Math.round(14 * density);
         bar.setPadding(pad, pad / 2, pad / 2, pad / 2);
         TextView words = new TextView(activity);
         words.setText("Dein Fazit gegen " + recap.opponent + " ist fertig");
-        words.setTextColor(CoachUi.TEXT);
+        words.setTextColor(look.text);
         words.setTextSize(15);
         bar.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView open = new TextView(activity);
@@ -168,7 +169,7 @@ public final class AfterGame {
         TextView close = new TextView(activity);
         close.setText("×");
         close.setTextSize(22);
-        close.setTextColor(CoachUi.SOFT);
+        close.setTextColor(look.soft);
         close.setGravity(Gravity.CENTER);
         close.setContentDescription("Schließen");
         close.setOnClickListener(v -> remove(bar));

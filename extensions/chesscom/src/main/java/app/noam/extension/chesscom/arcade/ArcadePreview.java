@@ -95,7 +95,8 @@ public final class ArcadePreview extends View {
         drawPiece(canvas, knight, "♞", x, y, size * scale, piece, outline);
         if (!ready) {
             note.setTextSize(size * 0.2f);
-            canvas.drawText("Loading the Arcade effects from chess.com…", getWidth() / 2f, top + size * RANKS - size * 0.1f, note);
+            canvas.drawText(Utils.said("Loading the Arcade effects from chess.com…",
+                    "Die Arcade-Effekte werden geladen …"), getWidth() / 2f, top + size * RANKS - size * 0.1f, note);
         }
         postInvalidateOnAnimation();
     }

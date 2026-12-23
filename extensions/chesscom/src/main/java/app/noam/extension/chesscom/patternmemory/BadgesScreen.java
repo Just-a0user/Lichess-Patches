@@ -80,7 +80,7 @@ final class BadgesScreen extends CoachUi {
         row.addView(count);
 
         LinearLayout track = new LinearLayout(getContext());
-        track.setBackground(CoachStyle.fill(0x22FFFFFF, dp(3)));
+        track.setBackground(CoachStyle.fill(TEXT & 0xFFFFFF | 0x22000000, dp(3)));
         float part = badge.complete() ? 1f : Math.min(1f, (float) badge.have / badge.need());
         View bar = new View(getContext());
         bar.setBackground(CoachStyle.fill(accent, dp(3)));

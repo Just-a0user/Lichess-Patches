@@ -25,11 +25,12 @@ public final class DiscordCallbackActivity extends Activity {
             try {
                 String name = DiscordAuth.complete(this, redirect);
                 runOnUiThread(DiscordPresence::refresh);
-                message = name.isEmpty() ? "Discord connected" : "Discord connected as " + name;
+                message = name.isEmpty() ? Utils.said("Discord connected", "Discord ist verbunden")
+                    : Utils.said("Discord connected as ", "Discord ist verbunden als ") + name;
             } catch (Throwable failure) {
                 Utils.log("Discord login: " + failure);
                 String reason = failure.getMessage();
-                message = reason == null || reason.isEmpty() ? "Discord could not be connected." : reason;
+                message = reason == null || reason.isEmpty() ? Utils.said("Discord could not be connected.", "Discord ließ sich nicht verbinden.") : reason;
             }
             final String shown = message;
             runOnUiThread(() -> {

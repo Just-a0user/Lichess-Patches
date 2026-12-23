@@ -246,7 +246,8 @@ public final class Arrows {
             marks = marksNear(button);
         }
         if (marks == null) {
-            Utils.toast("Open a board first");
+            Utils.toast(Utils.said("Open a board first",
+                    "Öffne zuerst ein Brett"));
             return false;
         }
         marks.drawing = !marks.drawing;
