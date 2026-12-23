@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 22.12.2026 · Version 1.20.1 auf `main`.
+Stand: 23.12.2026 · Version 1.21.0 auf `main`.
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -28,6 +28,7 @@ Stand: 22.12.2026 · Version 1.20.1 auf `main`.
 - 1.20.0 (22.12.): Filter "nur wiederholte Fehler" je Zeitkontrolle (`Repeated`), "Warum?" analysiert unbekannte Partien sofort (`GameReviewExtension.noteReview` → `CoachBridge.requestedGame` → `ReviewCoach`), Diagnose für die Genauigkeit (`Accuracies.diagnosis`).
 
 - 1.20.1 (22.12.): Umbenannt von "Quwi's Patches" in "Sigma Patches". Autorennennung, altes Changelog und die Klon-Paketendung `com.chess.quwi` bleiben absichtlich.
+- 1.21.0 (23.12.): Bericht mit Tabs (`ReportScreen`, `CoachUi.tabs`), kurze Erklärungen mit "Mehr dazu" (`Explainer.brief`, `CoachUi.shorten`), Matt-Training (`Mates`, `Puzzle.mate`), "Ist alles gedeckt?" (`Loose`, `LooseScreen`), Endspiele (`Endgames` über `PlayOnScreen`; feste Stellungen mit Stockfish auf Gewinn geprüft), Fortschritt (`Progress`, `LineChart`).
 
 ## Offen
 1. **Auf dem Handy testen (Nutzer):** vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Piper-Stimme.

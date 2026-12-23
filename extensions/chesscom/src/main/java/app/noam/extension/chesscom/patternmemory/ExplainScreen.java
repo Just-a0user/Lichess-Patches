@@ -18,7 +18,7 @@ final class ExplainScreen extends CoachUi {
     /** Every move of the game instead of only the mistakes. */
     private final boolean all;
     private BoardView board;
-    private TextView verdict, explanation, back, next;
+    private TextView verdict, explanation, more, back, next;
     private int index;
     private Runnable closed;
 
@@ -79,6 +79,8 @@ final class ExplainScreen extends CoachUi {
         explanation.setLineSpacing(0, 1.15f);
         explanation.setPadding(0, dp(6), 0, 0);
         words.addView(explanation);
+        more = more();
+        words.addView(more);
 
         LinearLayout tools = new LinearLayout(getContext());
         tool(tools, "Vorlesen", this::speak);
@@ -116,11 +118,11 @@ final class ExplainScreen extends CoachUi {
         if (ply.isMistake() && ply.bestMove != null) board.arrow(ply.bestMove, BoardView.GREEN);
         verdict.setText(heading(ply));
         verdict.setTextColor(ply.isMistake() ? judgmentColor(ply.judgment) : 0xFF81B64C);
-        explanation.setText(words(game, ply));
+        shorten(explanation, more, words(game, ply));
         back.setEnabled(index > 0);
         back.setAlpha(index > 0 ? 1f : 0.4f);
         next.setText(index + 1 < mistakes.size() ? all ? "Weiter" : "Nächster Fehler" : "Fertig");
-        if (CoachSettings.voice() && CoachSettings.voiceExplains(ply.judgment)) CoachVoice.say(getContext(), spoken(game, ply));
+        if (CoachSettings.voice() && CoachSettings.voiceExplains(ply.judgment)) CoachVoice.say(getContext(), brief(game, ply));
     }
 
     private String heading(CoachPly ply) {
@@ -143,10 +145,19 @@ final class ExplainScreen extends CoachUi {
         return Explainer.comment(ply, side == null || side == ply.white);
     }
 
+    /** Only the point, for the voice that speaks by itself. */
+    static String brief(CoachGame game, CoachPly ply) {
+        return spoken(ply, Explainer.brief(words(game, ply)));
+    }
+
     static String spoken(CoachGame game, CoachPly ply) {
+        return spoken(ply, words(game, ply));
+    }
+
+    private static String spoken(CoachPly ply, String words) {
         String move = Texts.move(ply.fenBefore, ply.uci);
         return CoachSpeech.spoken(move + (ply.isMistake() ? " ist " + CoachSpeech.kind(ply.judgment) : "") + ". "
-            + words(game, ply));
+            + words);
     }
 
     private static String name(String name) {

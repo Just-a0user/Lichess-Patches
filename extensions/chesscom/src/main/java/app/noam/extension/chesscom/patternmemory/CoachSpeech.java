@@ -13,9 +13,15 @@ public final class CoachSpeech {
 
     private CoachSpeech() {}
 
+    /** What is said right after an answer: the verdict and the point, nothing more. */
+    public static String brief(Puzzle puzzle, boolean correct) {
+        return (correct ? "Richtig. " : "Das war es nicht. Der beste Zug war " + puzzle.solutionText + ". ")
+            + spoken(Explainer.brief(puzzle.explanation));
+    }
+
     public static String afterPuzzle(Puzzle puzzle, boolean correct) {
         StringBuilder text = new StringBuilder();
-        if (puzzle.threat) {
+        if (puzzle.threat || puzzle.mate > 0) {
             text.append(correct ? "Richtig. " : "Das war es nicht. ");
             return puzzle.explanation == null ? text.toString() : text + spoken(puzzle.explanation);
         }

@@ -25,6 +25,11 @@ final class BoardView extends View {
         void moved(String uci);
     }
 
+    interface OnSquare {
+        /** A tapped square, 0 = a8. */
+        void tapped(int square);
+    }
+
     static final int GREEN = 0xCC81B64C, RED = 0xCCE0443E;
     private static final int LIGHT = 0xFFEBECD0, DARK = 0xFF739552, LAST = 0x80FFFF33;
 
@@ -51,6 +56,9 @@ final class BoardView extends View {
     private List<String> legal = new ArrayList<>();
     private boolean whiteAtBottom = true, small;
     private OnMove onMove;
+    private OnSquare onSquare;
+    /** Rings around squares, with their colours. */
+    private final Map<Integer, Integer> marks = new HashMap<>();
     private int selected = -1, hint = -1, lastFrom = -1, lastTo = -1;
     /** The finger, while a piece is dragged; and whether this touch picked the piece up. */
     private float dragX, dragY;
@@ -76,6 +84,8 @@ final class BoardView extends View {
         selected = hint = lastFrom = lastTo = -1;
         dragging = false;
         arrows.clear();
+        marks.clear();
+        onSquare = null;
         describe();
         invalidate();
     }
@@ -146,6 +156,18 @@ final class BoardView extends View {
     /** Rings the piece that has to move. */
     void hint(String uci) {
         hint = BoardUtil.square(uci, 0);
+        invalidate();
+    }
+
+    /** Hands taps on squares over instead of moving pieces; null stops it. Call it after {@link #show}. */
+    void tappable(OnSquare listener) {
+        onSquare = listener;
+    }
+
+    /** Rings a square; colour 0 takes the ring away. */
+    void mark(int square, int color) {
+        if (color == 0) marks.remove(square);
+        else marks.put(square, color);
         invalidate();
     }
 
@@ -223,6 +245,12 @@ final class BoardView extends View {
             paint.setStrokeWidth(cell * 0.08f);
             paint.setColor(GREEN);
             canvas.drawCircle(x(hint) + cell / 2, y(hint) + cell / 2, cell * 0.45f, paint);
+        }
+        for (Map.Entry<Integer, Integer> mark : marks.entrySet()) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(cell * 0.09f);
+            paint.setColor(mark.getValue());
+            canvas.drawCircle(x(mark.getKey()) + cell / 2, y(mark.getKey()) + cell / 2, cell * 0.44f, paint);
         }
         for (int s = 0; s < 64; s++) {
             if (board[s] == '.' || s == animTo || dragging && s == selected) continue;
@@ -380,6 +408,14 @@ final class BoardView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (onSquare != null) {
+            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                int tapped = squareAt(event.getX(), event.getY());
+                if (tapped >= 0) onSquare.tapped(tapped);
+                performClick();
+            }
+            return true;
+        }
         if (onMove == null || legal.isEmpty()) return false;
         float px = event.getX(), py = event.getY();
         int square = squareAt(px, py);

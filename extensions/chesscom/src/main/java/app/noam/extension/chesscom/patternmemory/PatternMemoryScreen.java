@@ -129,6 +129,7 @@ public final class PatternMemoryScreen {
                 report.threats = Threats.of(games, user,
                     new Repeated(games, user, options.repeatedClasses, options.repeatedTimes));
                 report.chances = WonGames.of(games, user);
+                report.mates = Mates.of(games, user);
             } catch (Throwable t) {
                 Utils.logError("The Pattern Memory report failed", t);
                 note = "Der Bericht ließ sich nicht erstellen.";

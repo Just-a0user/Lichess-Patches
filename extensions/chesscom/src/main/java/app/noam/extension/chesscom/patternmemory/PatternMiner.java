@@ -89,6 +89,7 @@ public final class PatternMiner {
         /** What you overlooked, and the games you should have won; filled in for the report's screen only. */
         List<Puzzle> threats = new ArrayList<>();
         List<WonGames.Chance> chances = new ArrayList<>();
+        List<Puzzle> mates = new ArrayList<>();
         /** Mistakes against the clock. */
         public final TimeStats time = new TimeStats();
     }

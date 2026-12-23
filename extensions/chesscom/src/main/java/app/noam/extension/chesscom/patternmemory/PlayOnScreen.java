@@ -24,12 +24,13 @@ final class PlayOnScreen extends CoachUi {
     private static final int DEPTH = 10;
     private static final String[] RIVALS = {"Leicht", "Mittel", "Voll"};
 
-    private final WonGames.Chance chance;
+    private WonGames.Chance chance;
     private final Handler handler = new Handler(Looper.getMainLooper());
     /** The engine is only touched on this thread. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private volatile Engine engine;
     private BoardView board;
+    private final java.util.Random random = new java.util.Random();
     private TextView verdict, explanation, back, hint, rival;
     /** Every position since the start, the current one last, and the moves between them. */
     private final List<String> fens = new ArrayList<>(), moves = new ArrayList<>();
@@ -55,8 +56,9 @@ final class PlayOnScreen extends CoachUi {
     }
 
     private void build() {
-        LinearLayout root = page("Gewinn die Partie");
-        line(16, TEXT, false).setText("Gegen " + chance.opponent() + " standest du hier auf Gewinn (" + chance.advantage()
+        Endgames endgame = chance.endgame;
+        LinearLayout root = page(endgame != null ? endgame.label : "Gewinn die Partie");
+        line(16, TEXT, false).setText(endgame != null ? endgame.method : "Gegen " + chance.opponent() + " standest du hier auf Gewinn (" + chance.advantage()
             + "). Du bist " + (chance.white ? "Weiß" : "Schwarz") + " und am Zug.");
         board = addBoard();
         verdict = line(18, TEXT, true);
@@ -64,10 +66,18 @@ final class PlayOnScreen extends CoachUi {
         LinearLayout tools = tools();
         back = tool(tools, "Zurück", this::takeBack);
         hint = tool(tools, "Tipp", this::hint);
-        rival = tool(tools, "", this::nextRival);
+        // An endgame is only learnt against the best defence.
+        if (endgame == null) rival = tool(tools, "", this::nextRival);
         tool(tools, "Drehen", board::flip);
         addButton(button("Von vorn", false, this::start));
-        note("Stockfish spielt auf deinem Handy. Leicht ist etwa 1300, Mittel etwa 1700, Voll ist volle Stärke.");
+        if (endgame != null) {
+            addButton(button("Neue Stellung", true, () -> {
+                String old = chance.fen;
+                for (int i = 0; i < 20 && old.equals(chance.fen); i++) chance = endgame.chance(random);
+                start();
+            }));
+        }
+        note(endgame != null ? "Stockfish verteidigt auf deinem Handy mit voller Stärke." : "Stockfish spielt auf deinem Handy. Leicht ist etwa 1300, Mittel etwa 1700, Voll ist volle Stärke.");
         start();
         showFullScreen(root);
     }
@@ -78,6 +88,11 @@ final class PlayOnScreen extends CoachUi {
         fens.add(chance.fen);
         verdict.setTextColor(TEXT);
         verdict.setText("Du bist am Zug");
+        if (chance.endgame != null) {
+            explanation.setText("");
+            ask();
+            return;
+        }
         String then = Texts.move(chance.fen, chance.played.uci);
         explanation.setText(chance.played.isMistake() ? "In der Partie hast du hier " + then + " gespielt. Such etwas Besseres." : "");
         label();
@@ -132,7 +147,7 @@ final class PlayOnScreen extends CoachUi {
         String now = fen();
         verdict.setTextColor(TEXT);
         verdict.setText("Stockfish überlegt …");
-        int strength = CoachSettings.RIVALS[CoachSettings.rivalIndex()];
+        int strength = chance.endgame != null ? 0 : CoachSettings.RIVALS[CoachSettings.rivalIndex()];
         search(now, strength, result -> {
             if (mine != turn) return;
             push(result.moves.get(0), () -> {

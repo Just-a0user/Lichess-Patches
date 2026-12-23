@@ -30,9 +30,11 @@ final class PuzzleScreen extends CoachUi {
     private final Set<String> answered = new HashSet<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private BoardView board;
-    private TextView task, verdict, explanation, hint, solution, next, speak;
+    private TextView task, verdict, explanation, more, hint, solution, next, speak;
     private int index, right, tried;
     private boolean solved, hinted;
+    /** The position after the first move of a mate in two and its answer, with that answer; else null. */
+    private String second, defence;
 
     private PuzzleScreen(Activity activity, List<Puzzle> puzzles, Runnable closed) {
         super(activity);
@@ -67,8 +69,12 @@ final class PuzzleScreen extends CoachUi {
         explanation = text("", 16, TEXT);
         explanation.setLineSpacing(0, 1.15f);
         LinearLayout.LayoutParams textParams = wide();
-        textParams.setMargins(dp(16), 0, dp(16), dp(12));
+        textParams.setMargins(dp(16), 0, dp(16), dp(10));
         column.addView(explanation, textParams);
+        more = more();
+        LinearLayout.LayoutParams moreParams = wide();
+        moreParams.setMargins(dp(16), 0, dp(16), dp(8));
+        column.addView(more, moreParams);
 
         LinearLayout tools = new LinearLayout(getContext());
         hint = tool(tools, "Tipp", this::giveHint);
@@ -88,10 +94,13 @@ final class PuzzleScreen extends CoachUi {
     private void load() {
         Puzzle puzzle = puzzles.get(index);
         solved = hinted = false;
+        second = defence = null;
+        more.setVisibility(View.GONE);
         title("Puzzle " + (index + 1) + " von " + puzzles.size());
         String side = puzzle.yourWhite() ? "Weiß" : "Schwarz";
         task.setText(puzzle.threat ? "Du bist " + side + " und hast " + puzzle.playedText
             + " gespielt. Was macht jetzt dein Gegner? Spiel seinen besten Zug."
+            : puzzle.mate > 0 ? "Du bist " + side + ". Setz " + (puzzle.mate == 1 ? "in einem Zug" : "in zwei Zügen") + " matt."
             : "Du bist " + side + ". Finde den besten Zug.");
         verdict.setText("");
         explanation.setText(puzzle.opponent == null ? "" : "Aus deiner Partie gegen " + puzzle.opponent
@@ -110,6 +119,11 @@ final class PuzzleScreen extends CoachUi {
     /** Your move: from the position itself, with the opponent's last move marked. */
     private void ask() {
         Puzzle puzzle = puzzles.get(index);
+        if (second != null) {
+            board.show(second, puzzle.yourWhite(), this::moved);
+            board.lastMove(defence);
+            return;
+        }
         board.show(puzzle.fen, puzzle.yourWhite(), this::moved);
         if (puzzle.setupUci != null) board.lastMove(puzzle.setupUci);
     }
@@ -120,6 +134,10 @@ final class PuzzleScreen extends CoachUi {
 
     private void answer(String uci) {
         Puzzle puzzle = puzzles.get(index);
+        if (puzzle.mate > 0) {
+            mate(puzzle, uci);
+            return;
+        }
         boolean correct = puzzle.solvedBy(uci);
         count(puzzle, correct && !hinted);
         if (correct) {
@@ -130,8 +148,36 @@ final class PuzzleScreen extends CoachUi {
             return;
         }
         String san = Texts.move(puzzle.fen, uci);
-        String text = uci.equals(puzzle.playedUci) ? san + " war dein Zug in der Partie. Such einen besseren."
-            : san + " ist nicht der beste Zug. Versuch es noch mal.";
+        wrong(puzzle, uci, uci.equals(puzzle.playedUci) ? san + " war dein Zug in der Partie. Such einen besseren."
+            : san + " ist nicht der beste Zug. Versuch es noch mal.");
+    }
+
+    /** The first move of a mate in two is right when every answer runs into mate; the last one has to be mate. */
+    private void mate(Puzzle puzzle, String uci) {
+        String from = second != null ? second : puzzle.fen;
+        if (Mates.inOne(from).contains(uci)) {
+            count(puzzle, !hinted);
+            solved = true;
+            board.play(uci, () -> verdict(puzzle, true, "Matt! Richtig gelöst."));
+        } else if (second == null && puzzle.mate == 2 && (puzzle.solvedBy(uci) || Mates.inTwo(from, uci))) {
+            String after = Repertoire.after(from, uci), reply = Mates.defence(after);
+            board.play(uci, () -> {
+                verdict.setTextColor(GOOD);
+                verdict.setText("Gut! Und jetzt das Matt.");
+                handler.postDelayed(() -> board.play(reply, () -> {
+                    second = Repertoire.after(after, reply);
+                    defence = reply;
+                    ask();
+                }), 400);
+            });
+        } else {
+            count(puzzle, false);
+            wrong(puzzle, uci, Texts.move(from, uci) + (second == null && puzzle.mate == 2 ? " reicht nicht für ein Matt in zwei Zügen."
+                : " ist kein Matt.") + " Versuch es noch mal.");
+        }
+    }
+
+    private void wrong(Puzzle puzzle, String uci, String text) {
         board.play(uci, () -> {
             verdict.setTextColor(BAD);
             verdict.setText(text);
@@ -143,13 +189,14 @@ final class PuzzleScreen extends CoachUi {
 
     private void giveHint() {
         hinted = true;
-        board.hint(puzzles.get(index).solutionUci);
+        board.hint(second != null ? Mates.inOne(second).get(0) : puzzles.get(index).solutionUci);
     }
 
     private void giveUp() {
         Puzzle puzzle = puzzles.get(index);
         handler.removeCallbacksAndMessages(null);
         count(puzzle, false);
+        second = null;
         ask();
         verdict(puzzle, false, "Lösung: " + puzzle.solutionText);
     }
@@ -166,19 +213,21 @@ final class PuzzleScreen extends CoachUi {
     private void verdict(Puzzle puzzle, boolean correct, String text) {
         verdict.setTextColor(correct ? GOOD : BAD);
         verdict.setText(text);
-        StringBuilder more = new StringBuilder(puzzle.explanation == null ? "" : puzzle.explanation);
+        StringBuilder full = new StringBuilder(puzzle.explanation == null ? "" : puzzle.explanation);
         int days = CoachSettings.repetition().daysLeft(puzzle.key, CoachSettings.today());
-        if (days > 0) more.append("\n\nKommt ").append(days == 1 ? "morgen" : "in " + days + " Tagen").append(" wieder.");
-        explanation.setText(more.toString().trim());
+        if (days > 0) full.append("\n\nKommt ").append(days == 1 ? "morgen" : "in " + days + " Tagen").append(" wieder.");
+        shorten(explanation, more, full.toString());
+        finished(true);
+        if (CoachSettings.voice() && CoachSettings.voiceExplains(puzzle.judgment)) {
+            CoachVoice.say(getContext(), CoachSpeech.brief(puzzle, correct));
+        }
+        // A mate stays on the board.
+        if (puzzle.mate > 0 && correct) return;
         // The position again, with your move in red and the best one in green.
         board.show(puzzle.fen, puzzle.yourWhite(), null);
         String played = puzzle.playedUci;
         if (played != null) board.arrow(played, BoardView.RED);
         board.arrow(puzzle.solutionUci, BoardView.GREEN);
-        finished(true);
-        if (CoachSettings.voice() && CoachSettings.voiceExplains(puzzle.judgment)) {
-            CoachVoice.say(getContext(), CoachSpeech.afterPuzzle(puzzle, correct));
-        }
     }
 
     private void finished(boolean done) {

@@ -67,6 +67,58 @@ final class InsightScreen extends CoachUi {
         }
     }
 
+    static void progress(Activity activity, List<CoachGame> games, String user) {
+        InsightScreen screen = new InsightScreen(activity);
+        LinearLayout root = screen.page("Fortschritt");
+        Progress progress = Progress.of(games, user, CoachSettings.today());
+        screen.row(screen.card(), "Wirkt das Üben?", progress.describe(), null);
+        int count = progress.points.size();
+        if (progress.weeks() >= 2) {
+            float[] mistakes = new float[count], accuracy = new float[count];
+            String[] labels = new String[count];
+            boolean rated = false;
+            for (int i = 0; i < count; i++) {
+                Progress.Point point = progress.points.get(i);
+                mistakes[i] = point.mistakes();
+                accuracy[i] = point.accuracy();
+                labels[i] = point.label();
+                rated |= !Float.isNaN(accuracy[i]);
+            }
+            screen.header("Fehler pro Partie");
+            screen.card().addView(new LineChart(activity, mistakes, labels, " Fehler", 1, true, screen.accent, screen.card));
+            if (rated) {
+                screen.header("Genauigkeit");
+                screen.card().addView(new LineChart(activity, accuracy, labels, " %", 0, false, screen.accent, screen.card));
+            }
+        }
+        if (count > 0) {
+            screen.header("Woche für Woche");
+            LinearLayout weeks = screen.card();
+            for (int i = count - 1; i >= 0; i--) {
+                Progress.Point point = progress.points.get(i);
+                if (point.span.games == 0) continue;
+                if (weeks.getChildCount() > 0) screen.divider(weeks);
+                screen.row(weeks, "Ab " + point.label(), String.format(java.util.Locale.GERMAN, "%d %s, %.1f Fehler pro Partie",
+                    point.span.games, point.span.games == 1 ? "Partie" : "Partien", point.mistakes())
+                    + (point.span.rated == 0 ? "" : String.format(java.util.Locale.GERMAN, ", %.0f %% Genauigkeit", point.accuracy())), null);
+            }
+        }
+        screen.showFullScreen(root);
+    }
+
+    static void endgames(Activity activity) {
+        InsightScreen screen = new InsightScreen(activity);
+        LinearLayout root = screen.page("Einfache Endspiele");
+        LinearLayout card = screen.card();
+        for (Endgames endgame : Endgames.values()) {
+            if (card.getChildCount() > 0) screen.divider(card);
+            screen.row(card, endgame.label, Explainer.brief(endgame.method), () -> PlayOnScreen.show(activity,
+                endgame.chance(new java.util.Random())));
+        }
+        screen.note("Vom leichtesten zum schwersten. Du bist immer Weiß und spielst gegen Stockfish.");
+        screen.showFullScreen(root);
+    }
+
     static void won(Activity activity, List<WonGames.Chance> chances) {
         InsightScreen screen = new InsightScreen(activity);
         LinearLayout root = screen.page("Zu Ende spielen");

@@ -126,7 +126,7 @@ final class OpeningScreen extends CoachUi {
         verdict.setTextColor(BAD);
         CoachPly mistake = node.mistakes.get(uci);
         verdict.setText(mistake != null ? said + " war hier schon mal dein Fehler." : said + " kommt in deinen guten Partien nicht vor.");
-        explanation.setText(mistake != null ? Explainer.explain(mistake) : tries > 1 ? "Üblich ist " + Texts.move(fen, node.answer()) + "."
+        explanation.setText(mistake != null ? Explainer.brief(Explainer.explain(mistake)) : tries > 1 ? "Üblich ist " + Texts.move(fen, node.answer()) + "."
             : "Versuch es noch mal.");
         ask();
         if (tries > 1) board.arrow(node.answer(), BoardView.GREEN);

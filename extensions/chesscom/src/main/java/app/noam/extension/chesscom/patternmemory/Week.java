@@ -53,7 +53,7 @@ final class Week {
         return week;
     }
 
-    private static void add(Span span, CoachGame game, boolean white) {
+    static void add(Span span, CoachGame game, boolean white) {
         span.games++;
         if (game.result != null) {
             if (game.result.startsWith("1/2")) span.draws++;

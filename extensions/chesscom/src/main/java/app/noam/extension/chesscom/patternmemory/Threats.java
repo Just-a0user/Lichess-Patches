@@ -77,7 +77,7 @@ final class Threats {
         puzzle.opponent = ply.white ? game.black : game.white;
         puzzle.ply = ply.index;
         puzzle.key = CoachGame.key(game) + "#" + ply.index + "!";
-        StringBuilder text = new StringBuilder("Dein Gegner spielt ").append(puzzle.solutionText).append(". Der Zug ")
+        StringBuilder text = new StringBuilder("Dein Gegner spielt ").append(puzzle.solutionText).append(", das ")
             .append(idea).append('.');
         if (ply.bestMove != null && !ply.bestMove.equals(ply.uci)) {
             text.append(" Mit ").append(Texts.move(ply.fenBefore, ply.bestMove)).append(" hättest du besser gestanden.");

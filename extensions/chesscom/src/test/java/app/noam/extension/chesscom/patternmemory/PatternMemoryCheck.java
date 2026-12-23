@@ -33,6 +33,7 @@ public final class PatternMemoryCheck {
         printed();
         words();
         trainers();
+        basics();
         repeated();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
@@ -421,6 +422,54 @@ public final class PatternMemoryCheck {
             ply.scoreAfter = -4f;
         }
         return game;
+    }
+
+    private static void basics() {
+        // Fool's mate the other way round: 3. Qh5 is mate, and White plays a pawn move instead.
+        CoachGame fool = game(40, true, "0-1", "2026.12.20", "e2e4", "f7f6", "b1c3", "g7g5", "d2d4", "e7e5");
+        fool.plies.get(4).scoreBefore = 98f;
+        List<Puzzle> mates = Mates.of(Arrays.asList(fool), "me");
+        check("a missed mate in one", mates.size() == 1 && mates.get(0).mate == 1 && mates.get(0).solvedBy("d1h5")
+            && !mates.get(0).solvedBy("d2d4") && mates.get(0).playedUci.equals("d2d4"));
+        System.out.println("      " + mates.get(0).explanation);
+        String ladder = "7k/8/R7/1R6/8/8/8/K7 w - - 0 1";
+        check("mate in two", Mates.inOne(ladder).isEmpty() && Mates.inTwo(ladder, "b5b7") && !Mates.inTwo(ladder, "a1a2"));
+        String cornered = Repertoire.after(ladder, "b5b7");
+        check("a defence, then mate", Mates.inOne(Repertoire.after(cornered, Mates.defence(cornered))).contains("a6a8"));
+        CoachGame two = game(41, true, "1-0", "2026.12.20", "a1a2");
+        two.plies.get(0).fenBefore = ladder;
+        two.plies.get(0).bestMove = "b5b7";
+        two.plies.get(0).scoreBefore = 97f;
+        check("a missed mate in two", Mates.of(Arrays.asList(two), "me").get(0).mate == 2);
+        check("promotion mates", Mates.inOne("k7/2P5/1K6/8/8/8/8/8 w - - 0 1").contains("c7c8q"));
+
+        char[] board = app.noam.extension.chesscom.gamereview.BoardUtil.parseBoard("4k3/8/8/6q1/8/2N5/1P6/R3K2N w - - 0 1");
+        check("unprotected pieces", Loose.squares(board, true).equals(Arrays.asList(56, 63)));
+        CoachGame hangs = game(42, true, "0-1", "2026.12.20", "e2e4", "e7e5", "g1f3", "d7d6", "f3g5", "d8g5");
+        hangs.plies.get(4).judgment = "blunder";
+        hangs.plies.get(4).lineAfter.add("d8g5");
+        List<Loose.Task> tasks = Loose.of(Arrays.asList(hangs), "me", 5, new java.util.Random(1));
+        check("after your slip", tasks.size() == 1 && tasks.get(0).squares.contains(30)
+            && Loose.danger(tasks.get(0)).endsWith("Springer g5."));
+        System.out.println("      " + Loose.danger(tasks.get(0)));
+
+        java.util.Random random = new java.util.Random(7);
+        boolean fine = true;
+        for (Endgames endgame : Endgames.values()) {
+            for (int i = 0; i < 200; i++) {
+                String fen = endgame.position(random);
+                fine &= !app.noam.extension.chesscom.lichesspuzzle.San.legal(fen).isEmpty();
+            }
+        }
+        check("endgames to play", fine);
+
+        CoachGame old = slip(43, "f3g5", 600, "e2e4", "e7e5", "g1f3", "d7d6", "f3g5", "d8g5");
+        old.date = "2026.11.20";
+        CoachGame recent = game(44, true, "1-0", "2026.12.20", "e2e4", "e7e5");
+        Progress progress = Progress.of(Arrays.asList(old, recent), "me", 20808);
+        check("weeks", progress.weeks() == 2 && progress.points.get(0).mistakes() == 1f
+            && progress.points.get(progress.points.size() - 1).mistakes() == 0f && progress.describe().startsWith("Du wirst besser"));
+        check("one sentence", Explainer.brief("Nach Dame d1 nach h5 ist es aus. Mehr dazu.").equals("Nach Dame d1 nach h5 ist es aus."));
     }
 
     private static void repeated() {

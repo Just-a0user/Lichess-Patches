@@ -129,7 +129,7 @@ neue Versionen selbst. Danach Chess.com neu patchen. Ohne Quelle geht auch die
 2. Er lädt deine letzten Partien von Chess.com (die öffentliche Schnittstelle, gesendet wird nur dein Name) und
    analysiert die neuen mit Stockfish auf dem Handy oder deinem Computer. Jede Partie wird auf dem Handy gespeichert.
    Partien aus dem Game Review zählen auch.
-3. Der Bericht zeigt deine häufigsten Fehler, den Trend, deine Eröffnungen und ob du dich in Zeitnot, bei sofort
+3. Der Bericht zeigt oben, was heute dran ist, und darunter drei Tabs: **Üben**, **Auswertung** und **Partien**. Er kennt deine häufigsten Fehler, den Trend, deine Eröffnungen und ob du dich in Zeitnot, bei sofort
    gespielten oder bei ruhigen Zügen vertust.
 
 **Nur wiederholte Fehler:** Unter **Welche Partien** stellst du für jede Zeitkontrolle ein, ob einmalige Ausrutscher
@@ -142,6 +142,7 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
   dahinter: König in der Mitte, Rochade verpasst oder verspielt, Dame zu früh draußen, Bauernschutz geöffnet, eigene
   Figuren blockiert, Springer am Rand, König im Endspiel nicht benutzt und mehr. Danach sagt er, was der Gegner jetzt
   spielt und was der bessere Zug bringt.
+- Zuerst steht nur ein kurzer Satz da, **Mehr dazu** zeigt den Rest.
 - Die Gründe sind feste Regeln im Code, kein Sprachmodell. Passt keine Regel, sagt er das, statt etwas zu erfinden.
 - In der Partieanalyse öffnet der Knopf **Warum?** unten in der Leiste den Zug auf dem Brett und liest die Erklärung
   vor. Kennt der Coach die Partie noch nicht, analysiert er sie kurz mit Stockfish.
@@ -158,10 +159,14 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 
 - **Tagesplan:** etwa 10 Minuten mit fälligen Wiederholungen, neuen Fehlern, Drohungen und einer Partie. Mit Serie und auf
   Wunsch einer täglichen Erinnerung.
+- **Matt-Training:** Matts in einem und zwei Zügen, die du in deinen eigenen Partien verpasst hast.
+- **Ist alles gedeckt?** Du tippst in Stellungen aus deinen Partien alle Figuren an, die ungedeckt sind.
+- **Einfache Endspiele:** Matt mit zwei Türmen, Dame oder Turm und Bauernendspiele, gegen Stockfish mit voller Stärke.
 - **Was droht der Gegner?** Du siehst die Stellung nach deinem Fehler und spielst die beste Antwort des Gegners.
 - **Gewonnene Stellungen zu Ende spielen:** Partien, in denen du klar vorne warst und nicht gewonnen hast, spielst du gegen
   Stockfish weiter, in drei Stärken.
 - **Eröffnungen:** Du spielst deine eigenen Eröffnungen Zug für Zug nach; die Antworten kommen aus deinen Partien.
+- **Fortschritt:** Fehler pro Partie und Genauigkeit über die letzten 12 Wochen als Kurve.
 - **Wochenbericht und Gegner-Muster:** was besser und schlechter wurde, ein Ziel für die nächste Woche, und gegen welche
   Eröffnungen und zu welcher Uhrzeit du am wenigsten holst.
 

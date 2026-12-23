@@ -86,7 +86,7 @@ public final class ReviewCoach {
                 CoachPly ply = current(game);
                 Activity activity = Utils.topActivity();
                 if (ply != null && activity != null && CoachSettings.voiceExplains(ply.judgment)) {
-                    CoachVoice.say(activity, ExplainScreen.spoken(game, ply));
+                    CoachVoice.say(activity, ExplainScreen.brief(game, ply));
                 }
             } catch (Throwable t) {
                 Utils.logError("The coach could not read the explanation", t);

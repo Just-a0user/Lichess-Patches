@@ -18,6 +18,8 @@ final class WonGames {
         /** Pawns ahead in it, from your side; above 90 it is a forced mate. */
         float ahead;
         int moveNumber;
+        /** One of the endgames to practise instead of a game of yours; the game and the move played are null then. */
+        Endgames endgame;
         /** What you played there. */
         CoachPly played;
 

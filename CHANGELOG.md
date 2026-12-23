@@ -1,3 +1,14 @@
+# [1.21.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.20.1...v1.21.0) (2026-12-23)
+
+### Features
+
+* **Pattern Memory Coach:** the report shows what to do today on top, the rest in three tabs: practise, insights, games
+* **Pattern Memory Coach:** explanations are one sentence, the rest comes with a tap; the voice also keeps it short
+* **Pattern Memory Coach:** mate training with the mates in one and two you missed in your own games
+* **Pattern Memory Coach:** find your unprotected pieces in positions from your games
+* **Pattern Memory Coach:** simple endgames against Stockfish: two rooks, queen, rook and pawn endings
+* **Pattern Memory Coach:** mistakes per game and accuracy week by week as a chart
+
 # [1.20.1](https://github.com/Just-a0user/Lichess-Patches/compare/v1.20.0...v1.20.1) (2026-12-22)
 
 ### Bug Fixes

@@ -41,6 +41,11 @@ public final class Explainer {
         return out.toString();
     }
 
+    /** The point of an explanation: its first sentence. The rest is there for who wants to know more. */
+    static String brief(String text) {
+        return text == null ? "" : text.trim().split("(?<=[.!?])\\s+(?=\\p{Lu})", 2)[0];
+    }
+
     static String explain(CoachPly ply, Motifs.Result why) {
         String played = Texts.move(ply.fenBefore, ply.uci);
         boolean general = why.motif == Motif.OPENING_MISTAKE || why.motif == Motif.ENDGAME_MISTAKE

@@ -206,6 +206,50 @@ abstract class CoachUi extends OverlayDialog {
         column.addView(button, params);
     }
 
+    /** Tabs under each other's content: the open one filled, the others plain. */
+    void tabs(String[] names, int open, java.util.function.IntConsumer pick) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setBackground(CoachStyle.fill(card, dp(10)));
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        for (int i = 0; i < names.length; i++) {
+            int at = i;
+            TextView tab = text(names[i], 15, i == open ? onAccent() : SOFT);
+            tab.setTypeface(Typeface.DEFAULT_BOLD);
+            tab.setGravity(Gravity.CENTER);
+            tab.setSingleLine(true);
+            tab.setMinHeight(dp(44));
+            tab.setSelected(i == open);
+            tab.setBackground(ripple(i == open ? accent : 0, 8));
+            tab.setOnClickListener(v -> pick.accept(at));
+            row.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        LinearLayout.LayoutParams params = wide();
+        params.setMargins(dp(12), dp(14), dp(12), dp(12));
+        column.addView(row, params);
+    }
+
+    /** The word to tap for the rest of an explanation; {@link #shorten} fills and hides it. */
+    TextView more() {
+        TextView view = text("Mehr dazu", 15, TEXT);
+        view.setTypeface(Typeface.DEFAULT_BOLD);
+        view.setPaintFlags(view.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setMinHeight(dp(44));
+        view.setVisibility(View.GONE);
+        return view;
+    }
+
+    /** Shows the point of a text, and all of it after a tap on {@code more}. */
+    void shorten(TextView words, TextView more, String full) {
+        String brief = Explainer.brief(full);
+        words.setText(brief);
+        more.setVisibility(brief.length() < full.trim().length() ? View.VISIBLE : View.GONE);
+        more.setOnClickListener(v -> {
+            words.setText(full.trim());
+            more.setVisibility(View.GONE);
+        });
+    }
+
     /** Passes a move made on the board on, after asking for the piece when a pawn reaches the last row. */
     void promote(BoardView board, String uci, java.util.function.Consumer<String> then) {
         char piece = BoardUtil.parseBoard(board.fen())[BoardUtil.square(uci, 0)];

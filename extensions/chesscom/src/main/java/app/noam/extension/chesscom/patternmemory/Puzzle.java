@@ -14,6 +14,8 @@ public final class Puzzle {
     public String solutionText, playedText;
     /** A threat to see: the opponent is to move, and the solution is what they do. */
     public boolean threat;
+    /** A forced mate to find: in one move or in two; 0 for the other puzzles. */
+    public int mate;
     public Motif motif;
     public String explanation;
     public float loss;
