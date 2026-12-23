@@ -510,14 +510,12 @@ final class LocalAnalysisFlow {
                 pmArgs[2] = playedMateIn;                                             // mateIn
                 pmArgs[3] = safePlayed;                                               // moveLan
                 pmArgs[4] = evalValue(evalConstructor, evalIntFirst, playedPv, pvCutoff(playedPv)); // eval
-                pmArgs[5] = new ArrayList<>(coachSpeech.getOrDefault(
-                    i + 1, java.util.Collections.emptyList()));                       // speech
+                pmArgs[5] = listAt(coachSpeech, i + 1);                                // speech
                 pmArgs[6] = null;                                                     // coachEmotion
                 Class<?>[] pmTypes = pmConstructor.getParameterTypes();
                 // explainSteps is the 11th field, after skills, skillsHash and boardMarkings.
                 if (pmTypes.length > 10 && pmTypes[10] == List.class) {
-                    pmArgs[10] = new ArrayList<>(explainSteps.getOrDefault(
-                        i + 1, java.util.Collections.emptyList()));                   // explainSteps
+                    pmArgs[10] = listAt(explainSteps, i + 1);                          // explainSteps
                 }
                 for (int k = 0; k < pmArgs.length && k < pmTypes.length; k++) {
                     pmArgs[k] = coerce(pmTypes[k], pmArgs[k]);
@@ -1328,5 +1326,11 @@ final class LocalAnalysisFlow {
             }
         }
         return null;
+    }
+
+    /** A copy of the list for this move, or an empty one (Map.getOrDefault is not there before Android 7). */
+    private static List<Object> listAt(java.util.Map<Integer, List<Object>> lists, int move) {
+        List<Object> list = lists.get(move);
+        return list == null ? new ArrayList<>() : new ArrayList<>(list);
     }
 }

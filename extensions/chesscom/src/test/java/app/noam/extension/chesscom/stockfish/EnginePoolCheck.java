@@ -10,6 +10,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import app.noam.extension.chesscom.patternmemory.HeatGuard;
+
 /** Plain self-check of the core model, the sizing and the pool, with engines that misbehave. See PatternMemoryCheck. */
 public final class EnginePoolCheck {
     private static int failures;
@@ -24,6 +26,8 @@ public final class EnginePoolCheck {
         pausing();
         ending();
         fewer();
+        silent();
+        headroom();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         // An engine thread that is left over would keep a program without this alive; none may be.
         if (failures > 0) System.exit(1);
@@ -127,7 +131,7 @@ public final class EnginePoolCheck {
     /** What one engine does wrong. */
     private enum Fault { NONE, DIES_ONCE, NEVER_STARTS, DIES_ALWAYS, THROWS }
 
-    private static final class Fake implements EnginePool.Worker<String> {
+    private static class Fake implements EnginePool.Worker<String> {
         final Fault fault;
         final AtomicInteger running, most;
         final int bad;
@@ -416,5 +420,32 @@ public final class EnginePoolCheck {
         Work work = new Work(2, 60, 0, 2);
         check("half power", new EnginePool<>(engines).run(work) == EnginePool.End.FINISHED && work.complete() && MOST.get() == 2
             && engines.get(2).starts == 0);
+    }
+
+    /** One that never answers while it starts takes no position with it and is ended with the work. */
+    private static void silent() {
+        List<Fake> engines = engines(1, -1, Fault.NONE);
+        Fake mute = new Fake(Fault.NONE, 1, -1, RUNNING, MOST) {
+            @Override
+            public boolean start() {
+                starts++;
+                while (quits == 0) sleep(5);
+                return false;
+            }
+        };
+        engines.add(0, mute);
+        long began = System.nanoTime();
+        Work work = new Work(3, 40, 0, 2);
+        EnginePool.End end = new EnginePool<>(engines).run(work);
+        check("one that never starts holds up nobody", end == EnginePool.End.FINISHED && work.complete() && gone(engines)
+            && System.nanoTime() - began < 2_000_000_000L);
+    }
+
+    private static void headroom() {
+        HeatGuard guard = new HeatGuard(40, true);
+        check("Android's forecast slows it down", guard.update(30, 0, 0.97f, true, 80) == HeatGuard.Mode.SLOW);
+        check("until it is clearly cooler", guard.update(30, 0, 0.9f, true, 80) == HeatGuard.Mode.SLOW
+            && guard.update(30, 0, 0.7f, true, 80) == HeatGuard.Mode.FULL);
+        check("no forecast changes nothing", guard.update(30, 0, Float.NaN, true, 80) == HeatGuard.Mode.FULL);
     }
 }

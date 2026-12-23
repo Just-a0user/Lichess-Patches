@@ -11,6 +11,7 @@ import android.os.SystemClock;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -161,9 +162,9 @@ public final class Overnight {
 
     /** Games analysed less deeply than this night does, newest first. */
     private static List<GameFetcher.Raw> older(Context context, int depth, int max) {
-        List<CoachGame> stored = CoachStore.load(context);
-        stored.removeIf(g -> g.depth >= depth);
-        stored.sort((a, b) -> (b.date == null ? "" : b.date).compareTo(a.date == null ? "" : a.date));
+        List<CoachGame> stored = new ArrayList<>();
+        for (CoachGame g : CoachStore.load(context)) if (g.depth < depth) stored.add(g);
+        Collections.sort(stored, (a, b) -> (b.date == null ? "" : b.date).compareTo(a.date == null ? "" : a.date));
         List<GameFetcher.Raw> raws = new ArrayList<>();
         for (CoachGame g : stored) {
             if (raws.size() >= max) break;

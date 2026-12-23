@@ -98,6 +98,8 @@ public final class EnginePool<R> {
     public enum End { FINISHED, STOPPED, NO_START, FAILED }
 
     private final Object lock = new Object();
+    /** In place of a position: nothing to do for a while, so the engine is ended until there is. */
+    private final Job<R> rest = new Job<>(null, 0, false);
     private final List<Slot> slots = new ArrayList<>();
     private final Deque<Task<R>> tasks = new ArrayDeque<>();
     private Control<R> control;
@@ -190,6 +192,10 @@ public final class EnginePool<R> {
         synchronized (lock) {
             ending = true;
             lock.notifyAll();
+        }
+        // One that is still starting may never answer.
+        for (Slot slot : slots) if (slot.starting) slot.worker.quit();
+        synchronized (lock) {
             while (alive > 0 && System.nanoTime() < until) {
                 stopSearches();
                 try {
@@ -211,6 +217,7 @@ public final class EnginePool<R> {
         Task<R> task;
         int next, until;
         boolean ready, searching, stopped, gone;
+        volatile boolean starting;
         int failed;
 
         Slot(int index, Worker<R> worker) {
@@ -249,17 +256,23 @@ public final class EnginePool<R> {
         private void work() {
             Task<R> last = null;
             Job<R> job;
-            while ((job = take(this)) != null) {
-                R result = null;
-                if (!ready) {
+            while (true) {
+                // Started before it takes a position, which others can do while this one says nothing.
+                while (!ready) {
+                    if (!wanted(this)) return;
                     last = null;
-                    ready = worker.start();
+                    ready = started(this, worker.start());
+                    if (!ready) worker.quit();
                 }
-                if (ready) {
-                    if (job.task != last) worker.newGame();
-                    last = job.task;
-                    result = worker.search(job.task, job.position, job.second);
+                if ((job = take(this)) == null) return;
+                if (job == rest) {
+                    ready = false;
+                    worker.quit();
+                    continue;
                 }
+                if (job.task != last) worker.newGame();
+                last = job.task;
+                R result = worker.search(job.task, job.position, job.second);
                 if (!found(this, job, result)) {
                     ready = false;
                     worker.quit();
@@ -282,36 +295,73 @@ public final class EnginePool<R> {
         }
     }
 
+    /** Waits until there is work for one more engine; false when it can go. */
+    private boolean wanted(Slot slot) {
+        synchronized (lock) {
+            while (true) {
+                if (over(slot)) return false;
+                if (rank(slot) < allowed && hasWork(slot)) return slot.starting = true;
+                giveBack(slot);
+                try {
+                    lock.wait();
+                } catch (InterruptedException e) {
+                    return false;
+                }
+            }
+        }
+    }
+
+    private boolean hasWork(Slot slot) {
+        if (slot.next < slot.until || !exhausted && tasks.size() < WINDOW) return true;
+        for (Task<R> task : tasks) {
+            if (!task.second.isEmpty() || !task.free.isEmpty()) return true;
+            for (Job<R> job : task.failures) if (fresh(slot, job)) return true;
+        }
+        return false;
+    }
+
+    private boolean over(Slot slot) {
+        return ending || slot.failed >= MAX_FAILURES && alive > 1 || exhausted && tasks.isEmpty();
+    }
+
+    private boolean started(Slot slot, boolean ready) {
+        synchronized (lock) {
+            slot.starting = false;
+            if (!ready && !ending) {
+                slot.failed++;
+                failuresInRow++;
+                giveBack(slot);
+                checkFailures();
+            }
+            return ready;
+        }
+    }
+
     /** Waits for something to search; null when the engine can go. */
     private Job<R> take(Slot slot) {
         long idleSince = System.nanoTime();
-        while (true) {
-            synchronized (lock) {
-                while (true) {
-                    if (ending) return null;
-                    if (slot.failed >= MAX_FAILURES && alive > 1) return null;
-                    if (rank(slot) < allowed) {
-                        Job<R> job = pick(slot);
-                        if (job != null) {
-                            slot.searching = true;
-                            slot.stopped = false;
-                            return job;
-                        }
-                        if (exhausted && tasks.isEmpty()) return null;
-                    } else {
-                        giveBack(slot);
+        synchronized (lock) {
+            while (!over(slot)) {
+                if (rank(slot) < allowed) {
+                    Job<R> job = pick(slot);
+                    if (job != null) {
+                        slot.searching = true;
+                        slot.stopped = false;
+                        return job;
                     }
-                    long idle = IDLE_MS - (System.nanoTime() - idleSince) / 1_000_000L;
-                    if (slot.ready && idle <= 0) break;
-                    try {
-                        lock.wait(slot.ready ? idle : 0);
-                    } catch (InterruptedException e) {
-                        return null;
-                    }
+                    if (over(slot)) break;
+                } else {
+                    giveBack(slot);
+                }
+                long idle = IDLE_MS - (System.nanoTime() - idleSince) / 1_000_000L;
+                if (idle <= 0) return rest;
+                try {
+                    lock.wait(idle);
+                } catch (InterruptedException e) {
+                    return null;
                 }
             }
-            slot.ready = false;
-            slot.worker.quit();
+            return null;
         }
     }
 
@@ -432,6 +482,10 @@ public final class EnginePool<R> {
             giveBack(slot);
             giveBack(job);
         }
+        checkFailures();
+    }
+
+    private void checkFailures() {
         // Not one engine got anywhere any more, not even on another game.
         if (failuresInRow >= slots.size() + MAX_FAILURES) finish(worked ? End.FAILED : End.NO_START);
         lock.notifyAll();
