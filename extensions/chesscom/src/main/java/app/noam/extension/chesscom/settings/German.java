@@ -31,7 +31,14 @@ final class German {
         if (!on()) return english;
         String known = TEXTS.get(english);
         if (known != null) return known;
-        for (String[] start : PROBLEMS) if (english.startsWith(start[0])) return start[1] + english.substring(start[0].length());
+        // What stands in brackets is Android's own English reason; what to do about it helps more.
+        int reason = english.indexOf(" (");
+        String where = reason < 0 ? english : english.substring(0, reason);
+        for (String[] start : PROBLEMS) {
+            if (where.startsWith(start[0])) {
+                return start[1] + where.substring(start[0].length()) + ". Läuft sf-bridge auf dem Computer, und sind beide im gleichen WLAN?";
+            }
+        }
         return "Das hat nicht geklappt: " + english;
     }
 

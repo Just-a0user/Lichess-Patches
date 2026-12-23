@@ -43,6 +43,7 @@ import app.noam.extension.chesscom.patternmemory.DayReminder;
 public final class SettingsScreen extends SetupPages {
     /** Wider than this a page only gets margins, on a tablet or an unfolded phone. */
     static final int WIDEST = 640;
+    private static final int MOST_FOUND = 30;
     private static final long MESSAGE_MS = 4_000, MARK_MS = 700;
     /** Features that take effect when the app starts. */
     private static final List<String> NEED_RESTART = Arrays.asList(
@@ -89,12 +90,14 @@ public final class SettingsScreen extends SetupPages {
 
     /** A setting the search knows: where it is and what it says. */
     private static final class Found {
-        final String page, title, detail, words;
+        final String page, title, words;
+        /** The title in both languages, which counts for more than what else is said there. */
+        final String name;
 
         Found(String page, String title, String detail, String heading) {
             this.page = page;
             this.title = title;
-            this.detail = detail;
+            name = fold(title + ' ' + German.english(title));
             // In English too: who has read "depth" somewhere finds it here.
             words = fold(title + ' ' + detail + ' ' + heading + ' ' + German.text(title(page)) + ' ' + title(page) + ' '
                 + German.english(title) + ' ' + German.english(heading));
@@ -168,6 +171,8 @@ public final class SettingsScreen extends SetupPages {
         this.mark = mark;
         if (saved != null) {
             query = saved.getString("query", "");
+            List<String> above = saved.getStringArrayList("trail");
+            if (above != null) trail.addAll(above);
             this.mark = null;
         }
         if (inSetup()) startSetup(saved == null ? null : saved.getString("setup"), saved != null && saved.getBoolean("summary"));
@@ -209,6 +214,7 @@ public final class SettingsScreen extends SetupPages {
     /** What a turned phone needs to show the same again; {@link #create} takes it. */
     void save(Bundle state) {
         state.putString("query", query);
+        state.putStringArrayList("trail", new ArrayList<>(trail));
         state.putInt("scroll", scroll.getScrollY());
         state.putString("setup", step());
         state.putBoolean("summary", fromSummary());
@@ -615,15 +621,10 @@ public final class SettingsScreen extends SetupPages {
                 + German.text(feature.summary) + ' ' + German.text(feature.section)), words)) add(found, featureRow(feature));
         }
         if (index == null) index = readPages();
+        for (Found entry : index) if (matches(entry.name, words)) add(found, foundRow(entry));
         int rows = 0;
         for (Found entry : index) {
-            if (!matches(entry.words, words) || rows++ >= 40) continue;
-            String page = German.text(title(entry.page));
-            if (entry.page.startsWith("coach_")) page = "Coach › " + page;
-            add(found, pageRow(entry.title, page, () -> {
-                hideKeyboard();
-                open(entry.page, entry.title);
-            }));
+            if (!matches(entry.name, words) && matches(entry.words, words) && rows++ < MOST_FOUND) add(found, foundRow(entry));
         }
         if (found.getChildCount() > 0) {
             below.addView(found, cardParams(12));
@@ -637,8 +638,19 @@ public final class SettingsScreen extends SetupPages {
         TextView title = bold("Nothing found", 18, look.text);
         title.setPadding(0, dp(12), 0, dp(4));
         none.addView(title);
-        none.addView(text("Try another word, such as voice or depth.", 15, look.soft));
+        TextView hint = text("Try another word, such as voice or depth.", 15, look.soft);
+        hint.setGravity(Gravity.CENTER);
+        none.addView(hint);
         below.addView(none, wide());
+    }
+
+    private View foundRow(Found entry) {
+        String page = German.text(title(entry.page));
+        if (entry.page.startsWith("coach_")) page = "Coach › " + page;
+        return pageRow(entry.title, page, () -> {
+            hideKeyboard();
+            open(entry.page, entry.title);
+        });
     }
 
     private static boolean matches(String text, String[] words) {

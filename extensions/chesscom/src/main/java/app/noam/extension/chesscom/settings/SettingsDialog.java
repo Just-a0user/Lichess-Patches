@@ -18,6 +18,7 @@ final class SettingsDialog extends OverlayDialog {
 
     private final Activity activity;
     private SettingsScreen screen;
+    private boolean away;
 
     private SettingsDialog(Activity activity) {
         super(activity, android.R.style.Theme_Material_NoActionBar);
@@ -70,6 +71,14 @@ final class SettingsDialog extends OverlayDialog {
     public void onBackPressed() {
         // There is no other window here, so back closes the screen, as it does on a normal install.
         if (screen == null || !screen.goBack()) dismiss();
+    }
+
+    /** Back from another screen or dialog: something may have been set there, or allowed. */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && away && screen != null) screen.resume();
+        away = !hasFocus;
     }
 
     @Override

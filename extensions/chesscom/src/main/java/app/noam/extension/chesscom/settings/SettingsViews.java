@@ -96,6 +96,11 @@ abstract class SettingsViews extends ContextWrapper {
         };
     }
 
+    /** A phone lying on its side has no height to give away. */
+    final boolean low() {
+        return getResources().getConfiguration().screenHeightDp < 480;
+    }
+
     /** With a font this large the words need the room of the pictures beside them. */
     final boolean huge() {
         return getResources().getConfiguration().fontScale > 1.6f;

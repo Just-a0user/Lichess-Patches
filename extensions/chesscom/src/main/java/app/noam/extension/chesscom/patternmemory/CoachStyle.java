@@ -10,7 +10,7 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -175,7 +175,10 @@ public final class CoachStyle {
         int knob = Math.round(28 * density), room = Math.round(3 * density);
         GradientDrawable thumb = fill(0xFFFFFFFF, knob);
         thumb.setSize(knob - 2 * room, knob - 2 * room);
-        toggle.setThumbDrawable(new InsetDrawable(thumb, room));
+        // Not an InsetDrawable: the switch would take its insets off the track, and white would lie on white.
+        LayerDrawable inset = new LayerDrawable(new Drawable[]{thumb});
+        inset.setLayerInset(0, room, room, room, room);
+        toggle.setThumbDrawable(inset);
         StateListDrawable track = new StateListDrawable();
         GradientDrawable on = fill(look.accent, knob), off = fill(look.light ? 0xFFBDBBB8 : 0xFF6B6966, knob);
         on.setSize(Math.round(48 * density), knob);

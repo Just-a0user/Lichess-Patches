@@ -206,11 +206,21 @@ abstract class SetupPages extends SettingsPages {
 
     private void button(String label, boolean main, Runnable click) {
         TextView button = raised(label, main, click);
+        if (footer.getChildCount() == 1 && low() && !huge()) {
+            View first = footer.getChildAt(0);
+            footer.removeAllViews();
+            footer.addView(pair(button, (TextView) first), wide());
+            return;
+        }
         footer.addView(button, wide(footer.getChildCount() == 0 ? 0 : 8));
     }
 
     /** The top of a page: its icon, what it is about, and one or two sentences. */
     private void top(String icon, String title, String lead) {
+        if (low()) {
+            words(title, lead);
+            return;
+        }
         ImageView picture = CoachIcon.view(this, icon, look.accentText);
         picture.setPadding(dp(14), dp(14), dp(14), dp(14));
         picture.setBackground(CoachStyle.fill(look.card, dp(16)));
@@ -232,7 +242,7 @@ abstract class SetupPages extends SettingsPages {
     }
 
     private void hello() {
-        try {
+        if (!low()) try {
             ImageView icon = new ImageView(this);
             icon.setImageDrawable(getPackageManager().getApplicationIcon(getApplicationInfo()));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(72), dp(72));
