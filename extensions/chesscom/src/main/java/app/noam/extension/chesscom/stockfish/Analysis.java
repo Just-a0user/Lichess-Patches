@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 
 import java.lang.ref.WeakReference;
@@ -71,7 +72,9 @@ public final class Analysis {
     private static volatile String wanted;
     private static WeakReference<View> wantedScreen = new WeakReference<>(null);
     private static volatile boolean searching;
-    private static boolean failed;
+    /** When the engine did not start last; it is tried again after a while. */
+    private static long failedAt;
+    private static final long RETRY_MS = 60_000;
     private static Method fenGetter;
 
     private Analysis() {}
@@ -138,16 +141,30 @@ public final class Analysis {
         Context context = Utils.context();
         if (context == null) return;
         if (!ENGINE.ready()) {
-            if (failed || !ENGINE.start(context)) {
-                if (!failed) MAIN.post(() -> Utils.toast("Stockfish could not start on this phone"));
-                failed = true;
+            boolean before = failedAt > 0;
+            if (before && SystemClock.elapsedRealtime() - failedAt < RETRY_MS) return;
+            if (!ENGINE.start(context)) {
+                if (!before) MAIN.post(() -> Utils.toast("Stockfish could not start on this phone"));
+                failedAt = SystemClock.elapsedRealtime();
                 return;
             }
+            failedAt = 0;
         }
         searching = true;
         Engine.Result result;
         try {
-            result = ENGINE.analyse(fen, depth(), lines(), partial -> publish(fen, partial, screen, withBar));
+            result = ENGINE.analyse(fen, depth(), lines(), new Engine.Progress() {
+                @Override
+                public void onProgress(Engine.Result partial) {
+                    publish(fen, partial, screen, withBar);
+                }
+
+                /** The board can move on before the search has begun, and a stop sent then is lost. */
+                @Override
+                public boolean wanted() {
+                    return fen.equals(wanted) && !GameReview.isLiveMatch(Utils.topActivity());
+                }
+            });
         } finally {
             searching = false;
         }

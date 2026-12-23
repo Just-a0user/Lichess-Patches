@@ -10,7 +10,7 @@ public final class CoachSettings {
 
     public static final int MIN_GAMES = 1, MAX_GAMES = 500;
     public static final int[] DEPTHS = {10, 12, 14, 16, 18};
-    public static final int[] THREADS = {0, 1, 2, 3, 4};
+    public static final int[] THREADS = {0, 1, 2, 3, 4, 6};
     public static final int[] HASHES = {0, 32, 64, 128, 256};
     public static final int[] PATTERN_COUNTS = {5, 8, 12};
     public static final int[] PUZZLE_COUNTS = {10, 25, 50, 100};
@@ -153,7 +153,7 @@ public final class CoachSettings {
         putInt(DEPTH, DEPTHS[clamp(index, DEPTHS.length)]);
     }
 
-    /** Threads for the phone's engine; 0 sizes them for the phone. */
+    /** Cores for the analysis on the phone, with one engine on each; 0 sizes it for the phone. */
     public static int threadsIndex() {
         return indexOf(THREADS, integer(THREAD, 0), 0);
     }

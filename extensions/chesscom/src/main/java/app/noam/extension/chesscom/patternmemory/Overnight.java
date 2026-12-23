@@ -23,16 +23,17 @@ import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.gamereview.CoachAnalyzer;
 import app.noam.extension.chesscom.gamereview.CoachBridge;
 import app.noam.extension.chesscom.gamereview.GameReview;
-import app.noam.extension.chesscom.stockfish.Engine;
 
 /**
- * The overnight analysis: many finished games, deeper than usual, with every core of the phone. It
- * watches the temperature and the charge before every search (see {@link HeatGuard}) and waits while a
+ * The overnight analysis: many finished games, deeper than usual, with an engine on every fast core of the
+ * phone. It watches the temperature and the charge all the time (see {@link HeatGuard}) and waits while a
  * game against a person is on screen. {@link OvernightService} keeps it alive in the background; the
  * work itself is here, so it still runs with the app open when the service cannot start.
  */
 public final class Overnight {
-    private static final long PAUSE_STEP_MS = 5_000, SENSOR_MS = 3_000, SLOW_REST_MS = 250;
+    private static final long PAUSE_STEP_MS = 5_000, SENSOR_MS = 3_000;
+    /** How many seconds ahead Android guesses the heat; it does not answer more often than once a second. */
+    private static final int HEAT_FORECAST_S = 10;
     private static final String LIVE_PAUSE = "Pause: Eine Live-Partie läuft";
 
     /** What the screen and the notification show. Written by the worker, read from anywhere. */
@@ -43,7 +44,6 @@ public final class Overnight {
     static volatile long startedAt;
     /** Time spent working, without the breaks, for the estimate. */
     private static volatile long workedMs;
-    private static volatile long lastSearchAt;
     private static volatile int percent;
 
     private Overnight() {}
@@ -64,7 +64,7 @@ public final class Overnight {
         running = true;
         stopping = false;
         game = games = analysed = percent = 0;
-        workedMs = lastSearchAt = 0;
+        workedMs = 0;
         startedAt = SystemClock.elapsedRealtime();
         status = "Suche Partien auf Chess.com …";
         result = "";
@@ -129,30 +129,32 @@ public final class Overnight {
 
         CoachAnalyzer.Plan plan = new CoachAnalyzer.Plan();
         plan.depth = depth;
+        plan.background = true;
         // The phone's own power is the point; the computer only when it is the one chosen, or all there is.
         if (plan.engine != CoachSettings.ENGINE_COMPUTER && Features.stockfishPatched()) {
             plan.engine = CoachSettings.ENGINE_PHONE;
-            plan.threads = cores();
+            // Every fast core, whatever the setting for the daytime says.
+            plan.threads = 0;
         }
         Watch watch = new Watch(context, power, plan.engine == CoachSettings.ENGINE_PHONE);
-        int failures = 0;
-        while (analysed < jobs.size() && !stopping) {
+        int failures = 0, done = 0;
+        while (done < jobs.size() && !watch.cancelled()) {
             // The analyzer refuses to start during a live game; that is a wait, not a failure.
             if (liveGame()) {
-                status = LIVE_PAUSE;
+                watch.mode();
                 sleep(PAUSE_STEP_MS);
                 continue;
             }
-            watch.offset = analysed;
-            CoachAnalyzer.Outcome outcome = CoachAnalyzer.analyse(context, jobs.subList(analysed, jobs.size()), plan, watch);
+            watch.offset = done;
+            CoachAnalyzer.Outcome outcome = CoachAnalyzer.analyse(context, jobs.subList(done, jobs.size()), plan, watch);
+            done += outcome.done;
             analysed += outcome.analysed;
             if (outcome.problem == null) break;
-            // A long night can lose the engine once; a new one goes on with the game it was at.
+            // A long night can lose the engines once; new ones go on with the game they were at.
             if (liveGame()) continue;
             failures = outcome.analysed > 0 ? 1 : failures + 1;
             if (failures >= 3) return outcome.problem;
             sleep(PAUSE_STEP_MS);
-            watch.fresh();
         }
         return watch.note != null ? watch.note : note;
     }
@@ -174,20 +176,18 @@ public final class Overnight {
         return GameReview.isLiveMatch(Utils.topActivity());
     }
 
-    private static int cores() {
-        return Math.max(1, Runtime.getRuntime().availableProcessors());
-    }
-
-    /** Stands between the engine and every search: heat, charge, live games and the time limit. */
+    /** Watches over the engines: heat, charge, live games and the time limit. */
     private static final class Watch implements CoachAnalyzer.Listener {
         private final Context context;
         private final PowerManager power;
         private final boolean phone;
         private final HeatGuard guard = new HeatGuard(CoachSettings.nightHeat(), CoachSettings.nightChargingOnly());
         private final long endsAt;
-        private HeatGuard.Mode mode = HeatGuard.Mode.FULL;
-        private int threads = cores();
-        private long sensorsAt;
+        private HeatGuard.Mode strength = HeatGuard.Mode.FULL;
+        private long sensorsAt, askedAt;
+        /** Why it pauses, as the sensors last said, or null. */
+        private String pausedFor;
+        private boolean working;
         int offset;
         String note;
 
@@ -199,16 +199,10 @@ public final class Overnight {
             endsAt = hours == 0 ? Long.MAX_VALUE : startedAt + hours * 3_600_000L;
         }
 
-        /** A new engine starts with every core again. */
-        void fresh() {
-            threads = cores();
-        }
-
         @Override
         public void progress(int number, int total, int ply, int plies) {
             game = offset + number;
             percent = plies == 0 ? 0 : 100 * (ply - 1) / plies;
-            status = mode == HeatGuard.Mode.SLOW ? "Halbe Kraft, damit das Handy kühl bleibt" : "Volle Kraft";
         }
 
         @Override
@@ -217,37 +211,27 @@ public final class Overnight {
         }
 
         @Override
-        public boolean ready(Engine engine) {
+        public HeatGuard.Mode mode() {
             long now = SystemClock.elapsedRealtime();
             // A pause is not work, so it does not count towards the estimate.
-            if (lastSearchAt > 0) workedMs += now - lastSearchAt;
-            while (!cancelled()) {
-                if (SystemClock.elapsedRealtime() >= endsAt) {
-                    note = "Die eingestellte Zeit ist um.";
-                    break;
-                }
-                String wait = liveGame() ? LIVE_PAUSE : sensors();
-                if (wait == null) {
-                    if (phone) {
-                        int wanted = mode == HeatGuard.Mode.SLOW ? Math.max(1, cores() / 2) : cores();
-                        if (wanted != threads) engine.setThreads(threads = wanted);
-                        if (mode == HeatGuard.Mode.SLOW) sleep(SLOW_REST_MS);
-                    }
-                    lastSearchAt = SystemClock.elapsedRealtime();
-                    return true;
-                }
-                status = wait;
-                sensorsAt = 0;
-                sleep(PAUSE_STEP_MS);
+            if (working) workedMs += now - askedAt;
+            askedAt = now;
+            if (now >= endsAt) note = "Die eingestellte Zeit ist um.";
+            if (cancelled()) return HeatGuard.Mode.PAUSE;
+            if (sensorsAt == 0 || now - sensorsAt >= SENSOR_MS) {
+                sensorsAt = now;
+                pausedFor = sensors();
             }
-            return false;
+            String pause = liveGame() ? LIVE_PAUSE : pausedFor;
+            working = pause == null;
+            if (stopping) return HeatGuard.Mode.PAUSE;
+            status = pause != null ? pause
+                : strength == HeatGuard.Mode.SLOW ? "Halbe Kraft, damit das Handy kühl bleibt" : "Volle Kraft";
+            return working ? strength : HeatGuard.Mode.PAUSE;
         }
 
-        /** Why to pause, or null; asked at most every few seconds because searches can be very short. */
+        /** Why to pause, or null. */
         private String sensors() {
-            long now = SystemClock.elapsedRealtime();
-            if (sensorsAt > 0 && now - sensorsAt < SENSOR_MS) return null;
-            sensorsAt = now;
             Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int tenths = battery == null ? 0 : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
             // 0 is what phones without a sensor report.
@@ -257,10 +241,11 @@ public final class Overnight {
             int scale = battery == null ? 100 : battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             if (level >= 0 && scale > 0) level = level * 100 / scale;
             int thermal = Build.VERSION.SDK_INT >= 29 ? power.getCurrentThermalStatus() : -1;
-            mode = guard.update(celsius, thermal, plugged, level);
+            float headroom = Build.VERSION.SDK_INT >= 30 ? power.getThermalHeadroom(HEAT_FORECAST_S) : Float.NaN;
+            strength = guard.update(celsius, thermal, headroom, plugged, level);
             // With the computer doing the work the phone's heat is not the analysis' doing.
-            if (!phone && guard.reason() == HeatGuard.Reason.HEAT) mode = HeatGuard.Mode.FULL;
-            if (mode != HeatGuard.Mode.PAUSE) return null;
+            if (!phone && guard.reason() == HeatGuard.Reason.HEAT) strength = HeatGuard.Mode.FULL;
+            if (strength != HeatGuard.Mode.PAUSE) return null;
             switch (guard.reason()) {
                 case HEAT: return "Pause: Das Handy kühlt ab";
                 case NOT_CHARGING: return "Pause: Steck das Ladekabel ein";

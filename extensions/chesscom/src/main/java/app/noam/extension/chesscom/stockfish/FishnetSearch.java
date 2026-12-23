@@ -1,15 +1,16 @@
 package app.noam.extension.chesscom.stockfish;
 
-import android.app.ActivityManager;
 import android.content.Context;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.lichesspuzzle.San;
 
 /**
@@ -26,6 +27,8 @@ public final class FishnetSearch {
     /** Stockfish's defaults, which fishnet keeps. */
     private static final int THREADS = 1, HASH_MB = 16;
     private static final long POLL_MS = 250;
+    /** So many times an engine that died is replaced in one review. */
+    private static final int MAX_FAILURES = 3;
 
     public interface Progress {
         /** Called on the caller's thread while the engines work; throwing stops them and is passed on. */
@@ -61,7 +64,9 @@ public final class FishnetSearch {
         }
 
         Engine.Result[] results = new Engine.Result[last + 1];
-        AtomicInteger next = new AtomicInteger(), searched = new AtomicInteger();
+        // A chunk whose engine died goes back in here, for any engine that is still running.
+        ConcurrentLinkedDeque<int[]> open = new ConcurrentLinkedDeque<>(chunks);
+        AtomicInteger searched = new AtomicInteger(), failures = new AtomicInteger();
         AtomicBoolean stop = new AtomicBoolean();
         List<Engine> running = Collections.synchronizedList(new ArrayList<>());
         Thread[] workers = new Thread[Math.max(1, Math.min(engines, chunks.size()))];
@@ -70,9 +75,12 @@ public final class FishnetSearch {
                 Engine engine = remote ? new NetEngine() : new Engine(THREADS, HASH_MB);
                 running.add(engine);
                 try {
-                    if (!engine.start(context)) return;
-                    for (int c; !stop.get() && (c = next.getAndIncrement()) < chunks.size(); ) {
-                        int[] chunk = chunks.get(c);
+                    while (!stop.get()) {
+                        // One that cannot start leaves its share to the others.
+                        if (!engine.ready() && !engine.start(context)) return;
+                        int[] chunk = open.poll();
+                        if (chunk == null) return;
+                        int done = 0;
                         engine.newGame();
                         for (int k = 0; k < chunk.length && !stop.get(); k++) {
                             int ply = chunk[k];
@@ -80,12 +88,20 @@ public final class FishnetSearch {
                             if (result == null) {
                                 result = engine.analyseGame(startFen, moves != null ? moves.subList(0, ply) : null,
                                     fens[ply], 0, nodes, Math.max(1, lines));
-                                if (!result.valid()) return;
+                                if (!result.valid()) break;
                             }
                             if (k > 0) results[ply] = result;
                             searched.incrementAndGet();
+                            done++;
                         }
+                        if (done == chunk.length || stop.get()) continue;
+                        searched.addAndGet(-done);
+                        engine.quit();
+                        open.addFirst(chunk);
+                        if (failures.incrementAndGet() > MAX_FAILURES) return;
                     }
+                } catch (RuntimeException e) {
+                    Utils.logError("A review's search failed", e);
                 } finally {
                     engine.quit();
                 }
@@ -94,18 +110,25 @@ public final class FishnetSearch {
         }
 
         try {
+            float shown = 0f;
             for (Thread worker : workers) {
                 while (worker.isAlive()) {
-                    progress.searched((float) searched.get() / total);
+                    // A chunk that is searched again does not take back what was shown.
+                    progress.searched(shown = Math.max(shown, (float) searched.get() / total));
                     worker.join(POLL_MS);
                 }
             }
         } catch (Throwable stopped) {
             stop.set(true);
-            synchronized (running) {
-                for (Engine engine : running) engine.stopSearch();
+            for (Thread worker : workers) {
+                // Again and again: a stop that comes just before a search begins goes unheard.
+                do {
+                    synchronized (running) {
+                        for (Engine engine : running) engine.stopSearch();
+                    }
+                    worker.join(POLL_MS);
+                } while (worker.isAlive());
             }
-            for (Thread worker : workers) worker.join();
             throw stopped;
         }
         for (Engine.Result result : results) {
@@ -126,28 +149,20 @@ public final class FishnetSearch {
         boolean whiteToMove = fen == null || !fen.contains(" b ");
         if (San.checkmate(fen)) {
             float score = whiteToMove ? -Engine.MATE_SCORE : Engine.MATE_SCORE;
-            return new Engine.Result(new ArrayList<>(), score, 0, 0, true, new ArrayList<>(), new ArrayList<>(), new float[]{score});
+            return new Engine.Result(new ArrayList<>(), score, 0, 0, true, new ArrayList<>(), new ArrayList<>(), new float[]{score}, 0);
         }
         boolean stalemate = San.stalemate(fen);
         if (stalemate || San.insufficientMaterial(fen)) {
-            return new Engine.Result(new ArrayList<>(), 0f, 0, 0, stalemate, new ArrayList<>(), new ArrayList<>(), new float[]{0f});
+            return new Engine.Result(new ArrayList<>(), 0f, 0, 0, stalemate, new ArrayList<>(), new ArrayList<>(), new float[]{0f}, 0);
         }
         return null;
     }
 
     /**
-     * Engines side by side when the user has not picked: on Android each holds its own copy of
-     * Stockfish's network (about 110 MB, plus 50 MB of its own), so it depends on the phone's memory.
+     * Engines side by side when the user has not picked: one for every fast core but one, as long as each fits
+     * into the phone's memory with its own copy of Stockfish's network.
      */
     public static int defaultEngines(Context context) {
-        long totalMb = 0;
-        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-        if (manager != null) {
-            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-            manager.getMemoryInfo(info);
-            totalMb = info.totalMem / (1024L * 1024L);
-        }
-        int byMemory = totalMb >= 7_000 ? 4 : totalMb >= 5_000 ? 3 : totalMb >= 3_000 ? 2 : 1;
-        return Math.max(1, Math.min(Runtime.getRuntime().availableProcessors(), byMemory));
+        return Engine.sideBySide(context, EngineTest.autoEngines(false), 0, 0).engines;
     }
 }
