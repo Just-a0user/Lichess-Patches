@@ -30,7 +30,8 @@ final class DiscordWebSocket implements Closeable {
     private static final String PATH = "/?v=9&encoding=json";
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final int READ_TIMEOUT = 15_000;
-    private static final int MAX_FRAME = 1 << 20;
+    /** Discord's first message lists every server and friend of the account. */
+    private static final int MAX_FRAME = 16 << 20;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final SSLSocket socket;

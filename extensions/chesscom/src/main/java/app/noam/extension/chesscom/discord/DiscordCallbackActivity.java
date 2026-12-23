@@ -14,12 +14,17 @@ public final class DiscordCallbackActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Turned meanwhile: the login is already being completed, and its code works only once.
+        if (state != null) {
+            finish();
+            return;
+        }
         final Uri redirect = getIntent() == null ? null : getIntent().getData();
         new Thread(() -> {
             String message;
             try {
                 String name = DiscordAuth.complete(this, redirect);
-                DiscordPresence.refresh();
+                runOnUiThread(DiscordPresence::refresh);
                 message = name.isEmpty() ? "Discord connected" : "Discord connected as " + name;
             } catch (Throwable failure) {
                 Utils.log("Discord login: " + failure);
