@@ -69,7 +69,8 @@ final class Threats {
         }
         puzzle.setupFen = ply.fenBefore;
         puzzle.setupUci = ply.uci;
-        puzzle.motif = Motifs.classify(ply).motif;
+        Motifs.Result why = Motifs.classify(ply);
+        puzzle.motif = why.motif;
         puzzle.judgment = ply.judgment;
         puzzle.loss = ply.loss();
         puzzle.gameLink = game.link;
@@ -77,10 +78,14 @@ final class Threats {
         puzzle.opponent = ply.white ? game.black : game.white;
         puzzle.ply = ply.index;
         puzzle.key = CoachGame.key(game) + "#" + ply.index + "!";
-        StringBuilder text = new StringBuilder("Dein Gegner spielt ").append(puzzle.solutionText).append(", das ")
-            .append(idea).append('.');
+        StringBuilder text = new StringBuilder("Dein Gegner spielt ").append(puzzle.solutionText)
+            .append(idea.equals("ist matt") ? ", und du bist matt" : " und " + idea).append('.');
+        // What makes the answer strong, when the coach can name it.
+        if (why.named() && fen.equals(why.fen) && reply.equals(why.move) && !idea.equals("ist matt")) {
+            text.append(' ').append(Texts.what(why, puzzle.playedText));
+        }
         if (ply.bestMove != null && !ply.bestMove.equals(ply.uci)) {
-            text.append(" Mit ").append(Texts.move(ply.fenBefore, ply.bestMove)).append(" hättest du besser gestanden.");
+            text.append(" Mit ").append(Texts.dative(Texts.move(ply.fenBefore, ply.bestMove))).append(" hättest du besser gestanden.");
         }
         puzzle.explanation = text.toString();
         return puzzle;

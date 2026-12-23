@@ -102,9 +102,13 @@ final class Recap {
 
     /** Your move was the best answer to a mistake just made. */
     private static boolean punishes(CoachGame game, CoachPly ply, boolean white) {
-        if (ply.white != white || ply.index == 0 || ply.index >= game.plies.size() || !ply.uci.equals(ply.bestMove)) return false;
-        CoachPly before = game.plies.get(ply.index - 1);
-        return "mistake".equals(before.judgment) || "blunder".equals(before.judgment);
+        if (ply.white != white || ply.index == 0 || ply.index >= game.plies.size()) return false;
+        return punishes(game.plies.get(ply.index - 1), ply);
+    }
+
+    static boolean punishes(CoachPly before, CoachPly ply) {
+        return before != null && ply.uci.equals(ply.bestMove)
+            && ("mistake".equals(before.judgment) || "blunder".equals(before.judgment));
     }
 
     /** The moments to guess: your costliest mistakes and the chances you took, in the order of the game. */
@@ -133,7 +137,11 @@ final class Recap {
             case MISSED_MATE: return "Schau bei jedem Zug zuerst alle deine Schachs an.";
             case ALLOWED_MATE: return "Prüf vor jedem Zug, welche Schachs dein Gegner hat.";
             case HANGING_PIECE: return "Frag dich vor jedem Zug: Ist danach alles gedeckt?";
+            case BAD_TRADE: return "Zähl vor jedem Schlagen: Was bekommst du, und was nimmt der Gegner danach?";
+            case ALLOWED_ATTACK:
             case IGNORED_THREAT: return "Frag dich nach jedem Zug des Gegners: Was droht er?";
+            case MISSED_TACTIC: return "Such vor jedem Zug nach Schachs, Schlagzügen und Angriffen, in dieser Reihenfolge.";
+            case STALEMATE: return "Wenn du klar vorne bist: Lass dem König des Gegners immer ein Feld, oder gib Schach.";
             case MISSED_CAPTURE: return "Geh vor jedem Zug alle Schlagzüge durch.";
             case ALLOWED_FORK:
             case ALLOWED_PIN:

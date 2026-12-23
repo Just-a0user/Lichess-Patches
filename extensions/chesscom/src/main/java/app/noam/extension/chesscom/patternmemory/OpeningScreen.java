@@ -112,7 +112,7 @@ final class OpeningScreen extends CoachUi {
 
     private void answer(String uci) {
         Repertoire.Node node = repertoire.at(fen);
-        String said = Texts.move(fen, uci);
+        String said = Texts.upper(Texts.move(fen, uci));
         if (node.fine(uci)) {
             if (tries == 0) right++;
             verdict.setTextColor(GOOD);

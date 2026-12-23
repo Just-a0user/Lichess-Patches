@@ -12,7 +12,11 @@ public enum Motif {
     ALLOWED_SKEWER("Spieß zugelassen"),
     OPENING_MISTAKE("Eröffnungsfehler"),
     ENDGAME_MISTAKE("Endspielfehler"),
-    POSITIONAL("Stellungsfehler");
+    POSITIONAL("Stellungsfehler"),
+    BAD_TRADE("Schlechter Tausch"),
+    ALLOWED_ATTACK("Angriff übersehen"),
+    MISSED_TACTIC("Taktik verpasst"),
+    STALEMATE("Sieg verschenkt");
 
     public final String label;
 

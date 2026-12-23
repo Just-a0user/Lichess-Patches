@@ -131,8 +131,9 @@ public final class PatternMiner {
         List<Puzzle> puzzles = new ArrayList<>();
 
         Repeated repeated = new Repeated(games, user, options.repeatedClasses, options.repeatedTimes);
-        int gameIndex = 0;
-        int total = games.size();
+        // Games between other players do not push yours out of the recent ones.
+        int gameIndex = 0, total = 0;
+        for (CoachGame game : games) if (sideOf(game, user) != null) total++;
         for (CoachGame game : games) {
             Boolean userIsWhite = sideOf(game, user);
             if (userIsWhite == null) continue;

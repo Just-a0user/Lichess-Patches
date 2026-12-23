@@ -78,8 +78,8 @@ final class Mates {
             puzzle.setupFen = before.fenBefore;
             puzzle.setupUci = before.uci;
         }
-        puzzle.explanation = (puzzle.mate == 1 ? puzzle.solutionText + " ist matt."
-            : "Nach " + puzzle.solutionText + " ist es im nächsten Zug matt, egal was der Gegner spielt.")
+        puzzle.explanation = (puzzle.mate == 1 ? Texts.upper(puzzle.solutionText) + " ist matt."
+            : Texts.after(puzzle.solutionText) + " ist es im nächsten Zug matt, egal was der Gegner spielt.")
             + " In der Partie hast du " + puzzle.playedText + " gespielt. Schau bei jedem Zug zuerst alle deine Schachs an.";
         return puzzle;
     }

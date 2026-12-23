@@ -147,7 +147,7 @@ final class PuzzleScreen extends CoachUi {
                 + puzzle.solutionText + "."));
             return;
         }
-        String san = Texts.move(puzzle.fen, uci);
+        String san = Texts.upper(Texts.move(puzzle.fen, uci));
         wrong(puzzle, uci, uci.equals(puzzle.playedUci) ? san + " war dein Zug in der Partie. Such einen besseren."
             : san + " ist nicht der beste Zug. Versuch es noch mal.");
     }
@@ -172,7 +172,7 @@ final class PuzzleScreen extends CoachUi {
             });
         } else {
             count(puzzle, false);
-            wrong(puzzle, uci, Texts.move(from, uci) + (second == null && puzzle.mate == 2 ? " reicht nicht für ein Matt in zwei Zügen."
+            wrong(puzzle, uci, Texts.upper(Texts.move(from, uci)) + (second == null && puzzle.mate == 2 ? " reicht nicht für ein Matt in zwei Zügen."
                 : " ist kein Matt.") + " Versuch es noch mal.");
         }
     }
