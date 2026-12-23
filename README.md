@@ -124,13 +124,16 @@ neue Versionen selbst. Danach Chess.com neu patchen. Ohne Quelle geht auch die
 
 ### So geht's
 
-1. Öffne **More → Sigma Patches**. Ganz oben steht dein Coach. Deinen Chess.com-Namen holt er sich aus der App; findet
+1. Öffne **More → Sigma Patches**. Beim ersten Mal führt dich die Einrichtung durch Name, Partien, Stimme, Nacht-Analyse
+   und Aussehen; jeden Schritt kannst du überspringen. Danach steht oben dein Coach. Deinen Chess.com-Namen holt er sich aus der App; findet
    er ihn nicht, fragt er einmal danach.
 2. Er lädt deine letzten Partien von Chess.com (die öffentliche Schnittstelle, gesendet wird nur dein Name) und
    analysiert die neuen mit Stockfish auf dem Handy oder deinem Computer. Jede Partie wird auf dem Handy gespeichert.
    Partien aus dem Game Review zählen auch.
-3. Der Bericht zeigt oben, was heute dran ist, und darunter drei Tabs: **Üben**, **Auswertung** und **Partien**. Er kennt deine häufigsten Fehler, den Trend, deine Eröffnungen und ob du dich in Zeitnot, bei sofort
-   gespielten oder bei ruhigen Zügen vertust.
+3. Der Bericht zeigt oben, was heute dran ist, und darunter drei Tabs: **Üben**, **Auswertung** und **Partien**. Er
+   kennt deine häufigsten Fehler, den Trend, deine Eröffnungen und ob du dich in Zeitnot, bei sofort gespielten oder bei ruhigen Zügen vertust.
+4. Klappt etwas nicht? Der **Selbsttest** unter **Hilfe** prüft jeden Teil auf deinem Handy und macht daraus einen Text zum
+   Verschicken, ohne deinen Namen und deine Partien.
 
 **Nur wiederholte Fehler:** Unter **Welche Partien** stellst du für jede Zeitkontrolle ein, ob einmalige Ausrutscher
 wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in mindestens 3 deiner letzten 30 Partien
@@ -142,6 +145,7 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
   dahinter: König in der Mitte, Rochade verpasst oder verspielt, Dame zu früh draußen, Bauernschutz geöffnet, eigene
   Figuren blockiert, Springer am Rand, König im Endspiel nicht benutzt und mehr. Danach sagt er, was der Gegner jetzt
   spielt und was der bessere Zug bringt.
+- Ob ein Tausch, eine Gabel oder eine Fesselung wirklich etwas kostet, rechnet er an der Zugfolge von Stockfish nach.
 - Zuerst steht nur ein kurzer Satz da, **Mehr dazu** zeigt den Rest.
 - Die Gründe sind feste Regeln im Code, kein Sprachmodell. Passt keine Regel, sagt er das, statt etwas zu erfinden.
 - In der Partieanalyse steht die Erklärung in Chess.coms eigener Sprechblase, ausführlich hinter **Erklären**. Der Knopf
@@ -157,20 +161,25 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 - Die Kachel **Meine Fehler-Puzzles** im Tab **Taktikaufgaben** öffnet ein Raster mit kleinen Brettern, sortiert nach
   „heute wieder dran“ und „neu“ und filterbar nach Fehlerart.
 - Du spielst sie auf dem Brett des Coaches, dort zählt jeder gleich gute Zug, oder auf Chess.coms eigenem Brett.
+- Tipps kommen in drei Stufen: die Idee, die Figur, das Feld. Mit der Idee allein zählt das Puzzle noch als gelöst.
+- Die Auswahl richtet sich danach, was dich am meisten kostet, und nach deinem Niveau (leicht, mittel, schwer).
+- **Merken** hebt eine Stellung mit einer Notiz auf, **Teilen** gibt sie als FEN oder PGN weiter.
 - Falsch gelöste kommen nach 1, 3 und 7 Tagen wieder. Dein Lichess-Rating ändert sich nicht.
 
 ### Nach der Partie
 
 - **Fazit:** Hast du eine Partie beendet und verlassen, analysiert der Coach sie kurz und bietet dir unten in der App dein
   Fazit an: was gut war, dein teuerster Fehler und was du mitnimmst. Mit einem Tipp übst du genau diese Stellung.
-  Abschaltbar unter **In der App**. Für ältere Partien steht es unter **Deine Partien**.
+  Abschaltbar unter **In der App**. Für ältere Partien steht es unter **Deine Partien**, mit Suche, Filtern und Notizen.
 - **Rate den Zug:** An bis zu 5 wichtigen Stellen deiner Partie suchst du selbst den besten Zug, mit einem Versuch.
 - **Abzeichen:** Acht Ziele in Bronze, Silber und Gold, zum Beispiel 5 Partien in Folge ohne eingestellte Dame.
 
 ### Tagesplan und Trainer
 
-- **Tagesplan:** etwa 10 Minuten mit fälligen Wiederholungen, neuen Fehlern, Drohungen und einer Partie. Mit Serie und auf
-  Wunsch einer täglichen Erinnerung.
+- **Lernplan:** sieben Stufen von „Nichts mehr einstellen“ bis „Sicheres Endspiel“. Weiter kommst du nur mit deinen echten
+  Partien, zum Beispiel wenn du in 7 von 10 höchstens eine Figur eingestellt hast. Eine bestimmte Wertung verspricht er nicht.
+- **Tagesplan:** etwa 10 Minuten mit fälligen Wiederholungen, neuen Fehlern, Drohungen und einer Partie. Mit Serie, in der
+  ab und zu ein Tag fehlen darf, und auf Wunsch einer täglichen Erinnerung.
 - **Matt-Training:** Matts in einem und zwei Zügen, die du in deinen eigenen Partien verpasst hast.
 - **Ist alles gedeckt?** Du tippst in Stellungen aus deinen Partien alle Figuren an, die ungedeckt sind.
 - **Einfache Endspiele:** Matt mit zwei Türmen, Dame oder Turm und Bauernendspiele, gegen Stockfish mit voller Stärke.
@@ -195,9 +204,16 @@ analysiert, gilt der Wert von Chess.com. Im Spielverlauf der Startseite trägt d
 keinen hat. Das hängt am Aufbau der App-Version; passt er nicht, bleibt die Liste, wie sie war.
 **Genauigkeit fehlt? Diagnose kopieren** in den Coach-Einstellungen sammelt dann, was für die Reparatur fehlt.
 
+### Stockfish auf dem Handy
+
+Auf jedem schnellen Kern läuft ein eigenes Stockfish, jedes an einer anderen Stellung. Bei fester Tiefe ist das schneller
+als eines mit vielen Threads. Am Tag bleibt ein Kern für die App frei. Der **Stockfish-Test** unter **Engine und Tiefe** misst
+in etwa zehn Sekunden, wie viele auf deinem Handy am besten laufen; **Auto** richtet sich danach. Stockfish rechnet nur auf
+dem Prozessor, nicht auf der GPU.
+
 ### Nacht-Analyse
 
-Für alle Partien auf einmal, ohne Limit: tiefer als sonst, mit allen Kernen des Handys. Sie nimmt zuerst neue Partien und
+Für alle Partien auf einmal, ohne Limit: tiefer als sonst, mit allen schnellen Kernen des Handys. Sie nimmt zuerst neue Partien und
 rechnet dann ältere gründlicher nach. Was in einer Nacht nicht fertig wird, kommt in der nächsten dran.
 
 - **Temperatur:** Vor jeder Stellung schaut sie auf die Akku-Temperatur und Androids eigene Hitzewarnung. Kurz vor deiner
@@ -320,7 +336,8 @@ updates. The chess.com 4.10.27 support follows
 [hyzor's port](https://github.com/hyzor/hyzor-morphe-patches) (GPL-3.0) of the same patches. The crash screen
 is [PrathxmOp's crash handler](https://github.com/PrathxmOp/Prathxm-Patches) (GPL-3.0), renamed so Morphe sees
 it as the same patch when both bundles are added. The pieces on the coach's board are the cburnett set by Colin M.L.
-Burnett (GPLv2+), taken from [chessground](https://github.com/lichess-org/chessground). Discord Rich Presence follows the OAuth2 and gateway recipe of
+Burnett (GPLv2+), taken from [chessground](https://github.com/lichess-org/chessground). The icons in
+the settings and the coach are [Material Symbols](https://github.com/google/material-design-icons) (Apache-2.0). Discord Rich Presence follows the OAuth2 and gateway recipe of
 [ArchiveTune](https://github.com/rukamori/ArchiveTune) (GPL-3.0), rewritten for this extension. If you want the
 patches for other apps too, use Noam's own source.
 

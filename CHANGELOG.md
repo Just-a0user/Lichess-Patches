@@ -1,3 +1,29 @@
+# [1.26.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.25.0...v1.26.0) (2026-12-23)
+
+### Features
+
+* **Settings:** a new setup in steps (name, games, reviewer, voice with a sample, night, look), search, icons, reset per page, German everywhere, light theme
+* **Game Review:** "always do it like this" keeps one reviewer
+* **Pattern Memory Coach:** a learning plan in seven stages, measured on your real games
+* **Pattern Memory Coach:** a self-test that checks every part on the phone and makes a text to send
+* **Pattern Memory Coach:** explanations follow what the engine's line really wins or loses; tips in three steps
+* **Pattern Memory Coach:** puzzles picked by cost and level, the day's puzzles in one go, marks and notes, search and filters for games, copy and share as FEN or PGN, statistics per kind of mistake, a short buzz for answers
+* **Stockfish:** the coach runs several engines side by side, one on each fast core; "Stockfish-Test" finds the best number for the phone
+* **Coach voice:** tap again to stop; music gets quieter meanwhile
+
+### Bug Fixes
+
+* **Stockfish:** an engine that hangs or dies no longer stops the analysis or leaves half results
+* **Night analysis:** heat, charger and live games pause every engine
+* **Coach voice:** the last words are no longer cut off, two voices no longer talk at once, silent during live games
+* **Pattern Memory Coach:** even trades are no longer called losses, pinned pieces count, no false forks and pins; "Warum?" no longer restarts a running analysis
+* **Accuracy:** the Home screen is no longer rebuilt over open dialogs or while typing
+* **Lichess:** a review survives a short loss of connection, the login survives turning the phone
+* **Lichess Puzzles:** "all done" no longer comes too early
+* **Discord:** an outage no longer signs you out
+* **Crash handler:** a second crash no longer loops; reports hide names, links and tokens
+* **Arcade animations:** a capture on a1 gets its marker
+
 # [1.25.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.24.0...v1.25.0) (2026-12-23)
 
 ### Features

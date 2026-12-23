@@ -1057,7 +1057,7 @@ abstract class SettingsPages extends SettingsViews {
             }));
         if (!CoachSettings.nightOn() && !Overnight.isRunning()) return;
         add(use, actionRow("play", Overnight.isRunning() ? "Nacht-Analyse läuft" : "Jetzt starten",
-            Overnight.isRunning() ? "Antippen für den Fortschritt" : "Alle Kerne, auch im Hintergrund. Am besten am Ladekabel.",
+            Overnight.isRunning() ? "Antippen für den Fortschritt" : "Alle schnellen Kerne, auch im Hintergrund. Am besten am Ladekabel.",
             () -> Overnight.open(activity())));
 
         list.addView(header("Was sie macht"));
