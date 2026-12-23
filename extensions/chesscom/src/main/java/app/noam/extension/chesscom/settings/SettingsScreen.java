@@ -57,6 +57,7 @@ import app.noam.extension.chesscom.gamereview.GameReview;
 import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.patternmemory.Backup;
 import app.noam.extension.chesscom.patternmemory.CoachSettings;
+import app.noam.extension.chesscom.patternmemory.CoachVoice;
 import app.noam.extension.chesscom.patternmemory.DayReminder;
 import app.noam.extension.chesscom.patternmemory.CoachStore;
 import app.noam.extension.chesscom.patternmemory.Overnight;
