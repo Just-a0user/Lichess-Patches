@@ -39,7 +39,8 @@ Stand: 24.12.2026 · Version 1.27.0 auf `main`.
 - Offen: grauer Screen "Verification" auf dem Honor Magic 7 Lite, noch ohne Diagnose-Bericht (Nutzer kommt gerade nicht an die Logs). Keine Verifizierung umgehen.
 
 ## Offen
-1. **Auf dem Handy testen (Nutzer):** zuerst den Selbsttest (Einstellungen → Hilfe) und den Stockfish-Test (Engine und Tiefe) laufen lassen und das Ergebnis schicken lassen. Dann vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Vorlesen nach dem Fix in 1.24.0, Fazit-Leiste nach einer Partie, Coach-Text in der Sprechblase, Genauigkeit nach manueller Analyse.
+1. **1.27.0 auf dem Handy testen (Nutzer):** Zeigen die Coach-Seiten das echte Brett (sonst Selbsttest-Ergebnis schicken lassen), laufen die Züge passend zur Stimme, geht "Wechseln"?
+1. **Älteres, noch ungeprüft:** zuerst den Selbsttest (Einstellungen → Hilfe) und den Stockfish-Test (Engine und Tiefe) laufen lassen und das Ergebnis schicken lassen. Dann vor allem Name aus der App, "Warum?" in der Leiste der Partieanalyse, Genauigkeit im Spielverlauf der Startseite, Nacht-Analyse im Hintergrund, Vorlesen nach dem Fix in 1.24.0, Fazit-Leiste nach einer Partie, Coach-Text in der Sprechblase, Genauigkeit nach manueller Analyse.
 2. **Genauigkeit im Spielverlauf:** blind gebaut. In 1.18.0 und 1.19.0 ohne Wirkung auf dem Gerät. Ab 1.19.0 füllt `hookAccuracyModels` die Datenklassen der App; im Patch-Log steht "the accuracy goes into …", im App-Protokoll "Accuracy model: …". Zeigt die Liste nichts, im App-Protokoll nach "Game history entry:" suchen; dort stehen die echten Feldnamen für `Accuracies.fill`.
 3. **Coach-Eintrag im "Anschauen"-Tab:** blockiert ohne den Chess.com-APK-Code. Nur angehen, wenn der Nutzer die APK schickt.
 

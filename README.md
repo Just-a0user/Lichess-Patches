@@ -151,6 +151,10 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 - In der Partieanalyse steht die Erklärung in Chess.coms eigener Sprechblase, ausführlich hinter **Erklären**. Der Knopf
   **Warum?** unten in der Leiste liest sie vor. Hat Chess.com die Partie analysiert, startet er dort eine Analyse mit
   Stockfish. Das Handy muss auf Deutsch gestellt sein.
+- Beim Erklären spielt das Brett die Züge mit, über die der Coach gerade spricht: deinen Zug, die Antwort des Gegners und
+  den besseren Zug. In der Partieanalyse geschieht das auf dem Brett, das dort offen ist.
+- Wer eine Partie analysiert, fragt die App vor jeder Analyse. Stockfish und Chess.com sind immer dabei, dein Favorit
+  steht oben. **Wechseln** unten in der Leiste ändert es in einer offenen Analyse.
 - Mit dem Patch **Coach voice** sprechen eigene Offline-Stimmen: fünf Frauen und fünf Männer, wählbar unter
   **Puzzles und Stimme**. Ohne ihn spricht die deutsche Sprachausgabe des Handys. Die Stimmen sind
   [Supertonic 3](https://github.com/supertone-inc/supertonic) von Supertone (Modell unter OpenRAIL-M), abgespielt mit
@@ -160,7 +164,8 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 
 - Die Kachel **Meine Fehler-Puzzles** im Tab **Taktikaufgaben** öffnet ein Raster mit kleinen Brettern, sortiert nach
   „heute wieder dran“ und „neu“ und filterbar nach Fehlerart.
-- Du spielst sie auf dem Brett des Coaches, dort zählt jeder gleich gute Zug, oder auf Chess.coms eigenem Brett.
+- Du spielst sie auf den Seiten des Coaches, dort zählt jeder gleich gute Zug, oder auf Chess.coms Puzzle-Seite. Der Coach
+  nutzt das Brett von Chess.com; lässt es sich nicht laden, nimmt er sein eigenes.
 - Tipps kommen in drei Stufen: die Idee, die Figur, das Feld. Mit der Idee allein zählt das Puzzle noch als gelöst.
 - Die Auswahl richtet sich danach, was dich am meisten kostet, und nach deinem Niveau (leicht, mittel, schwer).
 - **Merken** hebt eine Stellung mit einer Notiz auf, **Teilen** gibt sie als FEN oder PGN weiter.
