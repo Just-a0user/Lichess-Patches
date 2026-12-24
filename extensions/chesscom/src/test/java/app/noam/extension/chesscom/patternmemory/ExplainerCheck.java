@@ -11,7 +11,7 @@ public final class ExplainerCheck {
 
     /** The position before the opponent's move, that move, the engine's line after it, the move's number, the move, White's
         score before and after, the verdict, the line after the move; then the text for you and the one about an opponent. */
-    private static final String[][] GAMES = {
+    static final String[][] GAMES = {
         {"6k1/3R4/3p1p2/3P4/1K5B/6NP/6P1/8 b - - 10 54|g8h8|g3f5 h8g8 f5h6 g8f8 h4f6 f8e8 "
             + "d7d8|108|d7d6|95.0|45.19|inaccuracy|h8g8 d6f6 g8h7 g3f5 h7h8 d5d6 h8g8 f5e3",
          "Hier gab es ein erzwungenes Matt, Turm schlägt d6 lässt es aus. Besser war Springer f5.",
@@ -549,28 +549,34 @@ public final class ExplainerCheck {
 
     public static void main(String[] args) {
         for (String[] game : GAMES) {
-            String[] f = game[0].split("\\|", -1);
-            CoachPly before = new CoachPly(), ply = new CoachPly();
-            before.fenBefore = f[0];
-            before.uci = f[1];
-            before.lineAfter.addAll(Arrays.asList(f[2].split(" ")));
-            before.index = Integer.parseInt(f[3]) - 1;
-            ply.fenBefore = Repertoire.after(f[0], f[1]);
-            ply.white = ply.fenBefore.contains(" w ");
-            before.white = !ply.white;
-            ply.index = before.index + 1;
-            ply.uci = f[4];
-            ply.bestMove = before.lineAfter.get(0);
-            ply.scoreBefore = Float.parseFloat(f[5]);
-            ply.scoreAfter = Float.parseFloat(f[6]);
-            ply.judgment = f[7];
-            if (!f[8].isEmpty()) ply.lineAfter.addAll(Arrays.asList(f[8].split(" ")));
-            ply.before = before;
+            CoachPly ply = ply(game);
             check(ply.fenBefore + " " + ply.uci, game[1], Explainer.comment(ply, true));
             check(ply.fenBefore + " " + ply.uci + " of the opponent", game[2], Explainer.comment(ply, false));
         }
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
+    }
+
+    /** One of the games' moves, with the one before it. */
+    static CoachPly ply(String[] game) {
+        String[] f = game[0].split("\\|", -1);
+        CoachPly before = new CoachPly(), ply = new CoachPly();
+        before.fenBefore = f[0];
+        before.uci = f[1];
+        before.lineAfter.addAll(Arrays.asList(f[2].split(" ")));
+        before.index = Integer.parseInt(f[3]) - 1;
+        ply.fenBefore = Repertoire.after(f[0], f[1]);
+        ply.white = ply.fenBefore.contains(" w ");
+        before.white = !ply.white;
+        ply.index = before.index + 1;
+        ply.uci = f[4];
+        ply.bestMove = before.lineAfter.get(0);
+        ply.scoreBefore = Float.parseFloat(f[5]);
+        ply.scoreAfter = Float.parseFloat(f[6]);
+        ply.judgment = f[7];
+        if (!f[8].isEmpty()) ply.lineAfter.addAll(Arrays.asList(f[8].split(" ")));
+        ply.before = before;
+        return ply;
     }
 
     private static void check(String name, String expected, String text) {

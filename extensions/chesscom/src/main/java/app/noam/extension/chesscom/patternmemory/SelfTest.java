@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.board.AppBoard;
 import app.noam.extension.chesscom.gamereview.CoachBridge;
 import app.noam.extension.chesscom.gamereview.GameReview;
 import app.noam.extension.chesscom.stockfish.Engine;
@@ -48,7 +49,7 @@ final class SelfTest {
         }
     }
 
-    static final String VOICE = "Stimme", NOTIFICATIONS = "Benachrichtigungen";
+    static final String VOICE = "Stimme", MOVES = "Züge in der Partieanalyse", BOARD = "Chess.com-Brett im Coach", NOTIFICATIONS = "Benachrichtigungen";
     /** A quiet middlegame; the engine only has to answer. */
     private static final String POSITION = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
     private static final int DEPTH = 12;
@@ -67,6 +68,9 @@ final class SelfTest {
         tries.add(new Try("Erklärung in der Sprechblase", SelfTest::bubble));
         tries.add(new Try("Knopf \"Warum?\"", (title, c) -> seen(title, c, Proof.WHY, Features.arrowsReviewsPatched()
             && CoachSettings.reviewButton(), "Öffne eine Partieanalyse. Der Knopf ist unten in der Leiste.")));
+        tries.add(new Try(MOVES, (title, c) -> seen(title, c, Proof.WALK, Features.gameReviewPatched() && CoachSettings.reviewButton(),
+            "Analysiere eine Partie mit Stockfish, geh zu einem Fehler und tipp auf \"Warum?\".")));
+        tries.add(new Try(BOARD, SelfTest::board));
         tries.add(new Try("Genauigkeit im Spielverlauf", (title, c) -> seen(title, c, Proof.HISTORY,
             CoachSettings.historyAccuracy(), "Analysiere eine Partie und geh zurück zur Startseite.")));
         tries.add(new Try("Fazit nach der Partie", (title, c) -> seen(title, c, Proof.RECAP, CoachSettings.afterGame(),
@@ -174,6 +178,14 @@ final class SelfTest {
         return seen(title, context, Proof.BUBBLE, true, "Analysiere eine Partie mit \"Local Stockfish\".");
     }
 
+    private static Item board(String title, Context context) {
+        if (!AppBoard.wanted()) return new Item(title, State.OFF, "Ausgeschaltet. Der Coach nimmt sein eigenes Brett.");
+        if (AppBoard.working()) return new Item(title, State.GOOD, "Der Coach benutzt das Brett von Chess.com.");
+        if (AppBoard.failed()) return new Item(title, State.BAD, "Klappt auf diesem Handy noch nicht, der Coach nimmt sein eigenes. "
+            + "Kopier das Ergebnis, darin steht der Grund.");
+        return seen(title, context, Proof.BOARD, true, "Öffne im Coach ein Puzzle oder eine Erklärung.");
+    }
+
     private static Item seen(String title, Context context, String what, boolean on, String how) {
         if (!on) return new Item(title, State.OFF, "Ausgeschaltet.");
         long at = Proof.when(context, what);
@@ -208,6 +220,12 @@ final class SelfTest {
         return open == 0 ? "Alles läuft" : open == 1 ? "Kein Fehler, 1 Punkt ist noch offen" : "Kein Fehler, " + open + " Punkte sind noch offen";
     }
 
+    private static int count(List<Item> items, State state, String title) {
+        int count = 0;
+        for (Item item : items) if (item.state == state && item.title.equals(title)) count++;
+        return count;
+    }
+
     private static int count(List<Item> items, State state) {
         int count = 0;
         for (Item item : items) if (item.state == state) count++;
@@ -225,6 +243,7 @@ final class SelfTest {
             // The rest still helps.
         }
         for (Item item : items) out.append('[').append(item.state.sign).append("] ").append(item.title).append(": ").append(item.detail).append('\n');
+        if (AppBoard.failed() || count(items, State.OPEN, MOVES) > 0) out.append('\n').append(AppBoard.report());
         return out.toString();
     }
 }

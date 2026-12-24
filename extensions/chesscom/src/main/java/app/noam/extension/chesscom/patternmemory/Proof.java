@@ -14,7 +14,8 @@ import app.noam.extension.chesscom.Features;
  * Kept until the app is installed anew; only what and when, never whose.
  */
 public final class Proof {
-    public static final String NAME = "name", BUBBLE = "bubble", WHY = "why", HISTORY = "history", RECAP = "recap", POST = "post";
+    public static final String NAME = "name", BUBBLE = "bubble", WHY = "why", HISTORY = "history", RECAP = "recap", POST = "post", BOARD = "board",
+        WALK = "walk";
 
     /** Already written since the app started: the hooks run often. */
     private static final Set<String> WRITTEN = ConcurrentHashMap.newKeySet();

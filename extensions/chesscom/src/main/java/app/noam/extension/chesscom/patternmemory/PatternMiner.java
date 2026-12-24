@@ -273,6 +273,8 @@ public final class PatternMiner {
         puzzle.loss = ply.loss();
         puzzle.hardness = Choice.hardness(Strategy.idea(ply.fenBefore, ply.bestMove, Motifs.owed(ply.before, ply.fenBefore, ply.bestMove)));
         puzzle.explanation = Explainer.explain(ply, why);
+        puzzle.source = ply;
+        puzzle.game = game;
         puzzle.gameLink = game.link;
         puzzle.gameDate = game.date;
         puzzle.opponent = ply.white ? game.black : game.white;

@@ -30,6 +30,17 @@ public final class CoachVoice {
     private static String pending;
     /** Counts the texts and the stops, so that a late failure of a stopped text does not start speaking. */
     private static volatile int turn;
+    /** Hears which part of a text is being said, on the main thread. */
+    interface Following {
+        /** One of {@link CoachSpeech#sentences} starts. */
+        void sentence(int index);
+
+        /** The text is over; not {@code said} when it was stopped or could not be spoken. */
+        void over(boolean said);
+    }
+
+    private static volatile Following following;
+
     /** What is being read out, and the screen that asked for it. */
     private static volatile String reading;
     private static WeakReference<Activity> owner = new WeakReference<>(null);
@@ -52,11 +63,20 @@ public final class CoachVoice {
      * again, while it still reads, stops it.
      */
     public static void read(Context context, String text) {
-        if (text != null && text.equals(reading) && speaking()) stop();
-        else readNow(context, text);
+        read(context, text, null);
     }
 
-    private static void readNow(Context context, String text) {
+    static void read(Context context, String text, Following follower) {
+        if (reads(text)) stop();
+        else readNow(context, text, follower);
+    }
+
+    /** Whether it is this text that is being read out. */
+    static boolean reads(String text) {
+        return text != null && text.equals(reading);
+    }
+
+    private static void readNow(Context context, String text, Following follower) {
         if (context == null) return;
         if (GameReview.isLiveMatch(Utils.resumedActivity())) {
             Utils.toast("Während einer Partie bleibt der Coach still.");
@@ -71,14 +91,19 @@ public final class CoachVoice {
         } else if (CoachSettings.voiceEngine() == 0 && !OwnVoice.loaded() && OwnVoice.usable(context)) {
             Utils.toast("Die Stimme wird geladen …");
         }
-        say(context, text);
+        say(context, text, follower);
     }
 
     public static void say(Context context, String text) {
+        say(context, text, null);
+    }
+
+    static void say(Context context, String text, Following follower) {
         if (context == null || text == null || text.trim().isEmpty()) return;
         // The coach is silent during a game, whatever it was about to say.
         if (GameReview.isLiveMatch(Utils.resumedActivity())) return;
         int mine = ++turn;
+        follow(follower);
         reading = text;
         owner = new WeakReference<>(activity(context));
         Diagnostics.note("Stimme: " + text.length() + " Zeichen, gewählt " + (CoachSettings.voiceEngine() == 0 ? "Coach" : "Handy")
@@ -95,8 +120,13 @@ public final class CoachVoice {
                     MAIN.post(() -> {
                         if (mine != turn) return;
                         Utils.toast("Die Coach-Stimme startet nicht, jetzt spricht dein Handy. Grund: " + OwnVoice.problem());
-                        speak(app, rest);
+                        speak(app, rest, CoachSpeech.sentences(text).size() - CoachSpeech.sentences(rest).size());
                     });
+                }
+
+                @Override
+                public void onSentence(int index, long delay) {
+                    MAIN.postDelayed(() -> at(mine, index), delay);
                 }
 
                 @Override
@@ -110,8 +140,20 @@ public final class CoachVoice {
         MAIN.post(() -> {
             if (mine != turn) return;
             quieten(app);
-            speak(app, text);
+            speak(app, text, 0);
         });
+    }
+
+    /** From now on this one hears what is said; the one before hears that its text is over. */
+    private static void follow(Following next) {
+        Following last = following;
+        following = next;
+        if (last != null) MAIN.post(() -> last.over(false));
+    }
+
+    private static void at(int which, int sentence) {
+        Following now = following;
+        if (which == turn && now != null) now.sentence(sentence);
     }
 
     private static Activity activity(Context context) {
@@ -135,11 +177,17 @@ public final class CoachVoice {
         audio.requestAudioFocus(FOCUS, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
     }
 
+    private static boolean failed;
+
     /** A text is over, by itself or stopped: the music is back to what it was. */
     @SuppressWarnings("deprecation")
     private static void ended(int which) {
         if (which != turn) return;
         reading = null;
+        Following last = following;
+        following = null;
+        if (last != null) last.over(!failed);
+        failed = false;
         Context app = Utils.context();
         AudioManager audio = app == null ? null : (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
         if (audio != null) audio.abandonAudioFocus(FOCUS);
@@ -174,7 +222,7 @@ public final class CoachVoice {
 
     /** A sentence to hear the chosen voice with. */
     public static void sample(Context context) {
-        readNow(context, "Hallo, ich bin dein Coach. Besser war Springer f3. Der Zug bringt den Springer ins Spiel.");
+        readNow(context, "Hallo, ich bin dein Coach. Besser war Springer f3. Der Zug bringt den Springer ins Spiel.", null);
     }
 
     /** Why the coach's own voice does not speak; null when nothing is wrong. */
@@ -184,6 +232,7 @@ public final class CoachVoice {
 
     public static void stop() {
         int mine = ++turn;
+        follow(null);
         reading = null;
         OwnVoice.stop();
         MAIN.post(() -> {
@@ -198,22 +247,37 @@ public final class CoachVoice {
         if (engine != null) engine.stop();
     }
 
-    private static void speak(Context app, String text) {
+    /** Sentence by sentence, so that it is known which one is heard; {@code first} is the number of the first one. */
+    private static boolean queue(String text, int first) {
+        java.util.List<String> sentences = CoachSpeech.sentences(text);
+        for (int i = 0; i < sentences.size(); i++) {
+            String id = turn + ":" + (first + i) + (i + 1 == sentences.size() ? ":end" : "");
+            if (engine.speak(sentences.get(i), i == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, id)
+                != TextToSpeech.SUCCESS) return false;
+        }
+        return true;
+    }
+
+    private static int pendingFirst;
+
+    private static void speak(Context app, String text, int first) {
         try {
             if (engine == null) {
                 start(app);
                 pending = text;
+                pendingFirst = first;
                 return;
             }
             if (!ready) {
                 pending = text;
+                pendingFirst = first;
                 return;
             }
             engine.setSpeechRate(CoachSettings.voiceSpeed());
-            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, String.valueOf(turn)) != TextToSpeech.SUCCESS) {
+            if (!queue(text, first)) {
                 // Its service was ended by Android; a new one takes the text.
                 shutdown();
-                speak(app, text);
+                speak(app, text, first);
             }
         } catch (RuntimeException e) {
             Utils.logError("The coach voice failed", e);
@@ -252,8 +316,13 @@ public final class CoachVoice {
             return;
         }
         engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override public void onStart(String id) {}
-            @Override public void onDone(String id) { MAIN.post(() -> ended(Integer.parseInt(id))); }
+            @Override public void onStart(String id) {
+                String[] parts = id.split(":");
+                MAIN.post(() -> at(Integer.parseInt(parts[0]), Integer.parseInt(parts[1])));
+            }
+            @Override public void onDone(String id) {
+                if (id.endsWith(":end")) MAIN.post(() -> ended(Integer.parseInt(id.substring(0, id.indexOf(':')))));
+            }
             @Override public void onError(String id) { onDone(id); }
         });
         ready = true;
@@ -261,7 +330,7 @@ public final class CoachVoice {
         pending = null;
         if (text != null) {
             engine.setSpeechRate(CoachSettings.voiceSpeed());
-            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, String.valueOf(turn)) != TextToSpeech.SUCCESS) ended(turn);
+            if (!queue(text, pendingFirst)) ended(turn);
         }
     }
 
@@ -276,6 +345,7 @@ public final class CoachVoice {
     private static void problem(String message) {
         Utils.log("Coach voice: " + message);
         Diagnostics.note("Stimme: " + message);
+        failed = true;
         ended(turn);
         if (warned) return;
         warned = true;

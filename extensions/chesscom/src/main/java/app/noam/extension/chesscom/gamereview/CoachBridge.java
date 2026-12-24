@@ -70,6 +70,11 @@ public final class CoachBridge {
         return game == null ? null : app.noam.extension.chesscom.patternmemory.GameFetcher.Raw.of(game[0], game[1]);
     }
 
+    static String requestedPgn() {
+        String[] game = requested;
+        return game == null ? null : game[0];
+    }
+
     /** The review on screen, when it was made on this phone or the computer. */
     private static volatile ReviewData open;
 

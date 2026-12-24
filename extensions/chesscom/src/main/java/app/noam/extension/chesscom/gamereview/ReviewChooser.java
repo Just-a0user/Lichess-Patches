@@ -1,8 +1,8 @@
 package app.noam.extension.chesscom.gamereview;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
-import android.widget.CheckBox;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -14,19 +14,22 @@ import java.util.List;
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.patternmemory.CoachDialog;
+import app.noam.extension.chesscom.patternmemory.ReviewCoach;
 import app.noam.extension.chesscom.settings.MorpheSettingsActivity;
 import app.noam.extension.chesscom.stockfish.BridgeSettings;
+import kotlin.jvm.functions.Function0;
 
 /**
  * Game Review asks who reviews the game: chess.com's servers, Stockfish on the phone, Stockfish on
  * the user's own computer (over the local network, sf-bridge), or Lichess's servers (every one of ours
  * marks moves the Lichess way). The app's navigation call is held back while the chooser is open
- * and replayed once a reviewer is picked. Someone who always wants the same one is not asked.
+ * and replayed once a reviewer is picked. It asks each time, so that every reviewer can always be had; the
+ * favourite is only on top. In an open review the same question changes the reviewer.
  */
 public final class ReviewChooser {
     /** One of the reviewers on offer. */
     public static final class Option {
-        /** The name to keep it by; an empty one asks each time. */
+        /** The name to keep it by. */
         public final String id;
         public final String icon, title, detail;
         public final boolean recommended;
@@ -40,8 +43,8 @@ public final class ReviewChooser {
         }
     }
 
-    /** The reviewer that takes every game, picked once instead of each time. */
-    private static final String ALWAYS = "review_always";
+    /** The favourite. Until 1.26 it took every game without a question, hence the name. */
+    private static final String FAVOURITE = "review_always";
 
     /**
      * The reviewers on offer: Local Stockfish only when the app was patched with Stockfish analysis
@@ -73,17 +76,17 @@ public final class ReviewChooser {
         return options;
     }
 
-    /** The reviewer that takes every game, or an empty text to ask each time; one no longer on offer asks too. */
-    public static String always() {
+    /** The reviewer on top of the question, or an empty text; one no longer on offer does not count. */
+    public static String favourite() {
         SharedPreferences preferences = Features.preferences();
-        String id = preferences == null ? null : preferences.getString(ALWAYS, "");
+        String id = preferences == null ? null : preferences.getString(FAVOURITE, "");
         if (id != null) for (Option option : options()) if (option.id.equals(id)) return id;
         return "";
     }
 
-    public static void setAlways(String id) {
+    public static void setFavourite(String id) {
         SharedPreferences preferences = Features.preferences();
-        if (preferences != null) preferences.edit().putString(ALWAYS, id == null ? "" : id).apply();
+        if (preferences != null) preferences.edit().putString(FAVOURITE, id == null ? "" : id).apply();
     }
 
     private static String t(String english, String german) {
@@ -113,46 +116,88 @@ public final class ReviewChooser {
         Method method = callerMethod(caller, first, second, third);
         if (activity == null || method == null) return false;
 
-        String always = always();
-        if (!always.isEmpty()) {
-            GameReview.Mode mode = GameReview.Mode.valueOf(always);
-            boolean board = mode == GameReview.Mode.LICHESS && !GameReview.LICHESS_SERVERS.equals(GameReview.lichessMethod());
-            if (!board && (mode != GameReview.Mode.LAPTOP || BridgeSettings.configured())) {
-                // Nothing to ask, so the app's own call goes on as it came.
-                GameReview.setMode(mode);
-                chosenAt = System.currentTimeMillis();
-                return false;
-            }
-        }
         CoachDialog open = asking.get();
         if (open != null && open.isShowing()) return true;
-        if (!always.isEmpty()) {
-            pick(activity, GameReview.Mode.valueOf(always), method, first, second, third);
-            return true;
-        }
-        CoachDialog dialog = CoachDialog.of(activity, t("Who reviews this game?", "Wer analysiert die Partie?"));
+        CoachDialog dialog = question(activity, t("Who reviews this game?", "Wer analysiert die Partie?"), null, () -> {
+            chosenAt = System.currentTimeMillis();
+            replay(method, first, second, third);
+        }, pgn(isReview(second) ? second : third));
         if (dialog == null) return false;
-        CheckBox[] keep = new CheckBox[1];
-        for (Option option : options()) {
-            dialog.choice(option.icon, option.title, option.detail,
-                option.recommended ? t("Recommended", "Empfohlen") : null, () -> {
-                    if (keep[0].isChecked()) setAlways(option.id);
-                    pick(activity, GameReview.Mode.valueOf(option.id), method, first, second, third);
-                });
-        }
-        keep[0] = dialog.check(t("Always do it this way", "Immer so machen"));
         asking = new WeakReference<>(dialog.open());
         return true;
     }
 
-    private static void pick(Activity activity, GameReview.Mode mode, Method method, Object first, Object second, Object third) {
+    /** All reviewers, your favourite on top. {@code now} is the one at work already, or null. */
+    private static CoachDialog question(Activity activity, String title, GameReview.Mode now, Runnable review, String pgn) {
+        CoachDialog dialog = CoachDialog.of(activity, title);
+        if (dialog == null) return null;
+        String favourite = favourite();
+        List<Option> options = options();
+        for (int i = 1; i < options.size(); i++) if (options.get(i).id.equals(favourite)) options.add(0, options.remove(i));
+        for (Option option : options) {
+            GameReview.Mode mode = GameReview.Mode.valueOf(option.id);
+            String badge = mode == now ? t("Now", "Jetzt") : option.id.equals(favourite) ? t("Your favourite", "Dein Favorit")
+                : option.recommended && favourite.isEmpty() ? t("Recommended", "Empfohlen") : null;
+            dialog.choice(option.icon, option.title, option.detail, badge, () -> pick(activity, mode, review, pgn));
+        }
+        return dialog;
+    }
+
+    // Changing the reviewer of the game that is open.
+
+    /** Whether the open screen is a review whose reviewer can be changed. */
+    public static boolean canChange() {
+        return GameReview.enabled() && ReviewCoach.reviewOnTop();
+    }
+
+    public static String changeLabel() {
+        return t("Reviewer", "Wechseln");
+    }
+
+    public static int changeIcon() {
+        for (String name : new String[]{"glyph_arrow_spin_redo", "glyph_arrow_spin_reset", "glyph_board_analysis"}) {
+            int id = Utils.resourceId(name, "drawable");
+            if (id != 0) return id;
+        }
+        return android.R.drawable.ic_menu_rotate;
+    }
+
+    public static final Function0<Object> CHANGE = () -> {
+        try {
+            change();
+        } catch (Throwable t) {
+            Utils.logError("The reviewer could not be changed", t);
+        }
+        return null;
+    };
+
+    private static void change() {
+        Activity activity = Utils.topActivity();
+        CoachDialog open = asking.get();
+        if (activity == null || !canChange() || open != null && open.isShowing()) return;
+        CoachDialog dialog = question(activity, t("Who should review this game?", "Wer soll die Partie analysieren?"), GameReview.mode(),
+            () -> again(activity), CoachBridge.requestedPgn());
+        if (dialog != null) asking = new WeakReference<>(dialog.open());
+    }
+
+    /** Opens the same review once more, with the reviewer that is set now. */
+    public static void again(Activity activity) {
+        chosenAt = System.currentTimeMillis();
+        Intent again = new Intent(activity.getIntent());
+        activity.finish();
+        activity.startActivity(again);
+    }
+
+    /** Sets the reviewer and starts {@code review}, unless something is missing for it. */
+    private static void pick(Activity activity, GameReview.Mode mode, Runnable review, String pgn) {
         if (mode == GameReview.Mode.LICHESS) {
-            if (GameReview.lichessMethod() == null) askLichess(activity, () -> lichess(activity, method, first, second, third));
-            else lichess(activity, method, first, second, third);
+            if (GameReview.lichessMethod() == null) askLichess(activity, () -> lichess(activity, review, pgn));
+            else lichess(activity, review, pgn);
         } else if (mode == GameReview.Mode.LAPTOP && !BridgeSettings.configured()) {
             askComputer(activity);
         } else {
-            review(mode, method, first, second, third);
+            GameReview.setMode(mode);
+            review.run();
         }
     }
 
@@ -174,12 +219,6 @@ public final class ReviewChooser {
             .open());
     }
 
-    private static void review(GameReview.Mode mode, Method method, Object first, Object second, Object third) {
-        GameReview.setMode(mode);
-        chosenAt = System.currentTimeMillis();
-        replay(method, first, second, third);
-    }
-
     /**
      * Stockfish on the computer needs the computer: without an address and a token there is nothing to
      * connect to, so the chooser sends the user to where both are set instead of reviewing nothing.
@@ -194,17 +233,15 @@ public final class ReviewChooser {
     }
 
     /** Lichess's servers review it in chess.com's screen, or it opens on Lichess's analysis board. */
-    private static void lichess(Activity activity, Method method, Object first, Object second, Object third) {
+    private static void lichess(Activity activity, Runnable review, String pgn) {
         if (GameReview.LICHESS_SERVERS.equals(GameReview.lichessMethod())) {
-            review(GameReview.Mode.LICHESS, method, first, second, third);
-            return;
-        }
-        String pgn = pgn(isReview(second) ? second : third);
-        if (pgn == null) {
+            GameReview.setMode(GameReview.Mode.LICHESS);
+            review.run();
+        } else if (pgn == null) {
             Utils.toast(t("Couldn't read this game", "Diese Partie lässt sich nicht lesen"));
-            return;
+        } else {
+            LichessActivity.open(activity, pgn);
         }
-        LichessActivity.open(activity, pgn);
     }
 
     /** The game's PGN from the review direction, with clock times when chess.com has them. */

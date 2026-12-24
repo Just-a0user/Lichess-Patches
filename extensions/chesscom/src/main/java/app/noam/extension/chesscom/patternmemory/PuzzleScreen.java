@@ -30,6 +30,8 @@ final class PuzzleScreen extends CoachUi {
     private final Set<String> answered = new HashSet<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private BoardView board;
+    private Narrator narrator;
+    private BoardStage stage;
     private TextView task, verdict, explanation, more, hint, solution, next, speak, keep;
     private LinearLayout after;
     private int index, right, tried, inRow;
@@ -60,6 +62,8 @@ final class PuzzleScreen extends CoachUi {
         taskParams.setMargins(dp(16), 0, dp(16), dp(12));
         column.addView(task, taskParams);
         board = new BoardView(getContext());
+        stage = new BoardStage(board, this::still);
+        narrator = new Narrator(getContext(), stage);
         // On a wide screen the board must still leave room for the buttons.
         int width = getContext().getResources().getDisplayMetrics().widthPixels;
         int height = getContext().getResources().getDisplayMetrics().heightPixels;
@@ -84,8 +88,10 @@ final class PuzzleScreen extends CoachUi {
         LinearLayout tools = new LinearLayout(getContext());
         hint = tool(tools, "Tipp", this::giveHint);
         solution = tool(tools, "Lösung", this::giveUp);
-        speak = tool(tools, "Vorlesen", () -> CoachVoice.read(getContext(),
-            CoachSpeech.afterPuzzle(puzzles.get(index), solved)));
+        speak = tool(tools, "Vorlesen", () -> {
+            CoachPly told = told(current());
+            narrator.read(told, null, CoachSpeech.afterPuzzle(current(), solved));
+        });
         tool(tools, "Drehen", board::flip);
         LinearLayout.LayoutParams toolParams = wide();
         toolParams.setMargins(dp(12), 0, dp(12), dp(4));
@@ -111,12 +117,13 @@ final class PuzzleScreen extends CoachUi {
 
     /** The puzzle from the start, for practice: its answer has been counted. */
     private void again() {
-        CoachVoice.stop();
+        narrator.stop();
         load();
     }
 
     private void load() {
         Puzzle puzzle = puzzles.get(index);
+        BoardStage.know(puzzle.game, puzzle.fen);
         solved = false;
         hints = 0;
         second = defence = null;
@@ -267,13 +274,32 @@ final class PuzzleScreen extends CoachUi {
         if (days > 0) full.append("\n\nKommt ").append(days == 1 ? "morgen" : "in " + days + " Tagen").append(" wieder.");
         shorten(explanation, more, full.toString());
         finished(true);
-        if (CoachSettings.voice() && CoachSettings.voiceExplains(puzzle.judgment)) {
-            CoachVoice.say(getContext(), CoachSpeech.brief(puzzle, correct));
-        }
+        boolean aloud = CoachSettings.voice() && CoachSettings.voiceExplains(puzzle.judgment);
         // A mate stays on the board.
-        if (puzzle.mate > 0 && correct) return;
-        // The position again, with your move in red and the best one in green.
-        board.show(puzzle.fen, puzzle.yourWhite(), null);
+        if (puzzle.mate > 0 && correct) {
+            if (aloud) CoachVoice.say(getContext(), CoachSpeech.brief(puzzle, true));
+            return;
+        }
+        still();
+        narrator.explain(told(puzzle), null, CoachSpeech.brief(puzzle, correct), aloud);
+    }
+
+    /** The move the explanation tells about, for the board to play along. */
+    private CoachPly told(Puzzle puzzle) {
+        CoachPly ply = puzzle.source;
+        if (ply == null) {
+            String after = Repertoire.after(puzzle.fen, puzzle.solutionUci), reply = puzzle.mate == 2 && after != null ? Mates.defence(after) : null;
+            ply = BoardStage.solution(puzzle.fen, puzzle.solutionUci,
+                reply == null ? java.util.Collections.emptyList() : java.util.Collections.singletonList(reply));
+        }
+        stage.of(ply);
+        return ply;
+    }
+
+    /** The position again, with your move in red and the best one in green. */
+    private void still() {
+        Puzzle puzzle = current();
+        board.position(puzzle.fen);
         String played = puzzle.playedUci;
         if (played != null) board.arrow(played, BoardView.RED);
         board.arrow(puzzle.solutionUci, BoardView.GREEN);
@@ -291,7 +317,7 @@ final class PuzzleScreen extends CoachUi {
 
     private void next() {
         handler.removeCallbacksAndMessages(null);
-        CoachVoice.stop();
+        narrator.stop();
         if (index + 1 < puzzles.size()) {
             index++;
             load();
@@ -328,7 +354,7 @@ final class PuzzleScreen extends CoachUi {
     @Override
     protected void onDismissed() {
         handler.removeCallbacksAndMessages(null);
-        CoachVoice.stop();
+        narrator.stop();
         Runnable run = closed;
         closed = null;
         if (run != null) run.run();

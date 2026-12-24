@@ -43,6 +43,12 @@ public final class Puzzle {
         return whiteToMove != threat;
     }
 
+    /** The move the explanation is about, for playing it on the board; null when the explanation is only about the solution. */
+    CoachPly source;
+
+    /** The game it is from. */
+    CoachGame game;
+
     /** Half-move number (0-based) in the game. */
     public int ply;
 }

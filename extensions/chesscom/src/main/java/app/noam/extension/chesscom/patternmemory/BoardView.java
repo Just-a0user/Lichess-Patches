@@ -8,18 +8,25 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.FrameLayout;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import app.noam.extension.chesscom.board.AppBoard;
 import app.noam.extension.chesscom.board.BoardColors;
+import app.noam.extension.chesscom.gamereview.AppPositions;
 import app.noam.extension.chesscom.gamereview.BoardUtil;
 import app.noam.extension.chesscom.lichesspuzzle.San;
 
-/** A chessboard to play on: tap or drag a piece, only legal moves. In your board colours when you set some. */
-final class BoardView extends View {
+/**
+ * A chessboard to play on: tap or drag a piece, only legal moves. The board itself is chess.com's own one, where the
+ * app lets it be used ({@link AppBoard}); this view then only adds what belongs to the coach: arrows, rings and
+ * the squares a piece can go to. Until that board has shown that it draws, and where it does not, this one draws.
+ */
+final class BoardView extends FrameLayout {
     interface OnMove {
         /** A legal move in UCI; a promotion comes without its piece ("a7a8"). */
         void moved(String uci);
@@ -31,8 +38,8 @@ final class BoardView extends View {
     }
 
     private static final String[] NAMES = {"König", "Dame", "Turm", "Läufer", "Springer", "Bauer"};
-    static final int GREEN = 0xCC81B64C, RED = 0xCCE0443E;
-    private static final int LIGHT = 0xFFEBECD0, DARK = 0xFF739552, LAST = 0x80FFFF33;
+    static final int GREEN = 0xCC81B64C, RED = 0xCCE0443E, BLUE = 0xCC4A90D9;
+    private static final int LIGHT = 0xFFEBECD0, DARK = 0xFF739552, LAST = 0x80FFFF33, OVER = 0x59FFFF33;
 
     private static final class Layer {
         final Path path = new Path();
@@ -70,8 +77,14 @@ final class BoardView extends View {
     private int animTo = -1, animFrom = -1;
     private float animProgress = 1f;
 
+    /** Chess.com's board under this one; null while there is none. */
+    private AppBoard app;
+
     BoardView(Context context) {
         super(context);
+        setWillNotDraw(false);
+        // For screen readers it is one board, not a group of views.
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         light = BoardColors.enabled() ? BoardColors.light() : LIGHT;
         dark = BoardColors.enabled() ? BoardColors.dark() : DARK;
     }
@@ -90,7 +103,14 @@ final class BoardView extends View {
         marks.clear();
         onSquare = null;
         describe();
+        if (app != null) app.show(fen, whiteAtBottom);
+        else if (isAttachedToWindow()) borrowApp();
         invalidate();
+    }
+
+    /** Another position to look at, from the side the board is turned to. */
+    void position(String fen) {
+        show(fen, whiteAtBottom, null);
     }
 
     /** Plays a move on the board, sliding the piece, then runs {@code then}. */
@@ -104,6 +124,8 @@ final class BoardView extends View {
             if (then != null) then.run();
             return;
         }
+        // The app's own object for the next position comes from its move.
+        if (app != null) AppPositions.after(fen, uci, fens.get(1));
         boolean dropped = dragging;
         OnMove listener = onMove;
         show(fens.get(1), whiteAtBottom, null);
@@ -177,12 +199,14 @@ final class BoardView extends View {
     /** A small picture of a position: no coordinates, and touches go to what holds it. */
     void small() {
         small = true;
+        leaveApp();
         invalidate();
     }
 
     void flip() {
         whiteAtBottom = !whiteAtBottom;
         selected = -1;
+        if (app != null) app.show(fen, whiteAtBottom);
         invalidate();
     }
 
@@ -214,6 +238,74 @@ final class BoardView extends View {
         int height = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED ? width : MeasureSpec.getSize(heightSpec);
         int size = Math.min(width, height) / 8 * 8;
         setMeasuredDimension(size, size);
+        int exactly = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY);
+        try {
+            measureChildren(exactly, exactly);
+        } catch (RuntimeException e) {
+            appFailed("measure", e);
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        try {
+            super.onLayout(changed, left, top, right, bottom);
+        } catch (RuntimeException e) {
+            appFailed("layout", e);
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // Not while this view is being attached itself: what goes wrong then could not be caught.
+        if (!small && app == null) post(this::borrowApp);
+    }
+
+    /** Puts chess.com's own board under the coach's marks. */
+    private void borrowApp() {
+        if (small || app != null || !isAttachedToWindow()) return;
+        app = AppBoard.under(this, fen, whiteAtBottom, this::invalidate);
+    }
+
+    private void leaveApp() {
+        AppBoard old = app;
+        app = null;
+        if (old != null) old.leave();
+    }
+
+    private void appFailed(String what, Throwable t) {
+        AppBoard old = app;
+        if (old != null) old.failed(what, t);
+    }
+
+    /** Whether chess.com's board is what you see. */
+    boolean real() {
+        return app != null && app.visible();
+    }
+
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        int saved = canvas.save();
+        try {
+            return super.drawChild(canvas, child, drawingTime);
+        } catch (RuntimeException e) {
+            canvas.restoreToCount(saved);
+            appFailed("draw", e);
+            return false;
+        }
+    }
+
+    /** Touches are the coach's: chess.com's board only shows. */
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent event) {
+        return true;
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        marks(canvas);
     }
 
     private float x(int square) {
@@ -234,6 +326,7 @@ final class BoardView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (real()) return;
         float cell = getWidth() / 8f;
         paint.setStyle(Paint.Style.FILL);
         for (int s = 0; s < 64; s++) {
@@ -247,6 +340,28 @@ final class BoardView extends View {
             }
         }
         if (!small) coordinates(canvas, cell);
+        for (int s = 0; s < 64; s++) {
+            if (board[s] == '.' || s == animTo || dragging && s == selected) continue;
+            piece(canvas, board[s], x(s), y(s), cell);
+        }
+        if (animTo >= 0) {
+            piece(canvas, board[animTo], x(animFrom) + (x(animTo) - x(animFrom)) * animProgress,
+                y(animFrom) + (y(animTo) - y(animFrom)) * animProgress, cell);
+        }
+    }
+
+    /** What the coach adds to the board, whoever drew it. */
+    private void marks(Canvas canvas) {
+        float cell = getWidth() / 8f;
+        boolean real = real();
+        if (real) {
+            // Lies over the pieces here, so it is lighter than under them.
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(OVER);
+            for (int s : new int[]{lastFrom, lastTo, selected}) {
+                if (s >= 0) canvas.drawRect(x(s), y(s), x(s) + cell, y(s) + cell, paint);
+            }
+        }
         if (hint >= 0) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(cell * 0.08f);
@@ -259,20 +374,35 @@ final class BoardView extends View {
             paint.setColor(mark.getValue());
             canvas.drawCircle(x(mark.getKey()) + cell / 2, y(mark.getKey()) + cell / 2, cell * 0.44f, paint);
         }
-        for (int s = 0; s < 64; s++) {
-            if (board[s] == '.' || s == animTo || dragging && s == selected) continue;
-            piece(canvas, board[s], x(s), y(s), cell);
-        }
         if (selected >= 0) targets(canvas, cell);
-        if (animTo >= 0) {
-            piece(canvas, board[animTo], x(animFrom) + (x(animTo) - x(animFrom)) * animProgress,
-                y(animFrom) + (y(animTo) - y(animFrom)) * animProgress, cell);
-        }
         for (Arrow arrow : arrows) arrow(canvas, arrow, cell);
-        if (dragging && selected >= 0) {
+        if (dragging && selected >= 0 && real) {
+            lifted(canvas, cell);
+        } else if (dragging && selected >= 0) {
             float big = cell * 1.5f;
             piece(canvas, board[selected], dragX - big / 2, dragY - big * 0.8f, big);
         }
+    }
+
+    /** The dragged piece of chess.com's board: its square, larger, above the finger; and a frame where it would go. */
+    private void lifted(Canvas canvas, float cell) {
+        int over = squareAt(dragX, dragY);
+        if (over >= 0) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(cell * 0.06f);
+            paint.setColor(0xCCFFFFFF);
+            canvas.drawRect(x(over), y(over), x(over) + cell, y(over) + cell, paint);
+        }
+        float radius = cell * 0.75f, cx = dragX, cy = dragY - cell * 0.9f;
+        canvas.save();
+        arrowPath.reset();
+        arrowPath.addCircle(cx, cy, radius, Path.Direction.CW);
+        canvas.clipPath(arrowPath);
+        canvas.translate(cx, cy);
+        canvas.scale(1.5f, 1.5f);
+        canvas.translate(-x(selected) - cell / 2, -y(selected) - cell / 2);
+        super.dispatchDraw(canvas);
+        canvas.restore();
     }
 
     private void coordinates(Canvas canvas, float cell) {
@@ -498,5 +628,6 @@ final class BoardView extends View {
     protected void onDetachedFromWindow() {
         stopAnimation();
         super.onDetachedFromWindow();
+        leaveApp();
     }
 }

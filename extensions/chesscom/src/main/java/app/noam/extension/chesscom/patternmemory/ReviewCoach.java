@@ -5,8 +5,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
+import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -15,11 +14,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.board.AppBoard;
 import app.noam.extension.chesscom.board.BoardViews;
+import app.noam.extension.chesscom.gamereview.AppPositions;
 import app.noam.extension.chesscom.gamereview.CoachAnalyzer;
 import app.noam.extension.chesscom.gamereview.CoachBridge;
 import app.noam.extension.chesscom.gamereview.GameReview;
-import app.noam.extension.chesscom.stockfish.Analysis;
 import kotlin.jvm.functions.Function0;
 
 /**
@@ -42,7 +42,11 @@ public final class ReviewCoach {
     public static boolean enabled() {
         if (!Features.patternMemoryPatched() || !Features.isEnabled(Features.PATTERN_MEMORY)
             || !CoachSettings.reviewButton()) return false;
-        // The bar is shared with other review screens; the coach only knows this one's game.
+        return reviewOnTop();
+    }
+
+    /** Whether Game Review is the open screen; its bar is shared with others, whose game is not known. */
+    public static boolean reviewOnTop() {
         Activity activity = Utils.topActivity();
         return activity != null && REVIEW.equals(activity.getClass().getName());
     }
@@ -110,7 +114,9 @@ public final class ReviewCoach {
         CoachPly ply = current(game);
         // The words are on the review's own screen already: in the bubble, and in full behind Explain.
         if (game != null && CoachBridge.wordsShown()) {
-            if (ply != null) CoachVoice.read(activity, ExplainScreen.spoken(game, ply));
+            // While the coach shows a line, the board is not at the move it talks about.
+            if (narrator != null && narrator.active() && stage != null && stage.standing()) ply = stage.ply;
+            if (ply != null) tell(activity, game, ply);
             else Utils.toast("Geh zu einem Zug der Partie, dann erklärt ihn der Coach.");
             return;
         }
@@ -127,9 +133,7 @@ public final class ReviewCoach {
         // chess.com's own review cannot take the coach's words. One by Stockfish can, on the same screen.
         if (game == null && Utils.german() && CoachBridge.requestedGame() != null && GameReview.reviewLocally()) {
             Utils.toast("Der Coach analysiert die Partie. Danach steht seine Erklärung hier in der Sprechblase.");
-            android.content.Intent again = new android.content.Intent(activity.getIntent());
-            activity.finish();
-            activity.startActivity(again);
+            app.noam.extension.chesscom.gamereview.ReviewChooser.again(activity);
             return;
         }
         // A review chess.com made itself: the coach may have analysed the game on its own, else it does so now.
@@ -263,42 +267,131 @@ public final class ReviewCoach {
         return fields.length < 2 ? fen : fields[0] + ' ' + fields[1];
     }
 
-    /** Looks for the position in the board's own fields, for a board whose getter was renamed. */
-    private static String fenIn(Object owner, Class<?> from, int depth) {
-        for (Class<?> type = from; type != null && !type.getName().startsWith("android.") && !type.getName().startsWith("java.");
-             type = type.getSuperclass()) {
-            for (Field field : type.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
-                try {
-                    field.setAccessible(true);
-                    Object value = field.get(owner);
-                    if (value == null || value instanceof View || value instanceof CharSequence || value instanceof Number
-                        || value instanceof Iterable || value.getClass().isArray()) continue;
-                    String fen = Analysis.fen(value);
-                    if (fen == null && depth > 1) fen = fenIn(value, value.getClass(), depth - 1);
-                    if (fen != null) return fen;
-                } catch (IllegalAccessException | RuntimeException e) {
-                    // Not readable: the next one.
-                }
-            }
-        }
-        return null;
+    private static String shownPosition(View view) {
+        View board = board(view);
+        return board == null ? null : AppBoard.shown(board);
     }
 
-    private static String shownPosition(View view) {
+    /** The review's board: the first one on screen whose position can be read. */
+    private static View board(View view) {
         if (view.getVisibility() != View.VISIBLE) return null;
         for (Class<?> type = view.getClass(); type != null && type != View.class; type = type.getSuperclass()) {
             if (!BoardViews.CHESS_BOARD_VIEW.equals(type.getName()) && !BoardViews.V2_BOARD.equals(type.getName())) continue;
-            Object position = BoardViews.position(view);
-            String fen = position == null ? null : Analysis.fen(position);
-            return fen != null ? fen : fenIn(view, type, 3);
+            return AppBoard.shown(view) == null ? null : view;
         }
         if (!(view instanceof ViewGroup)) return null;
         ViewGroup group = (ViewGroup) view;
         for (int i = 0; i < group.getChildCount(); i++) {
-            String fen = shownPosition(group.getChildAt(i));
-            if (fen != null) return fen;
+            View board = board(group.getChildAt(i));
+            if (board != null) return board;
         }
         return null;
+    }
+
+    // The moves of an explanation on the review's own board.
+
+    private static Narrator narrator;
+    private static ReviewStage stage;
+
+    private static void tell(Activity activity, CoachGame game, CoachPly ply) {
+        View board = board(activity.getWindow().getDecorView());
+        String text = ExplainScreen.spoken(game, ply);
+        // A second tap while it speaks ends it.
+        if (narrator != null && stage != null && stage.board.get() == board && CoachVoice.reads(text)) {
+            narrator.read(ply, null, text);
+            return;
+        }
+        untell();
+        if (board == null) {
+            CoachVoice.read(activity, text);
+            return;
+        }
+        BoardStage.know(game, ply.fenBefore);
+        stage = new ReviewStage(board, ply);
+        narrator = new Narrator(activity, stage);
+        narrator.read(ply, null, text);
+    }
+
+    /** Ends the moves, and the board is the review's again. */
+    private static void untell() {
+        if (narrator != null && narrator.active()) {
+            narrator.stop();
+            stage.rest();
+        }
+        narrator = null;
+        stage = null;
+    }
+
+    /** A finger on one of the app's boards: what it is meant for is the position that stood there before. */
+    public static void touched(View board) {
+        if (stage != null && stage.board.get() == board) untell();
+    }
+
+    private static final class ReviewStage implements Narrator.Stage {
+        final WeakReference<View> board;
+        private final CoachPly ply;
+        /** What the review had on its board, and what stands there because of the coach. */
+        private final Object original;
+        private String mine;
+
+        ReviewStage(View board, CoachPly ply) {
+            this.board = new WeakReference<>(board);
+            this.ply = ply;
+            original = AppBoard.position(board);
+            mine = AppBoard.shown(board);
+        }
+
+        @Override
+        public boolean start() {
+            return put(AppPositions.of(ply.fenBefore));
+        }
+
+        @Override
+        public boolean play(List<String> moves, int number) {
+            List<String> fens = FenReplay.fens(ply.fenBefore, with(moves.subList(0, number + 1)));
+            return fens.size() == number + 2 && put(AppPositions.after(fens.get(number), moves.get(number), fens.get(number + 1)));
+        }
+
+        @Override
+        public void rest() {
+            put(original);
+        }
+
+        /** False once you have gone on to another move: the board is not the coach's to change then. */
+        private boolean put(Object position) {
+            View view = board.get();
+            if (view == null || !view.isAttachedToWindow() || position == null || original == null || !ours(view)) return false;
+            try {
+                if (AppBoard.put(view, position)) {
+                    mine = AppPositions.fen(position);
+                    if (position != original) Proof.seen(Proof.WALK);
+                    return true;
+                }
+            } catch (Throwable t) {
+                Utils.logError("The review's board did not take a position", t);
+            }
+            try {
+                AppBoard.put(view, original);
+            } catch (Throwable ignored) {
+                // It is the review's again at your next step.
+            }
+            return false;
+        }
+
+        boolean standing() {
+            View view = board.get();
+            return view != null && ours(view);
+        }
+
+        private boolean ours(View view) {
+            String now = AppBoard.shown(view);
+            return now != null && mine != null && key(now).equals(key(mine));
+        }
+
+        private static List<String> with(List<String> moves) {
+            List<String> out = new java.util.ArrayList<>(moves);
+            out.add(null);
+            return out;
+        }
     }
 }

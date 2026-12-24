@@ -133,25 +133,7 @@ final class LocalAnalysisFlow {
         emitter.emit(initialProgress);
 
         try {
-            // Parse PGN using the app's native parser. 4.10.18 keeps it in q, 4.10.23 renamed
-            // the class to o; find whichever one has the static parse method.
-            Class<?> fenTypeClass = Class.forName("com.chess.chessboard.fen.FenParser$FenType");
-            Object fenTypeC = fenTypeClass.getField("c").get(null);
-            Method parsePgnMethod = null;
-            for (String className : new String[]{"com.chess.chessboard.pgn.q", "com.chess.chessboard.pgn.o"}) {
-                try {
-                    Method candidate = Class.forName(className)
-                        .getMethod("a", String.class, boolean.class, boolean.class, fenTypeClass);
-                    if (java.lang.reflect.Modifier.isStatic(candidate.getModifiers())) {
-                        parsePgnMethod = candidate;
-                        break;
-                    }
-                } catch (Throwable ignored) {
-                    // Try the next class.
-                }
-            }
-            if (parsePgnMethod == null) throw new IllegalStateException("The PGN parser was not found");
-            Object gameObj = parsePgnMethod.invoke(null, pgn, true, true, fenTypeC);
+            Object gameObj = parseGame(pgn);
 
             Method getMovesMethod = null;
             for (String name : new String[]{"getMoves", "b"}) {
@@ -167,18 +149,7 @@ final class LocalAnalysisFlow {
                 : (List<?>) gameObj.getClass().getField("a").get(gameObj);
             int totalMoves = moves.size();
 
-            Method getStartingPositionMethod = null;
-            for (String name : new String[]{"getStartingPosition", "c"}) {
-                try {
-                    getStartingPositionMethod = gameObj.getClass().getMethod(name);
-                    break;
-                } catch (NoSuchMethodException ignored) {
-                    // Try the next accessor.
-                }
-            }
-            Object startingPosition = getStartingPositionMethod != null
-                ? getStartingPositionMethod.invoke(gameObj)
-                : gameObj.getClass().getField("b").get(gameObj);
+            Object startingPosition = startOf(gameObj);
             String startingFen = extractFen(startingPosition);
             if (startingFen == null) {
                 try {
@@ -1160,6 +1131,46 @@ final class LocalAnalysisFlow {
     }
 
     /**
+     * Parses a PGN with the app's native parser. 4.10.18 keeps it in q, 4.10.23 renamed the class to o; whichever
+     * one has the static parse method is used.
+     */
+    static Object parseGame(String pgn) throws Exception {
+        Class<?> fenTypeClass = Class.forName("com.chess.chessboard.fen.FenParser$FenType");
+        Object fenTypeC = fenTypeClass.getField("c").get(null);
+        Method parsePgnMethod = null;
+        for (String className : new String[]{"com.chess.chessboard.pgn.q", "com.chess.chessboard.pgn.o"}) {
+            try {
+                Method candidate = Class.forName(className)
+                    .getMethod("a", String.class, boolean.class, boolean.class, fenTypeClass);
+                if (java.lang.reflect.Modifier.isStatic(candidate.getModifiers())) {
+                    parsePgnMethod = candidate;
+                    break;
+                }
+            } catch (Throwable ignored) {
+                // Try the next class.
+            }
+        }
+        if (parsePgnMethod == null) throw new IllegalStateException("The PGN parser was not found");
+        return parsePgnMethod.invoke(null, pgn, true, true, fenTypeC);
+    }
+
+    /** The position a parsed game starts from. */
+    static Object startOf(Object gameObj) throws Exception {
+        Method getStartingPositionMethod = null;
+        for (String name : new String[]{"getStartingPosition", "c"}) {
+            try {
+                getStartingPositionMethod = gameObj.getClass().getMethod(name);
+                break;
+            } catch (NoSuchMethodException ignored) {
+                // Try the next accessor.
+            }
+        }
+        return getStartingPositionMethod != null
+            ? getStartingPositionMethod.invoke(gameObj)
+            : gameObj.getClass().getField("b").get(gameObj);
+    }
+
+    /**
      * Plays the review's moves on the app's own board, with the app's own move converter, so a
      * move (or a suggested move) its review screen would refuse is found before the screen is
      * built. That screen hands an unconvertible move to {@code Intrinsics.checkNotNull}, which
@@ -1169,7 +1180,7 @@ final class LocalAnalysisFlow {
      * <p>Null when this build's converter cannot be found by shape: older releases keep the
      * previous behaviour.
      */
-    private static final class AppMoves {
+    static final class AppMoves {
         /** {@code MoveConverterKt.b(position, lan, boolean)}: the LAN as a move, or null. */
         private final Method convert;
         /** {@code position.g(move, sideToMove)}: the position after the move. */
@@ -1260,7 +1271,7 @@ final class LocalAnalysisFlow {
             return convert(before.get(index), lan) != null;
         }
 
-        private Object convert(Object position, String lan) {
+        Object convert(Object position, String lan) {
             if (position == null || lan == null) return null;
             try {
                 return convert.invoke(null, position, lan, Boolean.FALSE);
@@ -1269,7 +1280,7 @@ final class LocalAnalysisFlow {
             }
         }
 
-        private Object next(Object position, Object move) {
+        Object next(Object position, Object move) {
             try {
                 Object side = sideToMove.invoke(position);
                 Object result = apply.invoke(position, move, side);
@@ -1292,7 +1303,7 @@ final class LocalAnalysisFlow {
     }
 
     /** chess.com accepts a castling move as the king's destination or as the rook's square. */
-    private static String otherCastle(String lan) {
+    static String otherCastle(String lan) {
         if ("e1g1".equals(lan)) return "e1h1";
         if ("e1h1".equals(lan)) return "e1g1";
         if ("e1c1".equals(lan)) return "e1a1";
@@ -1305,7 +1316,7 @@ final class LocalAnalysisFlow {
     }
 
     /** The position as a FEN with all six fields, or null (same shape Analysis.fen() expects). */
-    private static String extractFen(Object position) {
+    static String extractFen(Object position) {
         try {
             Method fenGetter = findFenGetter(position.getClass());
             if (fenGetter == null) return null;

@@ -89,6 +89,8 @@ final class Threats {
             text.append(" Mit ").append(Texts.dative(Texts.move(ply.fenBefore, ply.bestMove))).append(" hättest du besser gestanden.");
         }
         puzzle.explanation = text.toString();
+        puzzle.source = ply;
+        puzzle.game = game;
         return puzzle;
     }
 

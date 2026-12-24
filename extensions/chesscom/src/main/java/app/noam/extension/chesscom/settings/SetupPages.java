@@ -365,14 +365,14 @@ abstract class SetupPages extends SettingsPages {
     }
 
     private void review() {
-        top("star", t("Who reviews your games?", "Wer analysiert deine Partien?"), t("For Game Review after a game. You can pick one for "
-                + "every game or decide each time.",
-            "Für die Partieanalyse nach dem Spiel. Leg es fest oder entscheide jedes Mal neu."));
+        top("star", t("Who reviews your games?", "Wer analysiert deine Partien?"), t("Before each Game Review you are asked, and all of them "
+                + "can be picked. Your favourite is on top.",
+            "Vor jeder Partieanalyse wirst du gefragt und kannst jeden wählen. Dein Favorit steht oben."));
         reviewerChoice();
-        String always = ReviewChooser.always();
-        if (always.equals("STOCKFISH")) reviewDepthChoice();
-        else if (always.equals("LICHESS")) lichessMethodChoice();
-        else if (always.equals("LAPTOP") && !app.noam.extension.chesscom.stockfish.BridgeSettings.configured()) {
+        String favourite = ReviewChooser.favourite();
+        if (favourite.equals("STOCKFISH")) reviewDepthChoice();
+        else if (favourite.equals("LICHESS")) lichessMethodChoice();
+        else if (favourite.equals("LAPTOP") && !app.noam.extension.chesscom.stockfish.BridgeSettings.configured()) {
             LinearLayout computer = card();
             list.addView(computer, cardParams(8));
             add(computer, pageRow("computer", t("Set up the computer", "Computer einrichten"), t("Its address and the token of sf-bridge. "
@@ -514,7 +514,7 @@ abstract class SetupPages extends SettingsPages {
             case GAMES:
                 return new String[]{"board", t("Games", "Partien"), classNames() + " · " + CoachSettings.gameCount() + t(" at once", " auf einmal")};
             case REVIEW:
-                return new String[]{"star", "Game Review", reviewerName(ReviewChooser.always())};
+                return new String[]{"star", "Game Review", reviewerName(ReviewChooser.favourite())};
             case VOICE:
                 boolean own = Features.coachVoicePatched() && CoachSettings.voiceEngine() == 0;
                 int person = CoachSettings.voicePerson();

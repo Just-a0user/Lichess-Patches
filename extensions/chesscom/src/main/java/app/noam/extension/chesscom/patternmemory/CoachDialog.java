@@ -11,7 +11,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -120,19 +119,6 @@ public final class CoachDialog extends OverlayDialog {
         row.setOnClickListener(v -> answer(pick));
         body.addView(row, wide(8));
         return this;
-    }
-
-    /** A box to tick under the choices. */
-    public CheckBox check(String label) {
-        CheckBox box = new CheckBox(getContext());
-        box.setText(label);
-        box.setTextSize(15);
-        box.setTextColor(look.soft);
-        box.setButtonTintList(ColorStateList.valueOf(look.accent));
-        box.setPadding(dp(8), 0, 0, 0);
-        box.setMinHeight(dp(48));
-        body.addView(box, wide(8));
-        return box;
     }
 
     /** A line to type into; {@code save} is the main button. */

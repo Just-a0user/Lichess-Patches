@@ -19,6 +19,8 @@ final class ExplainScreen extends CoachUi {
     private final boolean all;
     private BoardView board;
     private TextView verdict, explanation, more, back, next, keep;
+    private Narrator narrator;
+    private BoardStage stage;
     private int index;
     private Runnable closed;
     /** Going through all mistakes from the first one, not only looking at one. */
@@ -70,6 +72,10 @@ final class ExplainScreen extends CoachUi {
         playersParams.setMargins(dp(16), 0, dp(16), dp(10));
         column.addView(players, playersParams);
         board = new BoardView(getContext());
+        stage = new BoardStage(board, this::still);
+        narrator = new Narrator(getContext(), stage);
+        Boolean side = Explained.side(game);
+        board.show(mistakes.get(index).fenBefore, side == null ? mistakes.get(index).white : side, null);
         int width = getContext().getResources().getDisplayMetrics().widthPixels;
         int height = getContext().getResources().getDisplayMetrics().heightPixels;
         column.addView(board, new LinearLayout.LayoutParams(Math.min(width, height * 6 / 10),
@@ -113,7 +119,7 @@ final class ExplainScreen extends CoachUi {
     }
 
     private void go(int to) {
-        CoachVoice.stop();
+        narrator.stop();
         if (to >= mistakes.size()) {
             if (!all) {
                 CoachSettings.setPlace("", 0);
@@ -124,21 +130,23 @@ final class ExplainScreen extends CoachUi {
         }
         index = Math.max(0, to);
         CoachPly ply = mistakes.get(index);
+        BoardStage.know(game, ply.fenBefore);
         if (whole) CoachSettings.setPlace(CoachGame.key(game), index == 0 ? 0 : ply.index);
         KeptScreen.label(keep, KeptScreen.kept(Kept.key(CoachGame.key(game), ply.index)));
         title((all ? "Zug " + (ply.index / 2 + 1) + " von " + (game.plies.size() + 1) / 2
             : "Fehler " + (index + 1) + " von " + mistakes.size()));
-        Boolean side = Explained.side(game);
-        board.show(ply.fenBefore, side == null ? ply.white : side, null);
-        board.arrow(ply.uci, ply.isMistake() ? BoardView.RED : BoardView.GREEN);
-        if (ply.isMistake() && ply.bestMove != null) board.arrow(ply.bestMove, BoardView.GREEN);
+        if (Explained.side(game) == null) board.show(ply.fenBefore, ply.white, null);
+        still();
         verdict.setText(heading(ply));
         verdict.setTextColor(ply.isMistake() ? judgmentColor(ply.judgment) : 0xFF81B64C);
         shorten(explanation, more, words(game, ply));
         back.setEnabled(index > 0);
         back.setAlpha(index > 0 ? 1f : 0.4f);
         next.setText(index + 1 < mistakes.size() ? all ? "Weiter" : "Nächster Fehler" : "Fertig");
-        if (CoachSettings.voice() && CoachSettings.voiceExplains(ply.judgment)) CoachVoice.say(getContext(), brief(game, ply));
+        if (CoachSettings.voice() && CoachSettings.voiceExplains(ply.judgment)) {
+            stage.of(ply);
+            narrator.explain(ply, null, brief(game, ply), true);
+        }
     }
 
     /** For a list of positions from many games: "Gegen Anna, Zug 12". */
@@ -159,7 +167,16 @@ final class ExplainScreen extends CoachUi {
 
     private void speak() {
         CoachPly ply = mistakes.get(index);
-        CoachVoice.read(getContext(), spoken(game, ply));
+        stage.of(ply);
+        narrator.read(ply, null, spoken(game, ply));
+    }
+
+    /** The position before the move, with the move and the better one. */
+    private void still() {
+        CoachPly ply = mistakes.get(index);
+        board.position(ply.fenBefore);
+        board.arrow(ply.uci, ply.isMistake() ? BoardView.RED : BoardView.GREEN);
+        if (ply.isMistake() && ply.bestMove != null) board.arrow(ply.bestMove, BoardView.GREEN);
     }
 
     private static String words(CoachGame game, CoachPly ply) {
@@ -189,7 +206,7 @@ final class ExplainScreen extends CoachUi {
 
     @Override
     protected void onDismissed() {
-        CoachVoice.stop();
+        narrator.stop();
         Runnable run = closed;
         closed = null;
         if (run != null) run.run();

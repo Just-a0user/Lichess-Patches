@@ -19,6 +19,11 @@ final class GuessScreen extends CoachUi {
     private Runnable closed;
     private BoardView board;
     private TextView task, verdict, words, more, speak, next;
+    private Narrator narrator;
+    private BoardStage stage;
+    /** Your guess, when it was not the best move. */
+    private String tried;
+    private boolean hit;
     private int index, right;
     private boolean guessed;
 
@@ -46,6 +51,8 @@ final class GuessScreen extends CoachUi {
     private void build() {
         task = line(17, TEXT, false);
         board = addBoard();
+        stage = new BoardStage(board, this::arrows);
+        narrator = new Narrator(getContext(), stage);
         verdict = line(18, TEXT, true);
         words = line(16, TEXT, false);
         more = more();
@@ -53,7 +60,10 @@ final class GuessScreen extends CoachUi {
         params.setMargins(dp(16), 0, dp(16), dp(8));
         column.addView(more, params);
         LinearLayout tools = tools();
-        speak = tool(tools, "Vorlesen", () -> CoachVoice.read(getContext(), ExplainScreen.spoken(game, moments.get(index))));
+        speak = tool(tools, "Vorlesen", () -> {
+            stage.of(moments.get(index));
+            narrator.read(moments.get(index), tried, ExplainScreen.spoken(game, moments.get(index)));
+        });
         tool(tools, "Drehen", board::flip);
         next = button("", true, this::next);
         addButton(next);
@@ -63,6 +73,7 @@ final class GuessScreen extends CoachUi {
     private void load() {
         CoachPly ply = moments.get(index);
         guessed = false;
+        BoardStage.know(game, ply.fenBefore);
         title("Rate den Zug " + (index + 1) + " von " + moments.size());
         task.setText("Zug " + (ply.index / 2 + 1) + ", du bist " + (white ? "Weiß" : "Schwarz")
             + ". Was ist hier der beste Zug? Du hast einen Versuch.");
@@ -108,15 +119,24 @@ final class GuessScreen extends CoachUi {
         });
         speak.setVisibility(View.VISIBLE);
         next.setText(index + 1 < moments.size() ? "Weiter" : "Fertig");
-        board.show(ply.fenBefore, white, null);
-        if (!hit) board.arrow(uci == null ? ply.uci : uci, BoardView.RED);
-        board.arrow(hit ? uci : ply.bestMove, BoardView.GREEN);
-        if (CoachSettings.voice()) CoachVoice.say(getContext(), CoachSpeech.spoken(text));
+        tried = uci;
+        this.hit = hit;
+        arrows();
+        // Your guess and the better move, then what you played and what came of it.
+        stage.of(ply);
+        narrator.explain(ply, uci, CoachSpeech.spoken(text + (hit ? "" : " " + played + Explainer.brief(why))), CoachSettings.voice());
+    }
+
+    private void arrows() {
+        CoachPly ply = moments.get(index);
+        board.position(ply.fenBefore);
+        if (!hit) board.arrow(tried == null ? ply.uci : tried, BoardView.RED);
+        board.arrow(hit && tried != null ? tried : ply.bestMove, BoardView.GREEN);
     }
 
     private void next() {
         CoachPly ply = moments.get(index);
-        CoachVoice.stop();
+        narrator.stop();
         if (!guessed) {
             boolean played = ply.uci.equals(ply.bestMove);
             reveal(played ? ply.bestMove : null, played, played ? "In der Partie hast du ihn gefunden: "
@@ -134,7 +154,7 @@ final class GuessScreen extends CoachUi {
 
     @Override
     protected void onDismissed() {
-        CoachVoice.stop();
+        narrator.stop();
         Runnable run = closed;
         closed = null;
         if (run != null) run.run();

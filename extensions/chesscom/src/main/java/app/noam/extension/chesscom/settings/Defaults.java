@@ -27,7 +27,7 @@ final class Defaults {
         KEYS.put(Features.PAGE_NETWORK_SCAN, new String[]{"bridge_auto_scan"});
         KEYS.put(Features.PAGE_GREAT_MOVES, new String[]{"review_great"});
         KEYS.put(Features.PAGE_PATTERN_MEMORY, new String[]{"coach_auto", "coach_after_game", "coach_review_button",
-            "coach_history_accuracy", "coach_wifi_only", "coach_charging_only"});
+            "coach_history_accuracy", "coach_app_board", "coach_wifi_only", "coach_charging_only"});
         KEYS.put(Features.PAGE_COACH_GAMES, new String[]{"coach_games", "coach_classes", "coach_rated", "coach_repeated_classes",
             "coach_repeated_times"});
         KEYS.put(Features.PAGE_COACH_ENGINE, new String[]{"coach_engine", "coach_depth", "coach_threads", "coach_hash",

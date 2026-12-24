@@ -11,12 +11,14 @@ import app.noam.patches.chesscom.arcade.StandardAnimationsToStringFingerprint
 import app.noam.patches.chesscom.shared.Constants
 import app.noam.patches.chesscom.shared.returnString
 import app.noam.patches.chesscom.shared.toBinaryName
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal const val ARROWS = "${Constants.EXTENSION_PACKAGE}/arrows/Arrows;"
 internal const val BOARD_VIEWS = "${Constants.EXTENSION_PACKAGE}/board/BoardViews;"
+internal const val APP_BOARD = "${Constants.EXTENSION_PACKAGE}/board/AppBoard;"
 internal const val BOARD = "Lcom/chess/chessboard/view/ChessBoardView;"
 internal const val V2_BOARD = "Lcom/chess/chessboard/v2/ChessBoardView;"
 
@@ -47,6 +49,21 @@ internal val arrowsCorePatch = bytecodePatch(
                     """,
                     ExternalLabel("morphe_board_touch", getInstruction(0)),
                 )
+            }
+        }
+
+        // The coach shows chess.com's own board on its pages, dressed like the last one the app showed:
+        // the setters say with what (theme, pieces, coordinates). It ignores positions and listeners.
+        listOf(BOARD, V2_BOARD).forEach { board ->
+            mutableClassDefBy(board).methods.filter {
+                it.name.startsWith("set") && it.returnType == "V" && it.parameterTypes.size == 1 &&
+                    it.implementation != null && !AccessFlags.STATIC.isSet(it.accessFlags)
+            }.forEach {
+                val type = it.parameterTypes.single().toString()
+                val taken = if (type.startsWith("L")) "Ljava/lang/Object;" else type
+                if (taken.length == 1 && taken !in listOf("Z", "I", "F")) return@forEach
+                if (taken.startsWith("[")) return@forEach
+                it.addInstructions(0, "invoke-static/range { p0 .. p1 }, $APP_BOARD->given(Landroid/view/View;$taken)V")
             }
         }
 

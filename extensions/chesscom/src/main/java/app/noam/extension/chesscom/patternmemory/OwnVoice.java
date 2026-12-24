@@ -157,6 +157,9 @@ final class OwnVoice {
         void onFailure(String rest);
 
         void onEnd();
+
+        /** One of {@link CoachSpeech#sentences} is about to be heard, in this many milliseconds. */
+        void onSentence(int index, long delay);
     }
 
     /** One sentence's sound on its way to the player: the samples, a failure with the text left, or the end. */
@@ -164,6 +167,7 @@ final class OwnVoice {
         final short[] samples;
         final int rate;
         final String rest;
+        int index;
 
         Part(short[] samples, int rate, String rest) {
             this.samples = samples;
@@ -195,7 +199,9 @@ final class OwnVoice {
                     double seconds = (System.nanoTime() - start) / 1e9;
                     if (seconds > 0.8 * samples.length / audio.getSampleRate()) steps = VoiceModel.QUICK_STEPS;
                     problem = null;
-                    parts.add(new Part(pcm(samples), audio.getSampleRate(), null));
+                    Part part = new Part(pcm(samples), audio.getSampleRate(), null);
+                    part.index = at;
+                    parts.add(part);
                 }
                 parts.add(new Part(null, 0, null));
             } catch (Throwable t) {
@@ -208,7 +214,7 @@ final class OwnVoice {
         player.execute(() -> {
             String rest = null;
             try {
-                rest = play(parts, mine, text);
+                rest = play(parts, mine, text, ending);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Throwable t) {
@@ -246,7 +252,8 @@ final class OwnVoice {
     }
 
     /** Plays the parts as they come in; returns the text left over when the voice failed on the way. */
-    private static String play(BlockingQueue<Part> parts, int mine, String text) throws InterruptedException, IOException {
+    private static String play(BlockingQueue<Part> parts, int mine, String text, Ending ending)
+        throws InterruptedException, IOException {
         AudioTrack track = null;
         int written = 0, rate = 0;
         boolean loading = tts == null, heard = false;
@@ -275,6 +282,8 @@ final class OwnVoice {
                     playing = track;
                     track.play();
                 }
+                // What was written before this sentence is still to be heard first.
+                ending.onSentence(part.index, Math.max(0, written - track.getPlaybackHeadPosition()) * 1000L / rate);
                 // Never blocking: a write to a track that was paused meanwhile would wait forever, and with it
                 // everything read out afterwards.
                 long moved = SystemClock.elapsedRealtime();

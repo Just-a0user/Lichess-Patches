@@ -19,6 +19,7 @@ import java.util.Iterator;
 import java.util.List;
 
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.gamereview.ReviewChooser;
 import app.noam.extension.chesscom.patternmemory.ReviewCoach;
 import kotlin.jvm.functions.Function0;
 import kotlin.jvm.functions.Function1;
@@ -49,18 +50,18 @@ public final class ArrowsChip {
     }
 
     /**
-     * Adds Arrows and Clear, and the coach's button, to the action list the review's own bottom bar
+     * Adds Arrows and Clear, the coach's button and the one that changes the reviewer, to the action list the review's own bottom bar
      * draws, so they look like the app's buttons. Clear only joins the list while drawing is on, so the
      * bar saves its space the rest of the time. The patch sets the action class name in actionType().
      */
     @SuppressWarnings("unchecked")
     public static void addActions(Object actions) {
-        boolean arrows = Arrows.reviewsEnabled(), coach = ReviewCoach.enabled();
+        boolean arrows = Arrows.reviewsEnabled(), coach = ReviewCoach.enabled(), change = ReviewChooser.canChange();
         if (!arrows && !loggedOff) {
             loggedOff = true;
             Utils.log("Arrows review bar: reviews are off");
         }
-        if (!arrows && !coach) return;
+        if (!arrows && !coach && !change) return;
         try {
             Field field = null;
             for (Field candidate : actions.getClass().getDeclaredFields()) {
@@ -107,6 +108,9 @@ public final class ArrowsChip {
                 if (!hasAction(list, ReviewCoach.label())) {
                     add(list, action(type, ReviewCoach.label(), ReviewCoach.icon(), ReviewCoach.onWhy()), direct, wrapper);
                 }
+            }
+            if (change && !hasAction(list, ReviewChooser.changeLabel())) {
+                add(list, action(type, ReviewChooser.changeLabel(), ReviewChooser.changeIcon(), ReviewChooser.CHANGE), direct, wrapper);
             }
             if (!arrows) return;
             if (!hasAction(list, ArrowsBar.arrowsLabel())) {

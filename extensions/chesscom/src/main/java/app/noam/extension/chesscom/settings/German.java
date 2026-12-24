@@ -127,7 +127,7 @@ final class German {
         add("Everything is shown", "Alles ist sichtbar");
         add("Only Home and More", "Nur Startseite und Mehr");
         add("Not set up yet", "Noch nicht eingerichtet");
-        add("Asks each time", "Fragt jedes Mal");
+        add("No favourite", "Kein Favorit");
         add("Your own", "Eigene");
         add("Depth", "Tiefe");
         add("Tiles", "Kacheln");
@@ -202,9 +202,8 @@ final class German {
         add("Deep", "Tief");
         add("Never during a game or in puzzles; deeper takes longer.",
             "Nie während einer Partie oder in Puzzles. Tiefer dauert länger.");
-        add("Who reviews your games", "Wer deine Partien analysiert");
-        add("Ask each time", "Jedes Mal fragen");
-        add("You choose for each game.", "Du entscheidest bei jeder Partie.");
+        add("Your favourite reviewer", "Dein Favorit für die Partieanalyse");
+        add("The recommended one is on top.", "Der empfohlene steht oben.");
         add("Recommended", "Empfohlen");
         add("Engines at once", "Engines gleichzeitig");
         add("Saved reviews", "Gespeicherte Analysen");

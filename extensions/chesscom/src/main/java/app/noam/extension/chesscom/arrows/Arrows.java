@@ -159,6 +159,7 @@ public final class Arrows {
 
     /** ChessBoardView.onTouchEvent: true when the touch drew instead of reaching the board. */
     public static boolean onTouch(View board, MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) app.noam.extension.chesscom.patternmemory.ReviewCoach.touched(board);
         Marks marks = MARKS.get(board);
         if (marks == null || !marks.drawing) return false;
         int square = squareAt(board, event.getX(), event.getY());

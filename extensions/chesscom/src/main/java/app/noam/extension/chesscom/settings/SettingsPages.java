@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.board.AppBoard;
 import app.noam.extension.chesscom.arcade.ArcadePreview;
 import app.noam.extension.chesscom.board.BoardColors;
 import app.noam.extension.chesscom.discord.DiscordAuth;
@@ -161,7 +162,7 @@ abstract class SettingsPages extends SettingsViews {
                 int stored = CoachSettings.storedGames();
                 return stored == 0 ? null : t(stored == 1 ? "1 game analysed" : stored + " games analysed", games(stored) + " analysiert");
             case Features.GAME_REVIEW:
-                return reviewerName(ReviewChooser.always());
+                return reviewerName(ReviewChooser.favourite());
             case Features.STOCKFISH:
                 int lines = Analysis.lines();
                 return t(lines == 1 ? "1 line" : lines + " lines", lines == 1 ? "1 Linie" : lines + " Linien") + " · "
@@ -446,11 +447,13 @@ abstract class SettingsPages extends SettingsViews {
     }
 
     private void gameReview() {
-        list.addView(header("Who reviews your games"));
+        list.addView(header("Your favourite reviewer"));
         reviewerChoice();
-        String always = ReviewChooser.always();
+        list.addView(caption(t("Game Review asks before each game, and you can pick any of them. In an open review, \"Reviewer\" at the "
+            + "bottom changes it.", "Vor jeder Analyse wirst du gefragt und kannst jeden wählen. In einer offenen Analyse wechselst du "
+            + "unten mit „Wechseln“.")));
         // Local Stockfish needs the engine, which comes with the Stockfish analysis patch.
-        if (Features.stockfishPatched() && (always.isEmpty() || always.equals("STOCKFISH"))) {
+        if (Features.stockfishPatched()) {
             reviewDepthChoice();
             list.addView(header("Engines at once"));
             list.addView(segments(new String[]{"Auto", "1", "2", "3", "4"}, GameReview.reviewEnginesSetting(),
@@ -459,7 +462,7 @@ abstract class SettingsPages extends SettingsViews {
                 "Mehrere sind schneller fertig, brauchen aber mehr Speicher. Auto nimmt hier "
                     + GameReview.reviewEngines(this) + ".")));
         }
-        if (always.isEmpty() || always.equals("LICHESS")) lichessMethodChoice();
+        lichessMethodChoice();
 
         list.addView(header("Saved reviews"));
         int saved = GameReview.savedReviews();
@@ -477,28 +480,28 @@ abstract class SettingsPages extends SettingsViews {
 
     static String reviewerName(String id) {
         for (ReviewChooser.Option option : ReviewChooser.options()) if (option.id.equals(id)) return option.title;
-        return "Asks each time";
+        return "No favourite";
     }
 
-    /** Who reviews: one of the reviewers for every game, or the question each time. */
+    /** The reviewer on top of the question before each review; all of them can be picked there. */
     final void reviewerChoice() {
-        String always = ReviewChooser.always();
+        String favourite = ReviewChooser.favourite();
         List<ReviewChooser.Option> options = new ArrayList<>(ReviewChooser.options());
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         list.addView(box, cardParams());
-        reviewer(box, "", "question", "Ask each time", "You choose for each game.", null, always);
+        reviewer(box, "", "question", "No favourite", "The recommended one is on top.", null, favourite);
         for (ReviewChooser.Option option : options) {
-            reviewer(box, option.id, option.icon, option.title, option.detail, option.recommended ? "Recommended" : null, always);
+            reviewer(box, option.id, option.icon, option.title, option.detail, option.recommended ? "Recommended" : null, favourite);
         }
     }
 
-    private void reviewer(LinearLayout box, String id, String icon, String title, String detail, String badge, String always) {
+    private void reviewer(LinearLayout box, String id, String icon, String title, String detail, String badge, String favourite) {
         LinearLayout row = CoachDialog.optionRow(this, look, icon, German.text(title), German.text(detail),
-            badge == null ? null : German.text(badge), id.equals(always));
+            badge == null ? null : German.text(badge), id.equals(favourite));
         row.setTag(new Entry(German.text(title), German.text(detail)));
         row.setOnClickListener(view -> {
-            ReviewChooser.setAlways(id);
+            ReviewChooser.setFavourite(id);
             render();
         });
         box.addView(row, wide(box.getChildCount() == 0 ? 0 : 8));
@@ -842,6 +845,8 @@ abstract class SettingsPages extends SettingsViews {
             CoachSettings.reviewButton(), CoachSettings::setReviewButton));
         add(app, switchRow("Genauigkeit im Spielverlauf", "Von Stockfish, wo Chess.com keinen eigenen Wert hat.",
             CoachSettings.historyAccuracy(), CoachSettings::setHistoryAccuracy));
+        add(app, switchRow("Brett von Chess.com", "Der Coach spielt auf dem echten Brett. Klappt das nicht, nimmt er sein eigenes.",
+            AppBoard.wanted(), AppBoard::setWanted));
         add(app, actionRow("Genauigkeit fehlt? Diagnose kopieren", "Öffne erst die Startseite, dann tipp hier. Ohne Namen und Partien.",
             () -> {
                 ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);

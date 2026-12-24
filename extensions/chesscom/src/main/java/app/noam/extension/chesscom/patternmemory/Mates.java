@@ -46,6 +46,7 @@ final class Mates {
         String fen = ply.fenBefore;
         List<String> now = inOne(fen);
         Puzzle puzzle = new Puzzle();
+        puzzle.game = game;
         if (!now.isEmpty()) {
             if (now.contains(ply.uci)) return null;
             puzzle.mate = 1;
