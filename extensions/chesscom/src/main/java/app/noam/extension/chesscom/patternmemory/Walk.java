@@ -166,6 +166,6 @@ final class Walk {
             return Pattern.compile((name.contains("lange") ? "lange" : "kurze") + "n? Rochade").matcher(sentence).find();
         }
         // "Turm g8" is not "Turm g8 nach c8".
-        return Pattern.compile("(?<![\\p{L}-])" + Pattern.quote(name) + "(?! nach| schlägt)(?![\\p{L}\\d])").matcher(sentence).find();
+        return Pattern.compile("(?<![\\p{L}-])" + Pattern.quote(name) + "(?! nach| schlägt [a-h][1-8])(?![\\p{L}\\d])").matcher(sentence).find();
     }
 }

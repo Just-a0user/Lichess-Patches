@@ -1,3 +1,16 @@
+# [1.27.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.26.0...v1.27.0) (2026-12-24)
+
+### Features
+
+* **Game Review:** asks who reviews before every game again, with your favourite on top; "Reviewer" in the bottom bar changes it in an open review
+* **Pattern Memory Coach:** while an explanation is read out, the board plays the moves it talks about, in Game Review too
+* **Pattern Memory Coach:** uses Chess.com's own board on its pages, and its own one where that does not work
+* **Pattern Memory Coach:** the self-test checks the board and says why it could not be used
+
+### Bug Fixes
+
+* **Game Review:** a reviewer picked once for every game no longer hides the others
+
 # [1.26.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.25.0...v1.26.0) (2026-12-23)
 
 ### Features
