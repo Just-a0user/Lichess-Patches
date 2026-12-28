@@ -11,6 +11,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
 import app.noam.patches.chesscom.shared.addArrowsState
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.shared.mutableStateFactory
 import app.noam.patches.chesscom.shared.returnString
@@ -47,7 +48,7 @@ val arrowsReviewsPatch = bytecodePatch(
 
     dependsOn(settingsPatch, arrowsReviewsResourcePatch, arrowsCorePatch)
 
-    execute {
+    hooks("Arrows in reviews", "arrowsReviewsPatched") {
         markFeaturePatched("arrowsReviewsPatched")
 
         // Game Review's own bottom bar draws a list of actions, so Arrows and Clear go in as two

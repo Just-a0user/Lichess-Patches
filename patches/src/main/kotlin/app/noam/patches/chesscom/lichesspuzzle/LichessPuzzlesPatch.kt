@@ -3,6 +3,7 @@ package app.noam.patches.chesscom.lichesspuzzle
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.document
@@ -11,8 +12,10 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.checkedVersion
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.shared.getterForLabel
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.returnString
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
@@ -142,6 +145,86 @@ private val Instruction.fieldReference get() = (this as? ReferenceInstruction)?.
 /** "Lcom/x/Y;" as Class.forName wants it. */
 private fun String.javaName() = substring(1, length - 1).replace('/', '.')
 
+/** The puzzle screens' models of one build. */
+private class PuzzleShapes(
+    val hubState: String,
+    /** The hub state's constructor, and where the user is in it; the path comes right after. */
+    val hub: List<String>,
+    val hubUser: Int,
+    val settingsLoaded: String,
+    val statsLoaded: String,
+    val pathStats: String,
+    val ratingStats: String,
+    val solution: String,
+    val classicState: String,
+    val ratingHistory: String,
+    val ratingPoint: String,
+)
+
+/** Finds the models by their constructors, which have outlived every renaming since 4.10.28. */
+context(context: BytecodePatchContext)
+private fun puzzleShapes(): PuzzleShapes {
+    val home = "Lcom/chess/features/puzzles/home/ui/"
+    val rated = "Lcom/chess/features/puzzles/rated/"
+    val pathUi = "Lcom/chess/features/path/ui/"
+    val models = "Lcom/chess/features/puzzles/db/model/"
+    val repositories = "Lcom/chess/internal/puzzles/"
+    class Shape(val type: String, val parameters: List<String>)
+    class Update(val type: String, val stats: String)
+    val made = mutableListOf<Shape>()
+    val updates = mutableListOf<Update>()
+    val solutions = mutableSetOf<String>()
+    context.classDefForEach { classDef ->
+        val type = classDef.type
+        if (listOf(home, rated, repositories).none { type.startsWith(it) }) return@classDefForEach
+        classDef.methods.forEach { method ->
+            val parameters = method.parameterTypes.map(CharSequence::toString)
+            when {
+                method.name == "<init>" -> made += Shape(type, parameters)
+                parameters.size == 1 && parameters[0].startsWith(pathUi) && method.returnType == parameters[0] ->
+                    updates += Update(type, parameters[0])
+                type.startsWith(repositories) && parameters.size == 4 && parameters[0] == "Ljava/util/List;" &&
+                    parameters[1].startsWith(models) && parameters[2] == "Z" -> solutions += parameters[1]
+            }
+        }
+    }
+    fun <T> Collection<T>.only(what: String, name: (T) -> String): T = distinctBy(name).singleOrNull()
+        ?: throw PatchException("$what not told apart: ${distinctBy(name).joinToString { name(it).substringAfterLast('/') }}")
+    fun user(shape: Shape) = shape.parameters.zipWithNext()
+        .indexOfFirst { (user, path) -> user.startsWith(home) && path.startsWith(home) }
+
+    val hub = made.filter { it.type.startsWith(home) && it.parameters.size in 13..22 && user(it) >= 0 }
+        .only("hub state") { it.type }
+    val settings = made.filter {
+        it.type.startsWith(rated) && it.parameters.take(3) == listOf(PUZZLE_SETTINGS, "Lcom/chess/coach/Coach;", MODE)
+    }.only("puzzle settings state") { it.type }
+    val statsMade = made.filter {
+        it.type.startsWith(rated) && it.parameters.size >= 3 && it.parameters[1].startsWith(models)
+    }
+    val stats = updates.filter { update -> statsMade.any { it.type == update.type } }.only("puzzle stats state") { it.type }
+    // The Classic layout's graph is extra: without it only the graph stays chess.com's.
+    val classic = made.filter {
+        it.type.startsWith("${rated}ui/") && it.parameters.size == 4 && it.parameters[1] == "I" &&
+            it.parameters[2] == "I" && it.parameters[3].startsWith("${rated}ui/")
+    }.distinctBy { it.type }.singleOrNull()
+    val graph = made.firstOrNull {
+        it.type == classic?.parameters?.get(3) && it.parameters.size == 3 && it.parameters[1] == "Ljava/util/List;"
+    }
+    return PuzzleShapes(
+        hubState = hub.type,
+        hub = hub.parameters,
+        hubUser = user(hub),
+        settingsLoaded = settings.type,
+        statsLoaded = stats.type,
+        pathStats = stats.stats,
+        ratingStats = statsMade.filter { it.type == stats.type }.only("rating stats") { it.parameters[1] }.parameters[1],
+        solution = solutions.only("puzzle solution") { it },
+        classicState = classic?.type ?: CLASSIC_STATE_41031,
+        ratingHistory = graph?.type ?: RATING_HISTORY_41031,
+        ratingPoint = graph?.parameters?.get(0) ?: RATING_POINT_41031,
+    )
+}
+
 @Suppress("unused")
 val lichessPuzzlesPatch = bytecodePatch(
     name = "Lichess Puzzles",
@@ -153,7 +236,7 @@ val lichessPuzzlesPatch = bytecodePatch(
 
     dependsOn(settingsPatch, lichessPuzzlesResourcePatch)
 
-    execute {
+    hooks("Lichess Puzzles", "lichessPuzzlesPatched") {
         markFeaturePatched("lichessPuzzlesPatched")
         val names = mutableClassDefBy(PUZZLES).methods
         fun name(stub: String, value: String) = names.first { it.name == stub }.returnString(value)
@@ -190,24 +273,30 @@ val lichessPuzzlesPatch = bytecodePatch(
                 method.parameterTypes[6].toString() == HUB_USER_41033 &&
                 method.parameterTypes[7].toString() == HUB_PATH_41033
         } == true
+        // A build nobody has looked at: the models are found by what they are made of, not by name.
+        val shapes = if (checkedVersion) null else puzzleShapes()
         val classicStateType = when {
+            shapes != null -> shapes.classicState
             v41031 -> CLASSIC_STATE_41031
             v41027 -> CLASSIC_STATE_41027
             else -> CLASSIC_STATE
         }
         val ratingHistoryType = when {
+            shapes != null -> shapes.ratingHistory
             v41031 -> RATING_HISTORY_41031
             v41027 -> RATING_HISTORY_41027
             else -> RATING_HISTORY
         }
         val ratingPointType = when {
+            shapes != null -> shapes.ratingPoint
             v41031 -> RATING_POINT_41031
             v41027 -> RATING_POINT_41027
             else -> RATING_POINT
         }
-        val solutionType = if (v41031 || v41027 || v41033) SOLUTION_41027 else SOLUTION
-        val ratingStatsType = if (v41031 || v41027 || v41033) RATING_STATS_41027 else RATING_STATS
+        val solutionType = shapes?.solution ?: if (v41031 || v41027 || v41033) SOLUTION_41027 else SOLUTION
+        val ratingStatsType = shapes?.ratingStats ?: if (v41031 || v41027 || v41033) RATING_STATS_41027 else RATING_STATS
         val pathStatsType = when {
+            shapes != null -> shapes.pathStats
             v41033 -> PATH_STATS_41033
             v41031 -> PATH_STATS_41031
             v41029 -> PATH_STATS_41029
@@ -511,6 +600,10 @@ val lichessPuzzlesPatch = bytecodePatch(
             )
         }
         when {
+            shapes != null -> hookHubState(
+                shapes.hubState, shapes.hub[shapes.hubUser + 1], shapes.hub[shapes.hubUser],
+                arity = shapes.hub.size, pathIndex = shapes.hubUser + 1, userIndex = shapes.hubUser,
+            )
             classDefByOrNull(HUB_STATE_41033)?.methods?.any { method ->
                 method.name == "<init>" && method.parameterTypes.size == 17 &&
                     method.parameterTypes[6].toString() == HUB_USER_41033 &&
@@ -644,6 +737,7 @@ val lichessPuzzlesPatch = bytecodePatch(
         // 4.10.31 renamed this state to t$m0; older builds have a same-named class of their own,
         // so only look it up when the build is 4.10.31.
         val settingsLoaded = when {
+            shapes != null -> mutableClassDefBy(shapes.settingsLoaded)
             v41033 -> mutableClassDefBy(SETTINGS_LOADED_41033)
             v41031 -> mutableClassDefBy(SETTINGS_LOADED_41031)
             else -> mutableClassDefByOrNull(SETTINGS_LOADED)
@@ -730,6 +824,7 @@ val lichessPuzzlesPatch = bytecodePatch(
 
         // The Classic layout needs path stats, which guest mode never loads.
         val statsLoaded = when {
+            shapes != null -> mutableClassDefBy(shapes.statsLoaded)
             v41033 -> mutableClassDefBy(STATS_LOADED_41033)
             v41031 -> mutableClassDefBy(STATS_LOADED_41031)
             else -> mutableClassDefByOrNull(STATS_LOADED)
@@ -961,7 +1056,7 @@ val lichessPuzzlesPatch = bytecodePatch(
                     move-result $text
                 """,
             )
-            return@execute
+            return@hooks
         }
         throw PatchException("The Puzzles tab menu was not found")
     }

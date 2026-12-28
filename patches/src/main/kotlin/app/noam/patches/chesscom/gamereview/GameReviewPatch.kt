@@ -20,6 +20,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
 import app.noam.patches.chesscom.shared.getterForLabel
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.upsell.NavigateFingerprint
 import app.noam.patches.chesscom.upsell.ShowDialogDirectionFingerprint
@@ -437,7 +438,7 @@ val gameReviewPatch = bytecodePatch(
 
     dependsOn(settingsPatch, lichessMarksResourcePatch, ceeBestMovePatch)
 
-    execute {
+    hooks("Unlimited Game Review", "gameReviewPatched") {
         markFeaturePatched("gameReviewPatched")
 
         // Opening Game Review asks who reviews: navigate(activity, directions) for the full

@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -25,7 +26,7 @@ val noAdsPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("No ads", "noAdsPatched") {
         markFeaturePatched("noAdsPatched")
 
         // The ads initializer's one interface method: the "ads enabled" state everything waits on.

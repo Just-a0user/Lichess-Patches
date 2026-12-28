@@ -169,6 +169,9 @@ public final class Features {
     private Features() {}
 
     // Patch markers: the matching patch replaces each body with "return true".
+    /** "Patch: why|Patch: why" for what did not fit the chess.com build that was patched; filled in by the patches. */
+    public static String leftOut() { return ""; }
+
     public static boolean limitToastsPatched() { return false; }
     public static boolean shortTimeControlsPatched() { return false; }
     public static boolean hidePremiumPatched() { return false; }

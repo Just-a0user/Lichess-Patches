@@ -11,6 +11,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.shared.returnString
 import app.noam.patches.chesscom.shared.toBinaryName
@@ -86,7 +87,7 @@ val arcadePatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("Arcade animations", "arcadePatched") {
         markFeaturePatched("arcadePatched")
 
         // The extension builds Arcade's move settings out of these (obfuscated) classes.

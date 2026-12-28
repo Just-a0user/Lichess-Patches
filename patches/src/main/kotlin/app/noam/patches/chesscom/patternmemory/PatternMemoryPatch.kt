@@ -12,6 +12,7 @@ import app.noam.patches.chesscom.home.HomeContentToStringFingerprint
 import app.noam.patches.chesscom.lichesspuzzle.lichessPuzzlesPatch
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.shared.returnString
 import app.noam.patches.chesscom.stockfish.stockfishPatch
@@ -145,7 +146,7 @@ val patternMemoryPatch = bytecodePatch(
 
     dependsOn(settingsPatch, stockfishPatch, lichessPuzzlesPatch, arrowsReviewsPatch, patternMemoryResourcePatch)
 
-    execute {
+    hooks("Pattern Memory Coach", "patternMemoryPatched", keep = true) {
         markFeaturePatched("patternMemoryPatched")
         if (!hookSession()) logger.warning("Pattern Memory Coach: the session was not found, the name may have to be typed in")
         val models = hookAccuracyModels()

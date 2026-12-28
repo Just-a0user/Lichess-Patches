@@ -9,6 +9,7 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import app.noam.patches.chesscom.misc.extension.extensionHookPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
@@ -90,7 +91,7 @@ val diagnosticsPatch = bytecodePatch(
 
     dependsOn(extensionHookPatch, diagnosticsResourcePatch)
 
-    execute {
+    hooks("Diagnostics", "diagnosticsPatched") {
         markFeaturePatched("diagnosticsPatched")
 
         val calls = mutableMapOf<String, MutableSet<String>>()

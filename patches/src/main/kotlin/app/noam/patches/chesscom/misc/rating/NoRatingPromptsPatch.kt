@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -20,7 +21,7 @@ val noRatingPromptsPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("No rating prompts", "noRatingPromptsPatched") {
         markFeaturePatched("noRatingPromptsPatched")
 
         val manager = mutableClassDefBy("Lcom/chess/ratedialog/PleaseRateManager;")

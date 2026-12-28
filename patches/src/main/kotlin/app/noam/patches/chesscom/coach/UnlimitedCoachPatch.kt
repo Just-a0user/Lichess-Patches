@@ -13,6 +13,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 
 private const val COACH = "${Constants.EXTENSION_PACKAGE}/coach/Coach;"
@@ -26,7 +27,7 @@ val unlimitedCoachPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("Unlimited Play Coach", "unlimitedCoachPatched") {
         markFeaturePatched("unlimitedCoachPatched")
 
         // canStartCoachedGame(): with the quota always open, the setup screen never shows the

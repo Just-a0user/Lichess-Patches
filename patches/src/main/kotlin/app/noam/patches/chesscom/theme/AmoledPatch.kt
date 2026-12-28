@@ -9,6 +9,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -44,7 +45,7 @@ val amoledPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("AMOLED black", "amoledPatched") {
         markFeaturePatched("amoledPatched")
 
         // Each background getter of the dark scheme: return Amoled.color(value, role).

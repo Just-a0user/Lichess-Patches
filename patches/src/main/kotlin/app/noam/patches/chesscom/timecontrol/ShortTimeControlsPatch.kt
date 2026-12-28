@@ -12,6 +12,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.indexOfFirstOrThrow
 import app.noam.patches.chesscom.shared.indexOfLast
 import app.noam.patches.chesscom.shared.markFeaturePatched
@@ -47,7 +48,7 @@ val shortTimeControlsPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("Time controls under a minute", "shortTimeControlsPatched") {
         markFeaturePatched("shortTimeControlsPatched")
 
         // The setter: slider stop -> minutes, instead of max(stop, 1).
@@ -172,6 +173,9 @@ val shortTimeControlsPatch = bytecodePatch(
                 mutableClassDefByOrNull(type)?.takeIf { classDef ->
                     classDef.methods.any { it.name == "i" && it.returnType == "V" && it.parameterTypes.size == 7 }
                 }
+            } ?: mutableClassDefByOrNull { classDef ->
+                classDef.type.startsWith("Lcom/chess/features/gamesetup/compose/") &&
+                    classDef.methods.any { it.name == "i" && it.returnType == "V" && it.parameterTypes.size == 7 }
             } ?: throw PatchException("The custom time row was not found")
             // 1) The slider range: 0..max -> sliderMin()..max for the minutes stepper (max 120).
             val stepper = gamesetup.methods.single {

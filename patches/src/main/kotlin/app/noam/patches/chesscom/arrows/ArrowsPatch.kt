@@ -10,6 +10,7 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -129,7 +130,7 @@ val arrowsPatch = bytecodePatch(
 
     dependsOn(settingsPatch, arrowsResourcePatch, arrowsCorePatch)
 
-    execute {
+    hooks("Arrows in games", "arrowsPatched") {
         markFeaturePatched("arrowsPatched")
 
         // 4.10.23's bot bar is one Compose method with a separate branch for every game state, so

@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 
 @Suppress("unused")
@@ -19,7 +20,7 @@ val limitToastsPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("Limits as toasts", "limitToastsPatched") {
         markFeaturePatched("limitToastsPatched")
 
         // show(router, direction, fragmentManager): p1 = direction, p2 = fragmentManager.

@@ -13,6 +13,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 
 private const val BOT_UNLOCK = "${Constants.EXTENSION_PACKAGE}/botunlock/BotUnlock;"
@@ -26,7 +27,7 @@ val botUnlockPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("Unlock all bots", "botUnlockPatched") {
         markFeaturePatched("botUnlockPatched")
 
         // Bot.PersonalityBot.i() -> boolean (canPlay). Removed (inlined) in 4.10.23.

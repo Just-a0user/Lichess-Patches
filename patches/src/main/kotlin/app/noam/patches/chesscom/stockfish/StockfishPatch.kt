@@ -12,6 +12,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.shared.returnString
 import java.io.BufferedInputStream
@@ -942,7 +943,7 @@ val stockfishPatch = bytecodePatch(
 
     dependsOn(settingsPatch, stockfishResourcePatch)
 
-    execute {
+    hooks("Stockfish analysis", "stockfishPatched", keep = true) {
         markFeaturePatched("stockfishPatched")
 
         val state = mutableClassDefByOrNull(BOARD_STATE)

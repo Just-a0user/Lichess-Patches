@@ -8,6 +8,7 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.shared.returnString
 import app.noam.patches.chesscom.shared.toBinaryName
@@ -60,7 +61,7 @@ val customHomePatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("Customize Home screen", "customHomePatched") {
         markFeaturePatched("customHomePatched")
 
         // 4.10.18 still has the older Home list; 4.10.23 only has the redesign.

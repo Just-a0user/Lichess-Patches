@@ -6,6 +6,7 @@ import app.noam.patches.chesscom.misc.diagnostics.asStatic
 import app.noam.patches.chesscom.misc.diagnostics.signature
 import app.noam.patches.chesscom.misc.extension.extensionHookPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -33,7 +34,7 @@ val postLinksPatch = bytecodePatch(
 
     dependsOn(extensionHookPatch)
 
-    execute {
+    hooks("Fix posts from notifications") {
         var links = 0
         var pages = 0
         val found = mutableMapOf<String, MutableSet<String>>()

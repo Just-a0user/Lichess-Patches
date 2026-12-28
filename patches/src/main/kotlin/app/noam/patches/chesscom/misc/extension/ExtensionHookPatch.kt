@@ -5,6 +5,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.patch.bytecodePatch
 import app.noam.patches.chesscom.shared.Constants
 import app.noam.patches.chesscom.shared.indexOfFirstOrThrow
+import app.noam.patches.chesscom.shared.startPort
 import com.android.tools.smali.dexlib2.Opcode
 
 internal object MainApplicationOnCreateFingerprint : Fingerprint(
@@ -21,6 +22,7 @@ internal val extensionHookPatch = bytecodePatch(
     extendWith(Constants.EXTENSION_FILE)
 
     execute {
+        startPort()
         MainApplicationOnCreateFingerprint.method.apply {
             val superCall = indexOfFirstOrThrow(description = "super.onCreate()") {
                 it.opcode == Opcode.INVOKE_SUPER

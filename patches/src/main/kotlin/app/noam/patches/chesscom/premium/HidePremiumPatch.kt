@@ -14,6 +14,7 @@ import app.noam.patches.chesscom.home.HomeContentToStringFingerprint
 import app.noam.patches.chesscom.misc.settings.MoreMenuStateToStringFingerprint
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.indexOfFirstOrThrow
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import com.android.tools.smali.dexlib2.Opcode
@@ -78,7 +79,7 @@ val hidePremiumPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("Hide Premium-only content", "hidePremiumPatched") {
         markFeaturePatched("hidePremiumPatched")
 
         // 4.10.27 dropped the sale-offer model this fingerprint found; the old offer type stays as

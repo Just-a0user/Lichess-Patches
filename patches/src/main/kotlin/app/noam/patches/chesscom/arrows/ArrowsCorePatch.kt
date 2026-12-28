@@ -9,6 +9,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.arcade.StandardAnimationsToStringFingerprint
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.returnString
 import app.noam.patches.chesscom.shared.toBinaryName
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -32,7 +33,7 @@ internal val arrowsCorePatch = bytecodePatch(
 ) {
     compatibleWith(Constants.COMPATIBILITY)
 
-    execute {
+    hooks("Board layers") {
         // The boards' touches go to the drawing first while arrows are on (both boards: the older
         // one and the newer v2 one some screens use).
         listOf(BOARD, V2_BOARD).forEach { board ->

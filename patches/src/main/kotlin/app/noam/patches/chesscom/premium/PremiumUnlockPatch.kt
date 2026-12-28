@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 
 private const val PREMIUM_UNLOCK = "${Constants.EXTENSION_PACKAGE}/premium/PremiumUnlock;"
@@ -23,7 +24,7 @@ val premiumUnlockPatch = bytecodePatch(
 
     dependsOn(settingsPatch)
 
-    execute {
+    hooks("Unlock Premium content", "premiumUnlockPatched") {
         markFeaturePatched("premiumUnlockPatched")
 
         // SessionStore.K(): every tier-derived check (isPremium, isAtLeastGold...) reads the

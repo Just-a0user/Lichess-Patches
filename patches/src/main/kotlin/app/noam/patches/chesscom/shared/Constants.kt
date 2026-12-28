@@ -20,6 +20,17 @@ internal object Constants {
     const val CHESSCOM_VERSION_41033 = "4.10.33-googleplay"
     const val CHESSCOM_VERSION_41031 = "4.10.31-googleplay"
 
+    // Nobody has looked inside this one yet: what does not fit is left out (see Port.kt).
+    const val CHESSCOM_VERSION_41040 = "4.10.40-googleplay"
+
+    val CHECKED_VERSIONS = setOf(
+        CHESSCOM_VERSION_41033,
+        CHESSCOM_VERSION_41031,
+        CHESSCOM_VERSION_41029,
+        CHESSCOM_VERSION_41028,
+        CHESSCOM_VERSION_41027,
+    )
+
     val COMPATIBILITY = Compatibility(
         packageName = CHESSCOM_PACKAGE,
         name = "Chess.com",
@@ -30,6 +41,7 @@ internal object Constants {
             AppTarget(version = CHESSCOM_VERSION_41029),
             AppTarget(version = CHESSCOM_VERSION_41028),
             AppTarget(version = CHESSCOM_VERSION_41027),
+            AppTarget(version = CHESSCOM_VERSION_41040, isExperimental = true),
         ),
     )
 
