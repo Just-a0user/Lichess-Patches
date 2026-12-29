@@ -185,7 +185,7 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
   Partien, zum Beispiel wenn du in 7 von 10 höchstens eine Figur eingestellt hast. Eine bestimmte Wertung verspricht er nicht.
 - **Tagesplan:** etwa 10 Minuten: fällige Wiederholungen, neue Puzzles, das Thema deiner Stufe und eine Partie zum Raten. Alles
   gemischt, mit ruhigen Stellungen dazwischen. Vor jedem Zug sagst du erst, was los ist: etwas gewinnen, etwas retten oder
-  normaler Zug (abschaltbar). Mit Serie, und ab und zu darfst du einen Tag aussetzen.
+  normaler Zug (abschaltbar). Mit Serie und auf Wunsch einer täglichen Erinnerung; ab und zu darf ein Tag fehlen.
 - **Warum nicht …?** Spiel bei einer Erklärung einen eigenen Zug, und der Coach zeigt mit Stockfish, was danach passiert.
 - **Matt-Training:** Matts in einem und zwei Zügen, die du in deinen eigenen Partien verpasst hast.
 - **Was ist zu holen?** Du tippst in Stellungen aus deinen Partien an, was man mit Gewinn schlagen kann, bei dir und beim Gegner.
