@@ -126,6 +126,25 @@ final class Recap {
         return picked;
     }
 
+    /** The moments, and a quiet one among them: not every question may have a trick to it. */
+    static List<CoachPly> questions(CoachGame game, boolean white) {
+        List<CoachPly> picked = moments(game, white);
+        if (picked.size() < 2) return picked;
+        for (CoachPly ply : game.plies) {
+            if (ply.white != white || picked.contains(ply) || !Calm.quiet(game, ply)) continue;
+            if (picked.size() == MOMENTS) picked.remove(cheapest(game, picked));
+            picked.add(ply);
+            Collections.sort(picked, Comparator.comparingInt(one -> one.index));
+            break;
+        }
+        return picked;
+    }
+
+    private static CoachPly cheapest(CoachGame game, List<CoachPly> moments) {
+        return Collections.min(moments, Comparator.comparingDouble(
+            ply -> ply.isMistake() ? ply.loss() : game.plies.get(ply.index - 1).loss() / 2));
+    }
+
     /** Whether a guess is as good as the engine's move; any mate is. */
     static boolean right(CoachPly ply, String uci) {
         return uci.equals(ply.bestMove) || ply.alternatives.contains(uci) || Mates.inOne(ply.fenBefore).contains(uci);
@@ -136,7 +155,7 @@ final class Recap {
         switch (motif) {
             case MISSED_MATE: return "Schau bei jedem Zug zuerst alle deine Schachs an.";
             case ALLOWED_MATE: return "Prüf vor jedem Zug, welche Schachs dein Gegner hat.";
-            case HANGING_PIECE: return "Frag dich vor jedem Zug: Ist danach alles gedeckt?";
+            case HANGING_PIECE: return "Frag dich vor jedem Zug: Was kann mein Gegner danach mit Gewinn schlagen?";
             case BAD_TRADE: return "Zähl vor jedem Schlagen: Was bekommst du, und was nimmt der Gegner danach?";
             case ALLOWED_ATTACK:
             case IGNORED_THREAT: return "Frag dich nach jedem Zug des Gegners: Was droht er?";
@@ -146,7 +165,7 @@ final class Recap {
             case ALLOWED_FORK:
             case ALLOWED_PIN:
             case ALLOWED_SKEWER: return "Achte darauf, welche deiner Figuren auf einer Linie oder in Springerweite stehen.";
-            case OPENING_MISTAKE: return "Übe jeden Tag eine Eröffnung im Eröffnungs-Trainer.";
+            case OPENING_MISTAKE: return "Am Anfang reichen drei Dinge: ein Bauer in die Mitte, Springer und Läufer heraus, dann rochieren.";
             case ENDGAME_MISTAKE: return "Spiel jeden Tag eine gewonnene Stellung zu Ende.";
             default: return "Nimm dir vor jedem Zug Zeit für die Frage, welche Figur am schlechtesten steht.";
         }

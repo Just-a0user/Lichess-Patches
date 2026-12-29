@@ -18,6 +18,7 @@ final class InsightScreen extends CoachUi {
         InsightScreen screen = new InsightScreen(activity);
         LinearLayout root = screen.page("Wochenbericht");
         Week week = Week.of(games, user, CoachSettings.today());
+        week.theme = CoachSettings.theme();
         if (week.now.games == 0) {
             screen.row(screen.card(), "Keine Partien", week.spoken(), null);
         } else {

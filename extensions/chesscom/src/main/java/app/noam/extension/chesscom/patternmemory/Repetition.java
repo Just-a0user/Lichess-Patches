@@ -8,12 +8,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Brings a puzzle you got wrong back after 1, 3 and 7 days, until it sits. A wrong answer starts it
- * again at one day. Plain data, no Android types; days are counted from the epoch in local time.
+ * Brings a puzzle you got wrong back after 1, 3, 7, 21 and 60 days, until it sits. A wrong answer starts it
+ * again at one day. One solved at once comes back a single time, after a week: it may have been luck. Plain data, no Android types; days are counted from the epoch in local time.
  */
 public final class Repetition {
     /** Days until a puzzle comes back, by how often it was solved since the last wrong answer. */
-    private static final int[] DAYS = {1, 3, 7};
+    private static final int[] DAYS = {1, 3, 7, 21, 60};
+    /** The stage of one that was solved at once, and how long it waits. */
+    private static final int CHECK = DAYS.length, CHECK_DAYS = 7;
 
     private static final class Entry {
         int stage;
@@ -31,7 +33,7 @@ public final class Repetition {
             if (f.length != 3) continue;
             try {
                 Entry entry = new Entry();
-                entry.stage = Math.max(0, Math.min(DAYS.length - 1, Integer.parseInt(f[1])));
+                entry.stage = Math.max(0, Math.min(CHECK, Integer.parseInt(f[1])));
                 entry.due = Long.parseLong(f[2]);
                 repetition.entries.put(f[0], entry);
             } catch (NumberFormatException ignored) {
@@ -50,8 +52,8 @@ public final class Repetition {
     }
 
     /**
-     * Records an answer. True when the puzzle is finished: solved the first time it was ever tried, or
-     * solved after its last wait. Solving one again before it is due does not move it forward.
+     * Records an answer. True when the puzzle is finished: solved
+     * after its last wait. Solving one again before it is due does not move it forward.
      */
     public boolean answer(String key, boolean correct, long today) {
         Entry entry = entries.get(key);
@@ -61,7 +63,12 @@ public final class Repetition {
             entry.due = today + DAYS[0];
             return false;
         }
-        if (entry == null) return true;
+        if (entry == null) {
+            entries.put(key, entry = new Entry());
+            entry.stage = CHECK;
+            entry.due = today + CHECK_DAYS;
+            return false;
+        }
         if (left(entry, today) > 0) return false;
         if (entry.stage + 1 >= DAYS.length) {
             entries.remove(key);
@@ -91,6 +98,13 @@ public final class Repetition {
     private static int left(Entry entry, long today) {
         long days = entry.due - today;
         return days <= 0 || days > DAYS[DAYS.length - 1] ? 0 : (int) days;
+    }
+
+    /** How many were solved at once and only wait for their one check. */
+    public int once() {
+        int count = 0;
+        for (Entry entry : entries.values()) if (entry.stage == CHECK) count++;
+        return count;
     }
 
     public int size() {

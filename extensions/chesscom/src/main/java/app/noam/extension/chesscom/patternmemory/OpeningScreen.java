@@ -151,6 +151,7 @@ final class OpeningScreen extends CoachUi {
         verdict.setText(right + " von " + asked + " Zügen auf Anhieb");
         explanation.setText(right == asked ? "Diese Variante sitzt." : "Spiel sie noch mal, bis alle Züge sitzen.");
         again.setVisibility(View.VISIBLE);
+        Practice.practised(LearnPlan.Stage.OPENING_PLAY, DayPlan.GOALS[DayPlan.THEME]);
     }
 
     @Override

@@ -21,8 +21,8 @@ final class LearnPlan {
 
     enum Stage {
         SAFE("Nichts mehr einstellen", "höchstens eine Figur eingestellt", 7, 10,
-            "Schau vor jedem Zug, ob danach alle deine Figuren gedeckt sind. Eine Figur ohne Schutz kann dein Gegner "
-                + "einfach nehmen. Zwei Sekunden Kontrolle bringen dir mehr als jede Eröffnung."),
+            "Schau vor jedem Zug: Kann dein Gegner danach etwas mit Gewinn schlagen? Eine Figur ohne Schutz nimmt er "
+                + "einfach. Zwei Sekunden Kontrolle bringen dir mehr als jede Eröffnung."),
         LISTEN("Drohungen sehen", "keine Drohung übersehen", 7, 10,
             "Frag dich nach jedem Zug des Gegners: Was will er damit? Greift er etwas an? Erst wenn du das weißt, suchst "
                 + "du deinen eigenen Zug."),
@@ -53,6 +53,17 @@ final class LearnPlan {
             this.window = window;
             this.lesson = lesson;
         }
+
+        /** Whether the puzzle practises just this. */
+        boolean trains(Puzzle puzzle) {
+            if (puzzle.calm) return false;
+            switch (this) {
+                case LISTEN: return puzzle.threat;
+                case TAKE: return !puzzle.threat && puzzle.motif != null && Family.of(puzzle.motif) == Family.GIFT;
+                case MATE: return puzzle.mate > 0;
+                default: return false;
+            }
+        }
     }
 
     /** One of the games a stage looks at. */
@@ -70,7 +81,7 @@ final class LearnPlan {
         final Stage stage;
         /** Newest first, at most the stage's window. */
         final List<Sample> samples = new ArrayList<>();
-        /** Done now or some time before; a stage once done stays done. */
+        /** Done now or some time before. */
         boolean passed;
 
         Step(Stage stage) {
@@ -107,10 +118,13 @@ final class LearnPlan {
 
     /** {@code passed}: the names of the stages done before. */
     static LearnPlan of(List<CoachGame> games, String user, Set<String> passed) {
-        List<CoachGame> newest = new ArrayList<>();
+        List<CoachGame> newest = new ArrayList<>(), bullet = new ArrayList<>();
         for (CoachGame game : games) {
-            if (PatternMiner.sideOf(game, user) != null && game.plies.size() >= SHORT) newest.add(game);
+            if (PatternMiner.sideOf(game, user) == null || game.plies.size() < SHORT) continue;
+            (Repeated.timeClass(game) == Repeated.BULLET ? bullet : newest).add(game);
         }
+        // With seconds on the clock nobody shows what they know; only who plays nothing else is measured by it.
+        if (newest.isEmpty()) newest = bullet;
         Collections.sort(newest, (a, b) -> Badges.order(b).compareTo(Badges.order(a)));
         LearnPlan plan = new LearnPlan();
         for (Stage stage : Stage.values()) {
@@ -126,9 +140,9 @@ final class LearnPlan {
         return plan;
     }
 
-    /** The stage to work on: the first not done yet, or null once all are. */
+    /** The stage to work on: the first not done yet or lost again, or null once all are done. */
     Step current() {
-        for (Step step : steps) if (!step.passed) return step;
+        for (Step step : steps) if (!step.passed || step.slipping()) return step;
         return null;
     }
 

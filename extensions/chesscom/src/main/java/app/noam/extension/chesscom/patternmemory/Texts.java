@@ -267,10 +267,11 @@ final class Texts {
         return upper(played) + " verliert nichts sofort, aber " + where + " war klar mehr drin.";
     }
 
-    /** The price in pawns; empty for mates, where the number means nothing, and for next to nothing. */
+    /** The price in pieces; empty for mates, where it means nothing, and for next to nothing. */
     static String cost(float loss) {
-        if (loss < 0.3f || loss > 15f) return "";
-        return String.format(Locale.GERMAN, "Der Unterschied ist etwa %.1f Bauern wert.", loss);
+        if (loss < 0.7f || loss > 15f) return "";
+        return "Das macht etwa so viel aus wie " + (loss < 1.5f ? "ein Bauer" : loss < 2.5f ? "zwei Bauern"
+            : loss < 4f ? "ein Springer oder Läufer" : loss < 7f ? "ein Turm" : "eine Dame") + ".";
     }
 
     /**
@@ -322,10 +323,9 @@ final class Texts {
         return Integer.parseInt(date.substring(8)) + "." + Integer.parseInt(date.substring(5, 7)) + "." + date.substring(0, 4);
     }
 
-    static String trend(int recent, int earlier) {
-        if (earlier == 0 && recent == 0) return "";
-        if (recent > earlier) return "steigt";
-        if (recent < earlier) return "sinkt";
-        return "gleich";
+    /** Whether something comes up more or less often per move than before; empty while that could be luck. */
+    static String trend(int recent, int recentMoves, int earlier, int earlierMoves) {
+        int change = Rates.change(recent, recentMoves, earlier, earlierMoves, Rates.ONE);
+        return change > 0 ? "wird öfter" : change < 0 ? "wird seltener" : "";
     }
 }

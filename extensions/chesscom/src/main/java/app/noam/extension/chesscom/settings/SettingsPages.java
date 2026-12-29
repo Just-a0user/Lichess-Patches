@@ -1101,6 +1101,8 @@ abstract class SettingsPages extends SettingsViews {
         list.addView(puzzles, cardParams());
         add(puzzles, switchRow("Auch Ungenauigkeiten als Puzzle", null, CoachSettings.inaccuracyPuzzles(),
             CoachSettings::setInaccuracyPuzzles));
+        add(puzzles, switchRow("Erst denken, dann ziehen", "Im Tagesplan sagst du zuerst, was in der Stellung los ist.", CoachSettings.think(),
+            CoachSettings::setThink));
         add(puzzles, switchRow("Vibration bei Antworten", "Ein kurzes Zeichen für richtig und falsch.", CoachSettings.haptics(),
             CoachSettings::setHaptics));
         int done = CoachSettings.donePuzzles().size(), waiting = CoachSettings.repetition().size();
@@ -1112,7 +1114,7 @@ abstract class SettingsPages extends SettingsViews {
                 })));
         }
         list.addView(caption("Du findest die Puzzles unter Taktikaufgaben, Kachel \"Meine Fehler-Puzzles\". Falsch "
-            + "gelöste kommen nach 1, 3 und 7 Tagen wieder."));
+            + "gelöste kommen nach 1, 3, 7, 21 und 60 Tagen wieder, richtig gelöste einmal nach einer Woche."));
 
         list.addView(header("Stimme"));
         LinearLayout voice = card();
@@ -1221,11 +1223,11 @@ abstract class SettingsPages extends SettingsViews {
         list.addView(header("Fehlermuster"));
         list.addView(segments(labels(CoachSettings.PATTERN_COUNTS, ""), CoachSettings.patternCountIndex(),
             CoachSettings::setPatternCountIndex), cardParams());
-        list.addView(caption("So viele Fehlermuster stehen oben im Bericht."));
+        list.addView(caption("So viele Fehlermuster stehen unter Alle Fehlerarten."));
         list.addView(header("Trend"));
         list.addView(segments(labels(CoachSettings.TREND_WINDOWS, ""), CoachSettings.trendWindowIndex(),
             CoachSettings::setTrendWindowIndex), cardParams());
-        list.addView(caption("Der Trend vergleicht diese letzten Partien mit den davor."));
+        list.addView(caption("Der Trend vergleicht diese letzten Partien mit den davor. Er steht nur da, wenn es kein Zufall sein kann."));
         list.addView(header("Trainer"));
         list.addView(segments(new String[]{"Alles", "Eröffnungen", "Fehler"}, CoachSettings.trainer(),
             CoachSettings::setTrainer), cardParams());

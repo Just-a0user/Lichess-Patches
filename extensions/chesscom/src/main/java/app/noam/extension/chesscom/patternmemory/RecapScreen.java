@@ -66,7 +66,7 @@ final class RecapScreen extends CoachUi {
                 fill();
             }));
 
-        int moments = Recap.moments(game, recap.white).size();
+        int moments = Recap.questions(game, recap.white).size();
         if (moments > 0) {
             addButton(button("Rate den Zug (" + moments + ")", true, () -> GuessScreen.show(activity, game, this::newBadges)));
         }
@@ -96,6 +96,7 @@ final class RecapScreen extends CoachUi {
         if (recap.worst == null) return null;
         PatternMiner.Options options = new PatternMiner.Options();
         options.inaccuracyPuzzles = true;
+        options.level = Choice.HARD;
         Puzzle worst = null;
         for (Puzzle puzzle : PatternMiner.mine(Collections.singletonList(recap.game), CoachSettings.username(), options).puzzles) {
             if (worst == null || puzzle.loss > worst.loss) worst = puzzle;

@@ -286,7 +286,7 @@ public final class CoachSettings {
         return false;
     }
 
-    /** Puzzle keys that are finished: solved on the first try, or solved again after every wait. */
+    /** Puzzle keys that are finished: solved again after every wait. */
     public static java.util.Set<String> donePuzzles() {
         SharedPreferences preferences = Features.preferences();
         java.util.Set<String> done = preferences == null ? null : preferences.getStringSet(DONE, null);
@@ -306,11 +306,14 @@ public final class CoachSettings {
 
     /** The first answer to one of your puzzles, wherever it was given: for the day's plan, your level and its next date. */
     public static synchronized void answered(Puzzle puzzle, boolean correct) {
+        // A quiet position is only there so that nobody knows whether there is something to find.
+        if (puzzle.calm) return;
         Practice.answered(puzzle, correct);
+        if (puzzle.extra) return;
         answered(puzzle.key, correct);
     }
 
-    /** Keeps the first answer to a puzzle in a session: wrong ones come back after 1, 3 and 7 days. */
+    /** Keeps the first answer to a puzzle in a session: wrong ones come back after 1, 3, 7, 21 and 60 days, others once. */
     public static synchronized void answered(String key, boolean correct) {
         SharedPreferences preferences = Features.preferences();
         if (preferences == null || key == null) return;
@@ -534,6 +537,26 @@ public final class CoachSettings {
 
     static void setRivalIndex(int index) {
         putInt("coach_rival", clamp(index, RIVALS.length));
+    }
+
+    /** The thinking routine in the daily puzzles: first say what is going on, then move. */
+    public static boolean think() {
+        return bool("coach_think", true);
+    }
+
+    public static void setThink(boolean on) {
+        putBool("coach_think", on);
+    }
+
+    /** The stage the coach works on with you, or null once all are done; kept from the last look at the plan. */
+    static LearnPlan.Stage theme() {
+        String name = string("coach_theme", LearnPlan.Stage.SAFE.name());
+        for (LearnPlan.Stage stage : LearnPlan.Stage.values()) if (stage.name().equals(name)) return stage;
+        return null;
+    }
+
+    static void setTheme(LearnPlan.Stage stage) {
+        putString("coach_theme", stage == null ? "none" : stage.name());
     }
 
     /** The stages of the {@link LearnPlan} done so far. */

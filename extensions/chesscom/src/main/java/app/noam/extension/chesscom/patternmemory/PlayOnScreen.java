@@ -232,6 +232,7 @@ final class PlayOnScreen extends CoachUi {
             end = "Remis: Die Stellung stand zum dritten Mal auf dem Brett.";
         }
         if (end == null) return false;
+        Practice.practised(chance.endgame != null ? LearnPlan.Stage.END : LearnPlan.Stage.WIN, DayPlan.GOALS[DayPlan.THEME]);
         turn++;
         board.show(now, chance.white, null);
         board.lastMove(moves.get(moves.size() - 1));

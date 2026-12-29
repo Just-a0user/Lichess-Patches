@@ -13,9 +13,9 @@ import java.util.Set;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.gamereview.BoardUtil;
 
-/** "Is everything protected?": tap every piece of yours that nothing protects, in positions from your games. */
+/** "What can be taken?": tap every piece, yours and the opponent's, that can be won, in positions from your games. */
 final class LooseScreen extends CoachUi {
-    private static final int GOOD = 0xFF81B64C, BAD = 0xFFFA6A5E, PICKED = 0xFFF7C631, ROUND = 5;
+    private static final int GOOD = 0xFF81B64C, BAD = 0xFFFA6A5E, PICKED = 0xFFF7C631, ROUND = 4;
 
     private final List<Loose.Task> tasks;
     private final Set<Integer> picked = new HashSet<>();
@@ -23,19 +23,22 @@ final class LooseScreen extends CoachUi {
     private TextView task, verdict, explanation, next;
     private int index, right;
     private boolean checked;
+    private Runnable closed;
 
     private LooseScreen(Activity activity, List<Loose.Task> tasks) {
         super(activity);
         this.tasks = tasks;
     }
 
-    static void show(Activity activity, List<CoachGame> games, String user) {
+    static void show(Activity activity, List<CoachGame> games, String user, Runnable closed) {
         List<Loose.Task> tasks = Loose.of(games, user, ROUND, new Random());
         if (tasks.isEmpty()) {
             Utils.toast("Dafür braucht der Coach erst analysierte Partien.");
             return;
         }
-        new LooseScreen(activity, tasks).build();
+        LooseScreen screen = new LooseScreen(activity, tasks);
+        screen.closed = closed;
+        screen.build();
     }
 
     private void build() {
@@ -46,19 +49,19 @@ final class LooseScreen extends CoachUi {
         explanation = line(16, TEXT, false);
         next = button("Prüfen", true, this::next);
         addButton(next);
-        note("Gedeckt heißt: Eine eigene Figur könnte dort zurückschlagen. Bauern und König zählen hier nicht.");
+        note("Mit Gewinn heißt: Die Figur ist ungedeckt oder mehr wert als die, die sie schlägt. Bauern zählen auch.");
         load();
         showFullScreen(root);
     }
 
     private void load() {
         Loose.Task now = tasks.get(index);
-        title("Ist alles gedeckt? " + (index + 1) + "/" + tasks.size());
-        task.setText("Du bist " + (now.white ? "Weiß" : "Schwarz") + ". Tipp alle deine Figuren an, die ungedeckt sind.");
+        title("Was ist zu holen? " + (index + 1) + "/" + tasks.size());
+        task.setText("Du bist " + (now.white ? "Weiß" : "Schwarz") + ". Welche Figuren könnte man jetzt mit Gewinn schlagen, deine und seine? Tipp sie an. Vielleicht ist es auch keine.");
         checked = false;
         picked.clear();
         verdict.setTextColor(TEXT);
-        verdict.setText("Noch keine angetippt");
+        verdict.setText("Keine angetippt");
         explanation.setText(now.opponent == null ? "" : "Aus deiner Partie gegen " + now.opponent);
         next.setText("Prüfen");
         board.show(now.fen, now.white, null);
@@ -68,11 +71,10 @@ final class LooseScreen extends CoachUi {
     private void tapped(int square) {
         Loose.Task now = tasks.get(index);
         char[] position = BoardUtil.parseBoard(now.fen);
-        char piece = Character.toLowerCase(position[square]);
-        if (!Loose.yours(position, square, now.white) || piece == 'k' || piece == 'p') return;
+        if (position[square] == '.' || Character.toLowerCase(position[square]) == 'k') return;
         if (!picked.remove(square)) picked.add(square);
         board.mark(square, picked.contains(square) ? PICKED : 0);
-        verdict.setText(picked.isEmpty() ? "Noch keine angetippt" : picked.size() + " angetippt");
+        verdict.setText(picked.isEmpty() ? "Keine angetippt" : picked.size() + " angetippt");
     }
 
     private void next() {
@@ -101,11 +103,18 @@ final class LooseScreen extends CoachUi {
         board.tappable(null);
         boolean all = missed.isEmpty() && wrong.isEmpty();
         if (all) right++;
+        Practice.practised(LearnPlan.Stage.SAFE, 1);
         verdict.setTextColor(all ? GOOD : BAD);
-        verdict.setText(all ? "Richtig, alle gefunden!" : missed.isEmpty() ? "Doch gedeckt: " + String.join(", ", wrong)
+        verdict.setText(all ? now.squares.isEmpty() ? "Richtig, hier ist nichts zu holen!" : "Richtig, alle gefunden!"
+            : missed.isEmpty() ? "Nicht zu gewinnen: " + String.join(", ", wrong)
             : "Übersehen: " + String.join(", ", missed));
-        explanation.setText((!missed.isEmpty() && !wrong.isEmpty() ? "Doch gedeckt: " + String.join(", ", wrong) + ".\n" : "")
+        explanation.setText((!missed.isEmpty() && !wrong.isEmpty() ? "Nicht zu gewinnen: " + String.join(", ", wrong) + ".\n" : "")
             + Loose.danger(now));
         next.setText(index + 1 < tasks.size() ? "Weiter" : "Fertig");
+    }
+
+    @Override
+    protected void onDismissed() {
+        if (closed != null) closed.run();
     }
 }

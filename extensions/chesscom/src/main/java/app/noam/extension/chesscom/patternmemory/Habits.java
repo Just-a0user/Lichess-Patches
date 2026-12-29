@@ -10,6 +10,8 @@ import java.util.TimeZone;
 final class Habits {
     /** Fewer games than this in a group are chance. */
     static final int ENOUGH = 4;
+    /** And this many are needed before the coach gives advice from it. */
+    private static final int SURE = 20;
     private static final String[] TIMES = {"Nachts (0 bis 6 Uhr)", "Vormittags (6 bis 12 Uhr)", "Nachmittags (12 bis 18 Uhr)",
         "Abends (18 bis 24 Uhr)"};
 
@@ -89,11 +91,11 @@ final class Habits {
     String advice() {
         Group worst = null, best = null;
         for (Group group : times) {
-            if (group.games < 2 * ENOUGH) continue;
+            if (group.games < SURE) continue;
             if (worst == null || group.score() < worst.score()) worst = group;
             if (best == null || group.score() > best.score()) best = group;
         }
-        if (worst == null || best == worst || best.score() - worst.score() < 10) return null;
+        if (worst == null || best == worst || Rates.points(best.score() / 100.0, best.games, worst.score() / 100.0, worst.games, Rates.MANY) == 0) return null;
         return worst.name.substring(0, worst.name.indexOf(' ')) + " holst du am wenigsten Punkte ("
             + worst.score() + " %), " + best.name.substring(0, best.name.indexOf(' ')).toLowerCase(java.util.Locale.GERMAN)
             + " am meisten (" + best.score() + " %).";

@@ -41,7 +41,7 @@ public final class WalkCheck {
                     if (sentence.startsWith("Deine beste Antwort") || sentence.startsWith("Der Gegner antwortet")) {
                         check(name + ": the answer " + sentence, moves.equals(Arrays.asList(ply.uci, ply.lineAfter.get(0))));
                     }
-                    if (sentence.contains("Unterschied")) check(name + ": nothing moves at the end", moves.equals(walk.get(i - 1)));
+                    if (sentence.contains("etwa so viel aus")) check(name + ": nothing moves at the end", moves.equals(walk.get(i - 1)));
                 }
             }
         }
@@ -56,7 +56,7 @@ public final class WalkCheck {
         List<String> said = Arrays.asList("Bauer b6 ist nicht der beste Zug.", "Besser war Springer c8.",
             "In der Partie: Bauer e5.", "Nach Bauer e5 schlägt der Springer auf f3 deinen Bauern.",
             "Zurückschlagen hilft hier nicht:", "Am Ende verlierst du mehr, als du bekommst.", "Besser war Springer c8.",
-            "Der Unterschied ist etwa 2,9 Bauern wert.");
+            " Das macht etwa so viel aus wie ein Springer oder Läufer.");
         check("guess, game, answer, taking back, better move", moves(Walk.of(ply, "b7b6", said)).equals(Arrays.asList(
             Arrays.asList("b7b6"), Arrays.asList("e7c8"), Arrays.asList("e7c8"), Arrays.asList("e6e5"), Arrays.asList("e6e5", "f3e5"),
             Arrays.asList("e6e5", "f3e5", "c6e5"), Arrays.asList("e6e5", "f3e5", "c6e5", "d4e5", "g7e5"),

@@ -42,6 +42,12 @@ public final class TrainingCheck {
         recaps();
         goals();
         threats();
+        rates();
+        families();
+        thinking();
+        calm();
+        easy();
+        playing();
         openings();
         loosePieces();
         endgames();
@@ -219,7 +225,10 @@ public final class TrainingCheck {
         games.add(game(1, "2026.01.01", true, "1-0", "g1f3 g8f6 b1c3 b8c6 e2e4", "4 mistake 2 d2d4"));
         games.add(game(2, "2026.01.02", true, "1-0", "b1c3 b8c6 g1f3 g8f6 a2a4", "4 blunder 3 d2d4"));
         games.add(game(3, "2026.01.03", true, "1-0", "g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 b1c3 b8c6 h2h4", "8 mistake 2 d2d4"));
-        PatternMiner.Report report = PatternMiner.mine(games, "Ich");
+        check("a quiet move is nothing for a beginner", PatternMiner.mine(games, "Ich").puzzles.isEmpty());
+        PatternMiner.Options hard = new PatternMiner.Options();
+        hard.level = Choice.HARD;
+        PatternMiner.Report report = PatternMiner.mine(games, "Ich", hard);
         check("one position is one puzzle", report.puzzles.size() == 1 && report.puzzles.get(0).times == 3
             && report.puzzles.get(0).key.equals("live/1#4"));
         check("it is a pattern of three games", report.mistakes == 3 && report.moves == 11);
@@ -407,11 +416,11 @@ public final class TrainingCheck {
     }
 
     private static void waits() {
-        Repetition r = Repetition.decode("a\t9\t105\nb\t-1\t100\nc\t0\t5000");
+        Repetition r = Repetition.decode("a\t4\t105\nb\t-1\t100\nc\t0\t5000");
         check("a stage that does not exist", r.daysLeft("a", 100) == 5 && r.answer("a", true, 105) && r.daysLeft("b", 100) == 0);
         check("a day from a wrong clock is due", r.due("c", 100) && r.daysLeft("c", 100) == 0 && !r.answer("c", true, 100)
             && r.daysLeft("c", 100) == 3);
-        check("seven days are a real wait", !Repetition.decode("a\t2\t107").due("a", 100) && Repetition.decode("a\t2\t108").due("a", 100));
+        check("two months are a real wait", !Repetition.decode("a\t4\t160").due("a", 100) && Repetition.decode("a\t4\t161").due("a", 100));
         check("not scheduled", r.daysLeft("x", 100) == -1 && !r.due("x", 100) && !r.scheduled("x") && Repetition.decode(null).size() == 0);
         r = new Repetition();
         r.answer("late", false, 10);
@@ -439,23 +448,29 @@ public final class TrainingCheck {
         Week.add(span, game(1, null, false, null, "e2e4"), false);
         check("a result nobody knows is nobody's", span.games == 5 && span.wins == 1 && span.losses == 1 && span.draws == 1);
         check("a week in words", new Week().spoken().contains("keine analysierten Partien") && week.results().equals(
-            "3 Partien: 3 Siege, 0 Remis, 0 Niederlagen.") && week.better().startsWith("Für einen Vergleich") && week.worse().isEmpty());
+            "3 Partien: 3 Siege, 0 Remis, 0 Niederlagen.") && week.better().startsWith("Für einen ehrlichen Vergleich") && week.worse().isEmpty());
         week = new Week();
-        fill(week.now, 100, 10, Motif.HANGING_PIECE, 2, Motif.ALLOWED_FORK, 8);
-        fill(week.before, 50, 6, Motif.HANGING_PIECE, 6, Motif.ALLOWED_FORK, 0);
+        fill(week.now, 1000, 100, Motif.HANGING_PIECE, 20, Motif.ALLOWED_FORK, 80);
+        fill(week.before, 500, 60, Motif.HANGING_PIECE, 60, Motif.ALLOWED_FORK, 0);
         check("what got better and worse", week.better().startsWith(Motif.HANGING_PIECE.label + " kommt seltener")
             && week.worse().startsWith(Motif.ALLOWED_FORK.label + " kommt öfter") && week.goal().equals(Recap.advice(Motif.ALLOWED_FORK))
             && week.numbers().startsWith("10 Fehler auf 100 Züge") && week.numbers().contains("davor waren es 12 Fehler"));
+        week.theme = LearnPlan.Stage.TAKE;
+        check("the goal is the plan's theme", week.goal().startsWith(LearnPlan.Stage.TAKE.title));
         week = new Week();
-        fill(week.now, 100, 10, null, 0, null, 0);
-        fill(week.before, 100, 14, null, 0, null, 0);
+        fill(week.now, 1000, 100, Motif.HANGING_PIECE, 5, null, 0);
+        fill(week.before, 1000, 112, Motif.HANGING_PIECE, 9, null, 0);
+        check("a small difference is luck", week.better().contains("Zufall") && week.worse().startsWith("Nichts"));
+        week = new Week();
+        fill(week.now, 1000, 100, null, 0, null, 0);
+        fill(week.before, 1000, 140, null, 0, null, 0);
         check("fewer mistakes in all", week.better().equals("Du machst insgesamt weniger Fehler.")
             && week.worse().equals("Nichts ist deutlich schlechter geworden."));
-        week.before.mistakes = 6;
+        week.before.mistakes = 60;
         check("more mistakes in all", week.worse().equals("Du machst insgesamt mehr Fehler.")
             && week.better().equals("Kein Fehler ist deutlich seltener geworden."));
-        week.before.moves = 39;
-        check("forty moves are needed", week.better().startsWith("Für einen Vergleich"));
+        week.before.moves = 199;
+        check("two hundred moves are needed", week.better().startsWith("Für einen ehrlichen Vergleich"));
     }
 
     private static void fill(Week.Span span, int moves, int mistakes, Motif one, int count, Motif two, int second) {
@@ -486,16 +501,17 @@ public final class TrainingCheck {
         check("the opening by its moves", habits.openings.size() == 1 && habits.openings.get(0).games == 4
             && habits.openings.get(0).name.equals("Mit Weiß: Bauer e4, Bauer e5, Springer f3") && habits.openings.get(0).score() == 38);
         games = new ArrayList<>();
-        for (int i = 0; i < 8; i++) games.add(ended(i, false, "0-1", 12 * 3600, "Sicilian Defense Open Variation"));
-        for (int i = 0; i < 8; i++) games.add(ended(20 + i, false, i < 2 ? "0-1" : "1-0", 20 * 3600, "Queens Gambit Declined"));
-        for (int i = 0; i < 3; i++) games.add(ended(40 + i, false, "1-0", 3600, "Caro Kann Defense Main Line"));
+        for (int i = 0; i < 24; i++) games.add(ended(i, false, "0-1", 12 * 3600, "Sicilian Defense Open Variation"));
+        for (int i = 0; i < 24; i++) games.add(ended(30 + i, false, i < 6 ? "0-1" : "1-0", 20 * 3600, "Queens Gambit Declined"));
+        for (int i = 0; i < 3; i++) games.add(ended(60 + i, false, "1-0", 3600, "Caro Kann Defense Main Line"));
         habits = Habits.of(games, "Ich", TimeZone.getTimeZone("UTC"));
         check("the worst opening first", habits.openings.size() == 2 && habits.openings.get(0).name.equals("Mit Schwarz: Queens Gambit")
             && habits.openings.get(1).name.equals("Mit Schwarz: Sicilian Defense") && habits.openings.get(0).score() == 25
-            && habits.openings.get(0).describe().equals("25 % der Punkte · 8 Partien (2 Siege, 0 Remis, 6 Niederlagen)"));
+            && habits.openings.get(0).describe().equals("25 % der Punkte · 24 Partien (6 Siege, 0 Remis, 18 Niederlagen)"));
         check("the time of day that stands out", "Abends holst du am wenigsten Punkte (25 %), nachmittags am meisten (100 %)."
             .equals(habits.advice()));
-        check("no advice from a few games", Habits.of(games.subList(0, 8), "Ich", berlin).advice() == null);
+        check("no advice from a few games", Habits.of(games.subList(0, 24), "Ich", berlin).advice() == null
+            && Habits.of(games.subList(14, 38), "Ich", TimeZone.getTimeZone("UTC")).advice() == null);
     }
 
     private static void won() {
@@ -532,11 +548,17 @@ public final class TrainingCheck {
             && progress.points.get(5).start == today - 6 && progress.points.get(5).label().equals("04.12."));
         check("the values", progress.points.get(0).mistakes() == 3f && progress.points.get(5).mistakes() == 1f
             && Float.isNaN(progress.points.get(2).mistakes()) && Float.isNaN(progress.points.get(2).accuracy()));
-        check("better", progress.describe().equals("Du wirst besser: zuletzt 1,0 Fehler pro Partie, davor waren es 3,0."));
-        progress.points.get(0).span.mistakes = 0;
-        check("worse", progress.describe().startsWith("Zuletzt lief es schlechter"));
-        progress.points.get(0).span.mistakes = 1;
-        check("the same", progress.describe().startsWith("Etwa gleich"));
+        check("three games prove nothing", progress.describe().equals("Noch kein klarer Unterschied: zuletzt 1,0 Fehler pro Partie, davor waren es 3,0."));
+        Week.Span old = progress.points.get(0).span, now = progress.points.get(5).span;
+        old.games = now.games = 20;
+        old.moves = now.moves = 600;
+        old.mistakes = 60;
+        now.mistakes = 20;
+        check("better", progress.describe().equals("Du machst weniger Fehler: zuletzt 1,0 Fehler pro Partie, davor waren es 3,0."));
+        progress.points.get(0).span.mistakes = 2;
+        check("worse", progress.describe().startsWith("Zuletzt waren es mehr Fehler"));
+        progress.points.get(0).span.mistakes = 21;
+        check("the same", progress.describe().startsWith("Noch kein klarer Unterschied"));
         check("one week is no curve", Progress.of(games.subList(1, 3), "Ich", today).describe().startsWith("Für eine Kurve"));
         check("twelve weeks are the most", Progress.of(Collections.singletonList(game(4, "2026.09.18", true, "1-0", "e2e4")), "Ich", today)
             .points.size() == 12 && Progress.of(games.subList(3, 4), "Ich", today).points.isEmpty());
@@ -626,9 +648,13 @@ public final class TrainingCheck {
 
     private static void loose() {
         char[] board = BoardUtil.parseBoard("4k3/8/8/8/3N4/8/3R4/4K3 w - - 0 1");
-        check("only the guarded are safe", Loose.squares(board, true).toString().equals("[]"));
-        board = BoardUtil.parseBoard("4k3/8/8/1N6/3N4/8/3R4/6K1 w - - 0 1");
-        check("a loose knight guards the other", Loose.squares(board, true).toString().equals("[" + BoardUtil.square("d2", 0) + "]"));
+        check("nothing can be taken", Loose.squares(board).isEmpty());
+        // The pawn on d5 is worth less than the rook that could take it and is guarded; the one on a7 stands alone.
+        board = BoardUtil.parseBoard("4k3/p7/4p3/3p4/8/3R4/8/R3K3 w - - 0 1");
+        check("pawns count too, guarded ones do not", Loose.squares(board).equals(Collections.singletonList(BoardUtil.square("a7", 0))));
+        board = BoardUtil.parseBoard("4k3/8/4p3/3Q4/4P3/8/8/4K3 b - - 0 1");
+        check("a queen a pawn can take is in danger though guarded", Loose.squares(board).equals(
+            Arrays.asList(BoardUtil.square("e6", 0), BoardUtil.square("d5", 0))));
     }
 
     private static final String QUIET = "g1f3 g8f6 b1c3 b8c6 e2e3 e7e6 f1e2 f8e7 e1h1 e8h8 d2d3 d7d6 c1d2 c8d7 a2a3 a7a6 h2h3 h7h6 a1b1 a8b8 b1a1";
@@ -758,21 +784,17 @@ public final class TrainingCheck {
         game.plies.get(2).lineAfter.addAll(Arrays.asList("c6b5", "a2a3"));
         List<Loose.Task> tasks = Loose.of(Collections.singletonList(game), "Ich", 5, new Random(1));
         check("a slip comes as its own position", tasks.size() == 1 && tasks.get(0).opponent.equals("Gegner1") && tasks.get(0).white
-            && tasks.get(0).squares.contains(BoardUtil.square("b5", 0)) && Loose.danger(tasks.get(0)).contains("Springer b5"));
+            && tasks.get(0).squares.contains(BoardUtil.square("b5", 0)) && Loose.danger(tasks.get(0)).contains("Deine Figur in Gefahr: Springer b5"));
         CoachGame quiet = game(2, "2026.01.01", false, "1-0", QUIET.substring(0, 59) + " d7d5");
         tasks = Loose.of(Arrays.asList(quiet, game(3, "2026.01.01", false, "1-0", QUIET)), "Ich", 1, new Random(1));
-        boolean yours = tasks.size() == 1;
-        for (Loose.Task task : tasks) {
-            char[] board = BoardUtil.parseBoard(task.fen);
-            yours &= !task.white && task.opponent.startsWith("Gegner") && !task.squares.isEmpty() && task.squares.size() <= 5;
-            for (int square : task.squares) yours &= Character.isLowerCase(board[square]);
-        }
-        check("your loose pieces with Black", yours);
+        check("a quiet game gives a position with nothing to take", tasks.size() == 1 && tasks.get(0).squares.isEmpty()
+            && !tasks.get(0).white && Loose.danger(tasks.get(0)).startsWith("Hier kann keiner"));
         Loose.Task task = new Loose.Task();
         task.white = true;
-        task.fen = "4k3/3b4/8/1N6/8/8/8/R3K3 w - - 0 1";
-        task.squares = Loose.squares(BoardUtil.parseBoard(task.fen), true);
-        check("what is attacked", task.squares.size() == 2 && Loose.danger(task).equals("Davon greift der Gegner gerade an: Springer b5."));
+        task.fen = "4k3/3b4/8/1N6/8/6r1/7P/R3K3 w - - 0 1";
+        task.squares = Loose.squares(BoardUtil.parseBoard(task.fen));
+        check("yours and the other's", task.squares.size() == 2 && Loose.danger(task).equals("Deine Figur in Gefahr: Springer b5, "
+            + "geschlagen von Läufer d7 (ungedeckt). Das kannst du holen: Turm g3, geschlagen von Bauer h2 (ungedeckt)."));
     }
 
     private static void endgames() {
@@ -818,9 +840,7 @@ public final class TrainingCheck {
             && FenReplay.fens(null, Arrays.asList("e2", "g1f3")).size() == 1 && FenReplay.fens(null, Arrays.asList("z2z4", "g1f3")).size() == 1);
         check("a base time alone", Arrays.equals(PgnMoves.timeControl("600"), new int[]{600, 0})
             && Arrays.equals(PgnMoves.timeControl("x"), new int[2]) && Arrays.equals(PgnMoves.timeControl(null), new int[2]));
-        check("numbers in words", Texts.number(3).equals("drei") && Texts.number(99).equals("99") && Texts.trend(0, 0).isEmpty()
-            && Texts.trend(2, 1).equals("steigt") && Texts.trend(1, 2).equals("sinkt") && Texts.trend(1, 1).equals(Texts.trend(2, 2))
-            && !Texts.trend(1, 1).equals("steigt") && !Texts.trend(1, 1).equals("sinkt") && !Texts.trend(1, 0).isEmpty());
+        check("numbers in words", Texts.number(3).equals("drei") && Texts.number(99).equals("99"));
         check("threefold is told from stalemate", threefold().contains("zum dritten Mal"));
     }
 
@@ -919,5 +939,94 @@ public final class TrainingCheck {
     private static void check(String name, boolean ok) {
         System.out.println((ok ? "ok    " : "FAIL  ") + name);
         if (!ok) failures++;
+    }
+
+    private static void rates() {
+        check("a big change counts", Rates.change(60, 500, 80, 1000, Rates.ONE) == 1 && Rates.change(20, 500, 80, 1000, Rates.ONE) == -1);
+        check("a small one is luck", Rates.change(5, 100, 80, 1000, Rates.ONE) == 0 && Rates.change(2, 100, 80, 1000, Rates.MANY) == 0);
+        check("nothing to compare", Rates.change(1, 0, 5, 100, 2) == 0 && Rates.change(0, 100, 0, 100, 2) == 0);
+        // The old trend compared bare counts: 10 of the last 10 games against 200 of all the others said "falling".
+        check("the trend is per move", Texts.trend(30, 300, 200, 6000).equals("wird öfter") && Texts.trend(10, 300, 200, 6000).isEmpty()
+            && Texts.trend(5, 1000, 200, 6000).equals("wird seltener") && Texts.trend(0, 0, 0, 0).isEmpty());
+        check("points per game", Rates.points(0.8, 50, 0.3, 50, Rates.MANY) == 1 && Rates.points(0.55, 50, 0.5, 50, Rates.ONE) == 0);
+    }
+
+    private static void families() {
+        for (Motif motif : Motif.values()) if (Family.of(motif) == null) check("a family for " + motif, false);
+        PatternMiner.Report report = new PatternMiner.Report();
+        Motif[] motifs = {Motif.POSITIONAL, Motif.HANGING_PIECE, Motif.ALLOWED_FORK, Motif.ALLOWED_PIN};
+        int[] counts = {50, 4, 3, 2};
+        for (int i = 0; i < motifs.length; i++) {
+            PatternMiner.Pattern pattern = new PatternMiner.Pattern();
+            pattern.motif = motifs[i];
+            pattern.count = counts[i];
+            report.patterns.add(pattern);
+        }
+        List<Family.Group> groups = Family.of(report);
+        check("four kinds, the rest last", groups.size() == 3 && groups.get(0).family == Family.THREAT && groups.get(0).count == 5
+            && groups.get(1).family == Family.LOST && groups.get(2).family == Family.OTHER);
+    }
+
+    private static Puzzle position(String fen, String solution) {
+        Puzzle puzzle = new Puzzle();
+        puzzle.fen = fen;
+        puzzle.solutionUci = solution;
+        return puzzle;
+    }
+
+    private static void thinking() {
+        check("something to win", Think.of(position("4k3/8/8/3r4/8/8/8/3RK3 w - - 0 1", "d1d5")).contains(Think.Kind.WIN));
+        // The knight on f3 is attacked by the pawn, and nothing can be won.
+        java.util.Set<Think.Kind> save = Think.of(position("4k3/pp6/8/8/6p1/5N2/PP6/4K3 w - - 0 1", "f3d4"));
+        check("something to save", save.contains(Think.Kind.SAVE) && !save.contains(Think.Kind.WIN));
+        java.util.Set<Think.Kind> calm = Think.of(position("4k3/pp6/8/8/8/5N2/PP6/4K3 w - - 0 1", "f3e5"));
+        check("nothing going on", calm.equals(java.util.EnumSet.of(Think.Kind.CALM)));
+        check("the answer", Think.reply(calm, Think.Kind.CALM).startsWith("Gut erkannt") && Think.reply(calm, Think.Kind.WIN)
+            .equals(Think.Kind.CALM.told));
+        check("a safe move", Think.safe("4k3/pp6/8/8/6p1/5N2/PP6/4K3 w - - 0 1", "f3d4") && !Think.safe("4k3/pp6/8/8/6p1/5N2/PP6/4K3 w - - 0 1", "a2a3"));
+    }
+
+    private static void calm() {
+        CoachGame game = game(1, "2026.01.01", true, "1-0", QUIET);
+        for (CoachPly ply : game.plies) ply.bestMove = ply.uci;
+        List<Puzzle> calm = Calm.of(Arrays.asList(game, game(2, "2026.01.02", true, "1-0", "e2e4 e7e5")), "Ich", new Random(1));
+        check("a quiet position", calm.size() == 1 && calm.get(0).calm && calm.get(0).key.endsWith("~") && calm.get(0).playedUci == null
+            && calm.get(0).explanation.startsWith("Hier war nichts") && Think.of(calm.get(0)).contains(Think.Kind.CALM));
+        List<Puzzle> puzzles = new ArrayList<>();
+        for (int i = 0; i < 7; i++) puzzles.add(puzzle("p" + i, null, 1, 0, 1, null));
+        check("one after three", Calm.mix(puzzles, Arrays.asList(calm.get(0), calm.get(0), calm.get(0)), new Random(1)).size() == 9
+            && Calm.mix(puzzles.subList(0, 2), calm, new Random(1)).size() == 2 && Calm.mix(puzzles, new ArrayList<>(), new Random(1)).size() == 7);
+        CoachPly ply = game.plies.get(12);
+        ply.scoreBefore = 6;
+        check("not when it is decided", !Calm.quiet(game, ply));
+        ply.scoreBefore = 0;
+        game.plies.get(11).judgment = "blunder";
+        check("nor right after a slip", !Calm.quiet(game, ply));
+    }
+
+    private static void easy() {
+        List<Puzzle> puzzles = Easy.of(Arrays.asList(
+            new String[]{"1", "6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 1", "h7h5 a1a8", "500"},
+            new String[]{"2", "4k3/p7/8/3r4/8/8/8/3RK3 b - - 0 1", "a7a6 d1d5", "600"},
+            new String[]{"3", "4k3/p7/8/8/8/8/8/3RK3 b - - 0 1", "a7a6 d1d5", "600"},
+            new String[]{"4", "4k3/p7/8/8/8/8/8/3RK3 b - - 0 1", "a7a6 d1h5", "600"},
+            new String[]{"5", "4k3/p7/8/8/8/8/8/3RK3 b - - 0 1", "a7a6", "600"}));
+        check("what the coach can explain", puzzles.size() >= 1 && puzzles.get(puzzles.size() - 1).key.equals("lichess#2")
+            && puzzles.get(puzzles.size() - 1).motif == Motif.MISSED_CAPTURE && LearnPlan.Stage.TAKE.trains(puzzles.get(puzzles.size() - 1)));
+        puzzles = Easy.of(Collections.singletonList(new String[]{"9", "6k1/p4ppp/8/8/8/8/5PPP/R5K1 b - - 0 1", "a7a6 a1a6", "500"}));
+        check("a pawn alone is too little", puzzles.isEmpty());
+        puzzles = Easy.of(Collections.singletonList(new String[]{"9", "7k/p4ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1", "a7a6 d1d8", "500"}));
+        check("a mate in one", puzzles.size() == 1 && puzzles.get(0).mate == 1 && puzzles.get(0).extra && LearnPlan.Stage.MATE.trains(puzzles.get(0))
+            && puzzles.get(0).explanation.contains("matt"));
+    }
+
+    private static void playing() {
+        List<CoachGame> games = new ArrayList<>();
+        long now = 1767000000L;
+        for (int i = 0; i < 3; i++) games.add(ended(i, true, "0-1", now - 600 * (3 - i), null));
+        check("a break after a bad run", PlayAdvice.of(games, "Ich", now).startsWith("Drei Niederlagen") && PlayAdvice.of(games, "Ich", now + 20000) == null
+            && PlayAdvice.of(games.subList(0, 2), "Ich", now) == null && PlayAdvice.of(new ArrayList<>(), "Ich", now) == null);
+        games.add(ended(9, true, "1-0", now - 60, null));
+        check("a win ends it", PlayAdvice.of(games, "Ich", now) == null);
     }
 }

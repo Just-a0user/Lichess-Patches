@@ -13,7 +13,7 @@ import app.noam.extension.chesscom.gamereview.LichessMath;
 /** The last seven days against the seven before: results, accuracy, mistakes, and one goal. Plain Java. */
 final class Week {
     /** Fewer moves than this say nothing about a week. */
-    private static final int ENOUGH = 40;
+    private static final int ENOUGH = 200;
 
     static final class Span {
         int games, wins, draws, losses, moves, mistakes, rated;
@@ -89,20 +89,29 @@ final class Week {
         return now.moves >= ENOUGH && before.moves >= ENOUGH;
     }
 
-    /** The motif whose rate changed the most: down for {@code better}, else up; null when none did clearly. */
+    /** The motif whose rate changed the most: down for {@code better}, else up; null when that may be luck. */
     private Motif changed(boolean better) {
         if (!comparable()) return null;
         Motif found = null;
-        float most = 0.5f;
+        float most = 0;
         for (Motif motif : Motif.values()) {
             float change = now.rate(motif) - before.rate(motif);
             if (better) change = -change;
-            if (change > most) {
+            if (change > most && Rates.change(count(now, motif), now.moves, count(before, motif), before.moves, Rates.MANY) != 0) {
                 most = change;
                 found = motif;
             }
         }
         return found;
+    }
+
+    private static int count(Span span, Motif motif) {
+        Integer count = span.motifs.get(motif);
+        return count == null ? 0 : count;
+    }
+
+    private int all() {
+        return Rates.change(now.mistakes, now.moves, before.mistakes, before.moves, Rates.ONE);
     }
 
     String results() {
@@ -119,21 +128,26 @@ final class Week {
     }
 
     String better() {
-        if (!comparable()) return "Für einen Vergleich fehlen noch Partien aus beiden Wochen.";
+        if (!comparable()) return "Für einen ehrlichen Vergleich brauche ich aus beiden Wochen mehr Partien.";
         Motif motif = changed(true);
         if (motif != null) return motif.label + " kommt seltener vor als in der Woche davor.";
-        return now.rate() < before.rate() - 1 ? "Du machst insgesamt weniger Fehler." : "Kein Fehler ist deutlich seltener geworden.";
+        return all() < 0 ? "Du machst insgesamt weniger Fehler."
+            : all() > 0 ? "Kein Fehler ist deutlich seltener geworden." : "Der Unterschied zur Woche davor kann Zufall sein.";
     }
 
     String worse() {
         if (!comparable()) return "";
         Motif motif = changed(false);
         if (motif != null) return motif.label + " kommt öfter vor als in der Woche davor.";
-        return now.rate() > before.rate() + 1 ? "Du machst insgesamt mehr Fehler." : "Nichts ist deutlich schlechter geworden.";
+        return all() > 0 ? "Du machst insgesamt mehr Fehler." : "Nichts ist deutlich schlechter geworden.";
     }
 
-    /** One thing to do next week, against the mistake that came up most. */
+    /** The stage of the plan you are on, so that every page asks for the same; null once all are done. */
+    LearnPlan.Stage theme;
+
+    /** One thing to do next week: the plan's theme, else against the mistake that came up most. */
     String goal() {
+        if (theme != null) return theme.title + ". " + Explainer.brief(theme.lesson);
         Motif most = null;
         for (Map.Entry<Motif, Integer> entry : now.motifs.entrySet()) {
             if (most == null || entry.getValue() > now.motifs.get(most)) most = entry.getKey();

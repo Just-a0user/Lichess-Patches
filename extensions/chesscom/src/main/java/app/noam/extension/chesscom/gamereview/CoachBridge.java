@@ -124,6 +124,12 @@ public final class CoachBridge {
     }
 
     /** A review made on this phone or the computer is on screen, whether or not the coach can read its game. */
+    /** What a move is, by White's scores before and after it, as strict as the settings say; null for a good one. */
+    public static String judgment(float before, int beforeMate, float after, int afterMate, boolean white) {
+        return LichessMath.judgment(before, beforeMate, after, afterMate, white,
+            app.noam.extension.chesscom.patternmemory.CoachSettings.sensitivity());
+    }
+
     public static boolean reviewOpen() {
         return open != null;
     }

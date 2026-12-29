@@ -67,6 +67,7 @@ public final class LearnPlanCheck {
         for (int i = 6; i < 12; i++) hang(games.get(i));
         LearnPlan worse = LearnPlan.of(games, "me", plan.passed());
         check("done stays done", worse.steps.get(0).passed && worse.steps.get(0).slipping() && worse.steps.get(0).good() == 4);
+        check("but it is the one to practise again", worse.current().stage == LearnPlan.Stage.SAFE);
         check("unless it never was", LearnPlan.of(games, "me", new HashSet<>()).current().stage == LearnPlan.Stage.SAFE);
         check("not your games", LearnPlan.of(games, "someone", new HashSet<>()).done() == 0);
         check("six games are too few", LearnPlan.of(games.subList(0, 6), "me", new HashSet<>()).current().stage == LearnPlan.Stage.SAFE);

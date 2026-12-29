@@ -1,3 +1,22 @@
+# [1.28.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.27.0...v1.28.0) (2026-12-29)
+
+### Features
+
+* **Pattern Memory Coach:** one plan for today, built around the stage of the learning plan you are on, with every kind of puzzle mixed
+* **Pattern Memory Coach:** a thinking routine in the daily puzzles: say first what is going on, then move; quiet positions in between so that not every question has a trick to it
+* **Pattern Memory Coach:** "Warum nicht …?": play a move of your own in a position and Stockfish and the coach show what comes of it
+* **Pattern Memory Coach:** moves the notes do not know are checked by Stockfish before they are called wrong
+* **Pattern Memory Coach:** "Was ist zu holen?" replaces "Ist alles gedeckt?": find what can be won, yours and the opponent's
+* **Pattern Memory Coach:** easy puzzles from the offline Lichess pack fill up where your own games have too few
+* **Pattern Memory Coach:** mistakes in four families, prices in pieces instead of pawns, tips on time controls and breaks
+* **chess.com 4.10.40:** experimental; a patch that does not fit it is left out and named in the self-test instead of stopping everything
+
+### Bug Fixes
+
+* **Pattern Memory Coach:** the trend compared a few new games with all the old ones and nearly always said "falling"; it now compares per move and only speaks up when it cannot be luck, and so do the week, progress and time-of-day pages
+* **Pattern Memory Coach:** puzzles come back after 1, 3, 7, 21 and 60 days, one solved at once is checked after a week, and a tip no longer counts as solved
+* **Pattern Memory Coach:** the learning plan returns to a stage that slips and leaves bullet games out
+
 # [1.27.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.26.0...v1.27.0) (2026-12-24)
 
 ### Features

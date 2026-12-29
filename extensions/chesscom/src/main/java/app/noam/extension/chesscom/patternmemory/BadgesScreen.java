@@ -26,7 +26,7 @@ final class BadgesScreen extends CoachUi {
     static Badges count(List<CoachGame> games) {
         String user = CoachSettings.username();
         if (user.isEmpty()) user = PatternMiner.detectUser(games);
-        return Badges.of(games, user, Practice.today().best(), CoachSettings.donePuzzles().size(), CoachSettings.guessed());
+        return Badges.of(games, user, Practice.today().best(), CoachSettings.donePuzzles().size() + CoachSettings.repetition().once(), CoachSettings.guessed());
     }
 
     static void show(Activity activity, List<CoachGame> games) {

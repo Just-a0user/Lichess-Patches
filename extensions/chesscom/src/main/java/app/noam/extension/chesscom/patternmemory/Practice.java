@@ -20,12 +20,18 @@ final class Practice {
         answers.add(puzzle.motif, right);
         CoachSettings.setAnswers(answers);
         count(CoachSettings.repetition().due(puzzle.key, CoachSettings.today()) ? DayPlan.REPEATS
-            : puzzle.threat ? DayPlan.THREATS : DayPlan.FRESH);
+            : CoachSettings.theme() != null && CoachSettings.theme().trains(puzzle) ? DayPlan.THEME : DayPlan.FRESH);
+    }
+
+    /** An exercise that is no puzzle; it only counts for the day when it is the theme you are on. */
+    static void practised(LearnPlan.Stage stage, int count) {
+        if (CoachSettings.theme() != stage) return;
+        for (int i = 0; i < count; i++) count(DayPlan.THEME);
     }
 
     /** Where the puzzle stands in its game, as {@link Kept} names it: without the mark for threats and mates. */
     static String position(Puzzle puzzle) {
-        return puzzle.key.replaceAll("[!^]$", "");
+        return puzzle.key.replaceAll("[!^~]$", "");
     }
 
     static void wentThrough(CoachGame game) {

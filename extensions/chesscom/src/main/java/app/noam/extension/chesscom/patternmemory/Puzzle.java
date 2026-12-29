@@ -16,6 +16,10 @@ public final class Puzzle {
     public boolean threat;
     /** A forced mate to find: in one move or in two; 0 for the other puzzles. */
     public int mate;
+    /** Nothing to find: every safe move is right. */
+    boolean calm;
+    /** From Lichess, not from your games: practice that is not scheduled. */
+    boolean extra;
     public Motif motif;
     /** In how many of your games this position went wrong. */
     int times = 1;

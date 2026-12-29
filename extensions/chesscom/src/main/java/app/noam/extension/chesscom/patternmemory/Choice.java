@@ -43,6 +43,19 @@ final class Choice {
      * same again.
      */
     static List<Puzzle> pick(List<Puzzle> puzzles, List<Integer> ago, int level, int limit) {
+        if (level < HARD) {
+            // A quiet move only the engine finds teaches a beginner nothing.
+            List<Puzzle> clear = new ArrayList<>();
+            List<Integer> when = new ArrayList<>();
+            for (int i = 0; i < puzzles.size(); i++) {
+                Puzzle puzzle = puzzles.get(i);
+                if (puzzle.hardness == HARD && puzzle.motif != null && Family.of(puzzle.motif) == Family.OTHER) continue;
+                clear.add(puzzle);
+                when.add(ago.get(i));
+            }
+            puzzles = clear;
+            ago = when;
+        }
         Map<Motif, Integer> kinds = new HashMap<>();
         int recent = 0;
         for (int i = 0; i < puzzles.size(); i++) {

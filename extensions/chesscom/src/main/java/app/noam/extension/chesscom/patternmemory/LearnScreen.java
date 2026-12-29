@@ -42,6 +42,7 @@ final class LearnScreen extends CoachUi {
     static LearnPlan plan(List<CoachGame> games, String user) {
         LearnPlan plan = LearnPlan.of(games, user, CoachSettings.stagesPassed());
         CoachSettings.setStagesPassed(plan.passed());
+        CoachSettings.setTheme(plan.current() == null ? null : plan.current().stage);
         return plan;
     }
 
@@ -117,7 +118,7 @@ final class LearnScreen extends CoachUi {
                 });
             row.addView(mark(other.passed ? "✓" : String.valueOf(stage.ordinal() + 1), other.passed || next), 0, markParams());
         }
-        note("Eine geschaffte Stufe bleibt geschafft. Der Plan sagt dir, was du als Nächstes übst. Eine bestimmte Wertung "
+        note("Klappt eine geschaffte Stufe in deinen Partien nicht mehr, ist sie wieder dran. Bullet zählt nicht. Der Plan sagt dir, was du als Nächstes übst. Eine bestimmte Wertung "
             + "kann er nicht versprechen.");
     }
 
@@ -155,7 +156,7 @@ final class LearnScreen extends CoachUi {
 
     private static String practice(LearnPlan.Stage stage) {
         switch (stage) {
-            case SAFE: return "Üben: Ist alles gedeckt?";
+            case SAFE: return "Üben: Was ist zu holen?";
             case LISTEN: return "Üben: Was droht der Gegner?";
             case TAKE: return "Üben: Verpasste Gewinne";
             case MATE: return "Üben: Matt-Training";
@@ -169,18 +170,12 @@ final class LearnScreen extends CoachUi {
         CoachVoice.stop();
         switch (stage) {
             case SAFE:
-                LooseScreen.show(activity, games, report.user);
+                LooseScreen.show(activity, games, report.user, column == null ? closed : null);
                 break;
             case LISTEN:
-                puzzles(report.threats);
-                break;
             case TAKE:
-                List<Puzzle> gains = new ArrayList<>();
-                for (Puzzle puzzle : report.puzzles) if (puzzle.motif == Motif.MISSED_CAPTURE) gains.add(puzzle);
-                puzzles(gains);
-                break;
             case MATE:
-                puzzles(report.mates);
+                puzzles(material(report, stage));
                 break;
             case OPENING_PLAY:
                 OpeningScreen.show(activity, Repertoire.of(games, report.user, moreOftenWhite()));
@@ -206,6 +201,23 @@ final class LearnScreen extends CoachUi {
         return white >= black;
     }
 
+    /** The puzzles that train a stage: yours, then easy ones from Lichess. Empty where it is trained otherwise. */
+    static List<Puzzle> material(PatternMiner.Report report, LearnPlan.Stage stage) {
+        List<Puzzle> all = new ArrayList<>(report.threats);
+        all.addAll(report.puzzles);
+        all.addAll(report.mates);
+        all.addAll(report.easy);
+        List<Puzzle> fitting = new ArrayList<>();
+        for (Puzzle puzzle : all) if (stage.trains(puzzle)) fitting.add(puzzle);
+        return fitting;
+    }
+
+    /** Opens the exercise of a stage. */
+    static void practise(Activity activity, PatternMiner.Report report, List<CoachGame> games, LearnPlan.Stage stage, Runnable closed) {
+        LearnScreen screen = new LearnScreen(activity, report, games, closed);
+        screen.practise(stage);
+    }
+
     private void puzzles(List<Puzzle> all) {
         if (all == null || all.isEmpty()) {
             Utils.toast("Dazu gibt es noch keine Stellungen aus deinen Partien. Übe so lange deine anderen Fehler.");
@@ -213,6 +225,6 @@ final class LearnScreen extends CoachUi {
         }
         List<Puzzle> today = CoachSettings.repetition().today(all, CoachSettings.donePuzzles(), CoachSettings.today(),
             CoachSettings.puzzleCount());
-        PuzzleScreen.show(activity, today.isEmpty() ? all : today, this::fill);
+        PuzzleScreen.show(activity, today.isEmpty() ? all : today, column == null ? closed : this::fill);
     }
 }

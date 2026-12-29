@@ -186,7 +186,7 @@ public final class PatternMemoryCheck {
 
     private static void repetition() {
         Repetition r = new Repetition();
-        check("solved at once is finished", r.answer("a", true, 100) && !r.scheduled("a"));
+        check("solved at once is checked once", !r.answer("a", true, 100) && r.daysLeft("a", 100) == 7 && r.once() == 1 && r.answer("a", true, 107) && !r.scheduled("a"));
         check("wrong waits a day", !r.answer("b", false, 100) && !r.due("b", 100) && r.due("b", 101));
         check("too early does not count", !r.answer("b", true, 100) && r.daysLeft("b", 100) == 1);
         r = Repetition.decode(r.encode());
@@ -195,7 +195,9 @@ public final class PatternMemoryCheck {
         check("wrong again starts over", !r.answer("b", false, 111) && r.daysLeft("b", 111) == 1);
         r.answer("b", true, 112);
         r.answer("b", true, 115);
-        check("finished after the last wait", r.answer("b", true, 122) && !r.scheduled("b"));
+        check("then three weeks", !r.answer("b", true, 122) && r.daysLeft("b", 122) == 21);
+        check("then two months", !r.answer("b", true, 143) && r.daysLeft("b", 143) == 60);
+        check("finished after the last wait", r.answer("b", true, 203) && !r.scheduled("b"));
         check("damaged text is dropped", Repetition.decode("x\ty\n\nz\t1\t5\n").size() == 1);
 
         List<Puzzle> puzzles = new ArrayList<>();
@@ -299,7 +301,7 @@ public final class PatternMemoryCheck {
     private static void explanations() {
         String italian = "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
         explains("a king walk", ply(italian, 6, "e1e2", "e1g1", 0.3f, -1f, "d7d6"),
-            "darf er in dieser Partie nicht mehr rochieren", "Besser war die kurze Rochade", "König in Sicherheit", "1,3 Bauern");
+            "darf er in dieser Partie nicht mehr rochieren", "Besser war die kurze Rochade", "König in Sicherheit", "so viel aus wie ein Bauer");
         explains("castling left out", ply(italian, 6, "b1c3", "e1g1", 0.3f, -0.4f, "g8f6"), "König steht noch in der Mitte");
         explains("a rook that gives up castling", ply(italian, 6, "h1g1", "d2d3", 0.3f, -0.5f, "g8f6"),
             "nicht mehr rochieren", "greift den Bauern auf e4 an");
@@ -314,9 +316,9 @@ public final class PatternMemoryCheck {
         explains("an endgame king", ply("8/5pk1/6p1/8/8/6P1/5PK1/8 w - - 0 40", 80, "f2f3", "g2f3", 0f, -0.5f, "g7f6"),
             "König eine starke Figur", "König näher zur Mitte", "!rochieren");
         explains("a hanging piece", ply("rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3", 4, "f3g5", "f3e5",
-            0.5f, -3f, "d8g5"), "Nach Springer g5 schlägt die Dame auf d8 deinen Springer", "Du kannst nicht zurückschlagen", "gewinnt den Bauern", "Bauern wert");
+            0.5f, -3f, "d8g5"), "Nach Springer g5 schlägt die Dame auf d8 deinen Springer", "Du kannst nicht zurückschlagen", "gewinnt den Bauern", "wie ein Springer oder Läufer");
         explains("a mate without a price", ply("rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2", 2, "g2g4",
-            "e2e4", 0f, -99f, "d8h4"), "bist du sofort matt: Dame h4", "!Bauern wert");
+            "e2e4", 0f, -99f, "d8h4"), "bist du sofort matt: Dame h4", "!so viel aus");
         CoachPly quiet = ply("4k3/8/8/8/8/8/8/R3K2R w - - 0 40", 80, "a1a2", "a1a3", 5f, 4f);
         explains("nothing found is said", quiet, "im Endspiel war klar mehr drin");
         check("no reasons without a rule", Strategy.reasons(quiet).isEmpty());
@@ -392,7 +394,7 @@ public final class PatternMemoryCheck {
         String text = Explainer.comment(theirs, false);
         System.out.println("      " + text);
         check("the opponent's mistake is theirs", text.contains("dein Gegner") && text.contains("Bauer e5"));
-        List<String> parts = CoachSpeech.sentences("Das war es nicht. Der Unterschied ist etwa 1,6 Bauern wert. Zug 3. e4 war gut. Schau.");
+        List<String> parts = CoachSpeech.sentences("Das war es nicht. Das macht etwa so viel aus wie zwei Bauern. Zug 3. e4 war gut. Schau.");
         check("sentences keep their text", String.join(" ", parts).endsWith("war gut. Schau.") && parts.size() >= 2);
     }
 
@@ -445,13 +447,13 @@ public final class PatternMemoryCheck {
         check("promotion mates", Mates.inOne("k7/2P5/1K6/8/8/8/8/8 w - - 0 1").contains("c7c8q"));
 
         char[] board = app.noam.extension.chesscom.gamereview.BoardUtil.parseBoard("4k3/8/8/6q1/8/2N5/1P6/R3K2N w - - 0 1");
-        check("unprotected pieces", Loose.squares(board, true).equals(Arrays.asList(56, 63)));
+        check("what can be taken", Loose.squares(board).isEmpty());
         CoachGame hangs = game(42, true, "0-1", "2026.12.20", "e2e4", "e7e5", "g1f3", "d7d6", "f3g5", "d8g5");
         hangs.plies.get(4).judgment = "blunder";
         hangs.plies.get(4).lineAfter.add("d8g5");
         List<Loose.Task> tasks = Loose.of(Arrays.asList(hangs), "me", 5, new java.util.Random(1));
         check("after your slip", tasks.size() == 1 && tasks.get(0).squares.contains(30)
-            && Loose.danger(tasks.get(0)).endsWith("Springer g5."));
+            && Loose.danger(tasks.get(0)).contains("Springer g5, geschlagen von Dame d8"));
         System.out.println("      " + Loose.danger(tasks.get(0)));
 
         java.util.Random random = new java.util.Random(7);
@@ -469,7 +471,7 @@ public final class PatternMemoryCheck {
         CoachGame recent = game(44, true, "1-0", "2026.12.20", "e2e4", "e7e5");
         Progress progress = Progress.of(Arrays.asList(old, recent), "me", 20808);
         check("weeks", progress.weeks() == 2 && progress.points.get(0).mistakes() == 1f
-            && progress.points.get(progress.points.size() - 1).mistakes() == 0f && progress.describe().startsWith("Du wirst besser"));
+            && progress.points.get(progress.points.size() - 1).mistakes() == 0f && progress.describe().startsWith("Noch kein klarer"));
         check("squares spelled out", CoachSpeech.squares("Nach Springer g5, Zug 12, a8.").equals("Nach Springer G fünf, Zug 12, A acht."));
         check("one sentence", Explainer.brief("Nach Dame d1 nach h5 ist es aus. Mehr dazu.").equals("Nach Dame d1 nach h5 ist es aus."));
     }
@@ -515,7 +517,7 @@ public final class PatternMemoryCheck {
         bad.scoreAfter = -4f;
         bad.lineAfter.add("d8g5");
         Recap mine = Recap.of(lost, "me"), theirs = Recap.of(lost, "opp");
-        check("a recap", mine.worst == bad && "Verloren".equals(mine.result) && mine.lesson.contains("gedeckt"));
+        check("a recap", mine.worst == bad && "Verloren".equals(mine.result) && mine.lesson.contains("mit Gewinn schlagen"));
         check("a clean side", theirs.worst == null && "Gewonnen".equals(theirs.result) && theirs.good.contains("bestraft"));
         check("not your game", Recap.of(lost, "someone") == null);
         check("moments of both kinds", Recap.moments(lost, true).equals(Arrays.asList(bad))
@@ -583,11 +585,11 @@ public final class PatternMemoryCheck {
 
         Week week = Week.of(Arrays.asList(lost, other), "me", 20808);
         check("the week by day", Week.day(lost) == 20807 && week.now.games == 1 && week.before.games == 0 + (20808 - Week.day(other) < 14 ? 1 : 0)
-            && week.now.losses == 1 && week.goal().contains("gedeckt"));
+            && week.now.losses == 1 && week.goal().contains("mit Gewinn schlagen"));
         System.out.println("      " + week.spoken());
 
         List<CoachGame> many = new ArrayList<>();
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 60; i++) {
             CoachGame game = game(10 + i, i % 2 == 0, i % 2 == 0 ? "1-0" : "1-0", "2026.12.10", "e2e4", "e7e5");
             game.end = 1_700_000_000L / 86400 * 86400 + (i % 2 == 0 ? 10 : 20) * 3600;
             game.opening = "Kings Pawn Opening Kings Knight Variation";

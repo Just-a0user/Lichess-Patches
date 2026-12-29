@@ -1,11 +1,11 @@
 package app.noam.extension.chesscom.patternmemory;
 
 /**
- * About ten minutes a day: puzzles that are due again, new ones, threats to see and one game to go through.
+ * About ten minutes a day: puzzles that are due again, new ones, the theme you are on and one game to guess again.
  * Counts what was done today and for how many days in a row. The counting is plain Java.
  */
 final class DayPlan {
-    static final int REPEATS = 0, FRESH = 1, THREATS = 2, GAME = 3;
+    static final int REPEATS = 0, FRESH = 1, THEME = 2, GAME = 3;
     /** Every so many days in a row you may miss one, and so many of these you can save up. */
     static final int REST_AFTER = 5, RESTS = 2;
     /** How much of each a day asks for, where there is that much. */

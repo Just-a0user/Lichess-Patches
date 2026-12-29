@@ -128,6 +128,9 @@ public final class PatternMemoryScreen {
                     new Repeated(games, user, options.repeatedClasses, options.repeatedTimes));
                 report.chances = WonGames.of(games, user);
                 report.mates = Mates.of(games, user);
+                report.calm = Calm.of(games, user, new java.util.Random());
+                report.easy = Easy.of(app.noam.extension.chesscom.lichesspuzzle.EasyPuzzles.some(activity,
+                    Easy.rating(CoachSettings.answers().level()), 80));
             } catch (Throwable t) {
                 Utils.logError("The Pattern Memory report failed", t);
                 note = "Der Bericht ließ sich nicht erstellen.";

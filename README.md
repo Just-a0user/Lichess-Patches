@@ -36,7 +36,7 @@
    The bare file is still there too:
    [ChessCoach-Patches.mpp](https://github.com/Just-a0user/Lichess-Patches/releases/download/latest-build/ChessCoach-Patches.mpp).
 
-2. Patch chess.com **4.10.33**, **4.10.31**, **4.10.29**, **4.10.28** or **4.10.27**. **Unlimited Game Review** and its
+2. Patch chess.com **4.10.40** (experimental, not tried on a phone yet), **4.10.33**, **4.10.31**, **4.10.29**, **4.10.28** or **4.10.27**. **Unlimited Game Review** and its
    two add-ons are selected by default; uncheck the add-ons for a plain Unlimited Game Review.
 
 3. Sign in with an email and a password, not with Google - see
@@ -169,7 +169,7 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 - Tipps kommen in drei Stufen: die Idee, die Figur, das Feld. Mit der Idee allein zählt das Puzzle noch als gelöst.
 - Die Auswahl richtet sich danach, was dich am meisten kostet, und nach deinem Niveau (leicht, mittel, schwer).
 - **Merken** hebt eine Stellung mit einer Notiz auf, **Teilen** gibt sie als FEN oder PGN weiter.
-- Falsch gelöste kommen nach 1, 3 und 7 Tagen wieder. Dein Lichess-Rating ändert sich nicht.
+- Falsch gelöste kommen nach 1, 3, 7, 21 und 60 Tagen wieder, richtig gelöste einmal nach einer Woche. Dein Lichess-Rating ändert sich nicht.
 
 ### Nach der Partie
 
@@ -183,10 +183,12 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 
 - **Lernplan:** sieben Stufen von „Nichts mehr einstellen“ bis „Sicheres Endspiel“. Weiter kommst du nur mit deinen echten
   Partien, zum Beispiel wenn du in 7 von 10 höchstens eine Figur eingestellt hast. Eine bestimmte Wertung verspricht er nicht.
-- **Tagesplan:** etwa 10 Minuten mit fälligen Wiederholungen, neuen Fehlern, Drohungen und einer Partie. Mit Serie, in der
-  ab und zu ein Tag fehlen darf, und auf Wunsch einer täglichen Erinnerung.
+- **Tagesplan:** etwa 10 Minuten: fällige Wiederholungen, neue Puzzles, das Thema deiner Stufe und eine Partie zum Raten. Alles
+  gemischt, mit ruhigen Stellungen dazwischen. Vor jedem Zug sagst du erst, was los ist: etwas gewinnen, etwas retten oder
+  normaler Zug (abschaltbar). Mit Serie, und ab und zu darfst du einen Tag aussetzen.
+- **Warum nicht …?** Spiel bei einer Erklärung einen eigenen Zug, und der Coach zeigt mit Stockfish, was danach passiert.
 - **Matt-Training:** Matts in einem und zwei Zügen, die du in deinen eigenen Partien verpasst hast.
-- **Ist alles gedeckt?** Du tippst in Stellungen aus deinen Partien alle Figuren an, die ungedeckt sind.
+- **Was ist zu holen?** Du tippst in Stellungen aus deinen Partien an, was man mit Gewinn schlagen kann, bei dir und beim Gegner.
 - **Einfache Endspiele:** Matt mit zwei Türmen, Dame oder Turm und Bauernendspiele, gegen Stockfish mit voller Stärke.
 - **Was droht der Gegner?** Du siehst die Stellung nach deinem Fehler und spielst die beste Antwort des Gegners.
 - **Gewonnene Stellungen zu Ende spielen:** Partien, in denen du klar vorne warst und nicht gewonnen hast, spielst du gegen

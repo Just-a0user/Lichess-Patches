@@ -97,6 +97,12 @@ final class ExplainScreen extends CoachUi {
         LinearLayout tools = new LinearLayout(getContext());
         tool(tools, "Vorlesen", this::speak);
         tool(tools, "Drehen", board::flip);
+        tool(tools, "Warum nicht …?", () -> {
+            narrator.stop();
+            CoachPly ply = mistakes.get(index);
+            Boolean mine = Explained.side(game);
+            AskScreen.show(activity, ply.fenBefore, mine == null ? ply.white : mine);
+        });
         keep = tool(tools, "Merken", () -> {
             CoachPly ply = mistakes.get(index);
             KeptScreen.toggle(keep, Kept.key(CoachGame.key(game), ply.index), ply.fenBefore, title(ply));

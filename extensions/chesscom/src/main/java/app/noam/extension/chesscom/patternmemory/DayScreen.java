@@ -7,25 +7,26 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 
 /** Today's plan: four short steps, the streak, and one button that starts whatever is next. */
 final class DayScreen extends CoachUi {
     private final PatternMiner.Report report;
     private final List<CoachGame> games;
-    private final List<Puzzle> threats;
+    /** An exercise was opened that does not say when it ends: look again once this page is back. */
+    private boolean left;
     private final Runnable closed;
 
-    private DayScreen(Activity activity, PatternMiner.Report report, List<CoachGame> games, List<Puzzle> threats, Runnable closed) {
+    private DayScreen(Activity activity, PatternMiner.Report report, List<CoachGame> games, Runnable closed) {
         super(activity);
         this.report = report;
         this.games = games;
-        this.threats = threats;
         this.closed = closed;
     }
 
-    static void show(Activity activity, PatternMiner.Report report, List<CoachGame> games, List<Puzzle> threats, Runnable closed) {
-        DayScreen screen = new DayScreen(activity, report, games, threats, closed);
+    static void show(Activity activity, PatternMiner.Report report, List<CoachGame> games, Runnable closed) {
+        DayScreen screen = new DayScreen(activity, report, games, closed);
         LinearLayout root = screen.page("Tagesplan");
         screen.fill();
         screen.showFullScreen(root);
@@ -37,12 +38,24 @@ final class DayScreen extends CoachUi {
         Repetition repetition = CoachSettings.repetition();
         Set<String> done = CoachSettings.donePuzzles();
         List<Puzzle> every = new ArrayList<>(report.puzzles);
-        every.addAll(threats);
+        every.addAll(report.threats);
+        every.addAll(report.mates);
         List<Puzzle> due = new ArrayList<>();
         for (Puzzle puzzle : repetition.today(every, done, today, Integer.MAX_VALUE)) if (repetition.due(puzzle.key, today)) due.add(puzzle);
-        List<Puzzle> fresh = fresh(report.puzzles, repetition, done), unseen = fresh(threats, repetition, done);
+        // The same theme as in the learning plan, so that all pages ask for one thing.
+        LearnPlan.Step step = LearnScreen.plan(games, report.user).current();
+        LearnPlan.Stage theme = step == null ? null : step.stage;
+        List<Puzzle> material = theme == null ? Collections.emptyList() : fresh(LearnScreen.material(report, theme), repetition, done);
+        boolean board = theme == LearnPlan.Stage.LISTEN || theme == LearnPlan.Stage.TAKE || theme == LearnPlan.Stage.MATE;
+        List<Puzzle> fresh = new ArrayList<>();
+        for (Puzzle puzzle : fresh(report.puzzles, repetition, done)) if (theme == null || !theme.trains(puzzle)) fresh.add(puzzle);
+        // Few mistakes of your own left: easy ones from Lichess fill up.
+        for (Puzzle puzzle : report.easy) {
+            if (fresh.size() >= DayPlan.GOALS[DayPlan.FRESH]) break;
+            if (theme == null || !theme.trains(puzzle)) fresh.add(puzzle);
+        }
         CoachGame game = nextGame();
-        int[] open = {due.size(), fresh.size(), unseen.size(), game == null ? 0 : 1};
+        int[] open = {due.size(), fresh.size(), board ? material.size() : exercises(theme), game == null ? 0 : 1};
 
         DayPlan plan = Practice.today();
         boolean now = plan.finish(open);
@@ -54,17 +67,20 @@ final class DayScreen extends CoachUi {
                 : Texts.number(rests) + " freie Tage") + " gut, falls du mal nicht kannst."), null);
 
         Runnable[] actions = {
-            () -> PuzzleScreen.show(activity, first(due, plan.left(DayPlan.REPEATS, due.size())), this::fill),
-            () -> PuzzleScreen.show(activity, first(fresh, plan.left(DayPlan.FRESH, fresh.size())), this::fill),
-            () -> PuzzleScreen.show(activity, first(unseen, plan.left(DayPlan.THREATS, unseen.size())), this::fill),
-            () -> ExplainScreen.show(activity, game, 0, this::fill),
+            () -> puzzles(first(due, plan.left(DayPlan.REPEATS, due.size()))),
+            () -> puzzles(first(fresh, plan.left(DayPlan.FRESH, fresh.size()))),
+            board ? () -> PuzzleScreen.show(activity, first(material, plan.left(DayPlan.THEME, material.size())), this::fill) : () -> {
+                left = true;
+                LearnScreen.practise(activity, report, games, theme, this::fill);
+            },
+            () -> GuessScreen.show(activity, game, this::fill),
         };
-        // All of today's puzzles in one go.
+        // All of today's puzzles in one go, in no order that gives something away.
         List<Puzzle> mixed = new ArrayList<>();
         mixed.addAll(due.subList(0, plan.left(DayPlan.REPEATS, due.size())));
         mixed.addAll(fresh.subList(0, plan.left(DayPlan.FRESH, fresh.size())));
-        mixed.addAll(unseen.subList(0, plan.left(DayPlan.THREATS, unseen.size())));
-        String[] names = {"Wiederholen", "Neue Fehler-Puzzles", "Drohungen erkennen", "Eine Partie durchgehen"};
+        if (board) mixed.addAll(material.subList(0, plan.left(DayPlan.THEME, material.size())));
+        String[] names = {"Wiederholen", "Neue Puzzles", theme == null ? "Dein Thema" : "Thema: " + theme.title, "Rate den Zug"};
         Runnable next = null;
         header("Heute");
         LinearLayout steps = card();
@@ -77,8 +93,7 @@ final class DayScreen extends CoachUi {
             if (left > 0 && next == null) next = actions[i];
         }
         if (!mixed.isEmpty()) {
-            addButton(button("Los (" + mixed.size() + (mixed.size() == 1 ? " Puzzle)" : " Puzzles)"), true,
-                () -> PuzzleScreen.show(activity, mixed, this::fill)));
+            addButton(button("Los (" + mixed.size() + (mixed.size() == 1 ? " Puzzle)" : " Puzzles)"), true, () -> puzzles(mixed)));
         } else if (next != null) {
             addButton(button("Los", true, next));
         }
@@ -95,6 +110,31 @@ final class DayScreen extends CoachUi {
             () -> KeptScreen.show(activity, games, this::fill));
     }
 
+    /** Mixed with quiet positions, so that you have to look for yourself whether there is something to find. */
+    private void puzzles(List<Puzzle> puzzles) {
+        PuzzleScreen.today(activity, Calm.mix(puzzles, report.calm, new Random()), this::fill);
+    }
+
+    /** How much there is of a theme that is no puzzle. */
+    private int exercises(LearnPlan.Stage theme) {
+        int goal = DayPlan.GOALS[DayPlan.THEME];
+        if (theme == null) return 0;
+        switch (theme) {
+            case SAFE: return Loose.of(games.subList(Math.max(0, games.size() - 15), games.size()), report.user, goal, new Random()).size();
+            case OPENING_PLAY: return report.openings.isEmpty() ? 0 : goal;
+            case WIN: return report.chances.isEmpty() ? 0 : goal;
+            default: return goal;
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused || !left) return;
+        left = false;
+        fill();
+    }
+
     private static List<Puzzle> fresh(List<Puzzle> puzzles, Repetition repetition, Set<String> done) {
         List<Puzzle> fresh = new ArrayList<>();
         for (Puzzle puzzle : puzzles) if (!repetition.scheduled(puzzle.key) && !done.contains(puzzle.key)) fresh.add(puzzle);
@@ -105,13 +145,14 @@ final class DayScreen extends CoachUi {
         return puzzles.subList(0, Math.max(1, Math.min(count, puzzles.size())));
     }
 
-    /** The newest game with a mistake of yours that you have not gone through. */
+    /** The newest game with something to guess that you have not gone through. */
     private CoachGame nextGame() {
         Set<String> seen = new HashSet<>(CoachSettings.gamesSeen());
         List<CoachGame> newest = new ArrayList<>(games);
         Collections.sort(newest, (a, b) -> Badges.order(b).compareTo(Badges.order(a)));
         for (CoachGame game : newest) {
-            if (Explained.side(game) != null && !seen.contains(CoachGame.key(game)) && !Explained.mistakes(game).isEmpty()) return game;
+            Boolean white = Explained.side(game);
+            if (white != null && !seen.contains(CoachGame.key(game)) && !Recap.moments(game, white).isEmpty()) return game;
         }
         return null;
     }

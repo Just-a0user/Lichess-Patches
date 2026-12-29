@@ -82,6 +82,8 @@ public final class PatternMiner {
         public String user;
         public int games;
         public int moves;
+        /** How many of the moves are from the latest games. */
+        int recentMoves;
         public int mistakes;
         /** Mistakes left out because they happened only once. */
         public int slips;
@@ -92,6 +94,8 @@ public final class PatternMiner {
         List<Puzzle> threats = new ArrayList<>();
         List<WonGames.Chance> chances = new ArrayList<>();
         List<Puzzle> mates = new ArrayList<>();
+        /** Quiet positions of yours, and easy puzzles from Lichess when a pack is on the phone. */
+        List<Puzzle> calm = new ArrayList<>(), easy = new ArrayList<>();
         /** Mistakes against the clock. */
         public final TimeStats time = new TimeStats();
     }
@@ -170,6 +174,7 @@ public final class PatternMiner {
             for (CoachPly ply : game.plies) {
                 if (ply.white != userIsWhite) continue;
                 report.moves++;
+                if (recent) report.recentMoves++;
                 if (ply.index < OPENING_PLIES && opening != null) openingLoss.merge(key, ply.loss(), Float::sum);
                 if (!ply.isMistake()) continue;
                 report.mistakes++;
@@ -221,7 +226,7 @@ public final class PatternMiner {
         for (Map.Entry<String, Pattern> e : patterns.entrySet()) {
             Pattern p = e.getValue();
             p.games = patternGames.get(e.getKey()).size();
-            p.trend = Texts.trend(p.recent, p.earlier);
+            p.trend = Texts.trend(p.recent, report.recentMoves, p.earlier, report.moves - report.recentMoves);
             report.patterns.add(p);
         }
         Collections.sort(report.patterns, (a, b) -> Integer.compare(b.count, a.count));

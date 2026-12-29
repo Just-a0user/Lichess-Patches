@@ -65,22 +65,20 @@ final class Progress {
     /** The first half of the weeks against the second, each game counting the same. */
     String describe() {
         if (weeks() < 2) return "Für eine Kurve braucht es Partien aus mindestens zwei Wochen.";
-        int half = points.size() / 2, games = 0, mistakes = 0, before = 0, old = 0;
+        int half = points.size() / 2;
+        Week.Span now = new Week.Span(), before = new Week.Span();
         for (int i = 0; i < points.size(); i++) {
-            Week.Span span = points.get(i).span;
-            if (i < half) {
-                before += span.games;
-                old += span.mistakes;
-            } else {
-                games += span.games;
-                mistakes += span.mistakes;
-            }
+            Week.Span span = points.get(i).span, into = i < half ? before : now;
+            into.games += span.games;
+            into.moves += span.moves;
+            into.mistakes += span.mistakes;
         }
-        if (before == 0 || games == 0) return "Es fehlen noch Partien für einen Vergleich.";
-        float now = (float) mistakes / games, then = (float) old / before;
-        String numbers = String.format(Locale.GERMAN, "%.1f Fehler pro Partie, davor waren es %.1f.", now, then);
-        if (now < then * 0.9f) return "Du wirst besser: zuletzt " + numbers;
-        if (now > then * 1.1f) return "Zuletzt lief es schlechter: " + numbers;
-        return "Etwa gleich geblieben: zuletzt " + numbers;
+        if (before.games == 0 || now.games == 0) return "Es fehlen noch Partien für einen Vergleich.";
+        String numbers = String.format(Locale.GERMAN, "%.1f Fehler pro Partie, davor waren es %.1f.", (float) now.mistakes / now.games,
+            (float) before.mistakes / before.games);
+        int change = Rates.change(now.mistakes, now.moves, before.mistakes, before.moves, Rates.ONE);
+        if (change < 0) return "Du machst weniger Fehler: zuletzt " + numbers;
+        if (change > 0) return "Zuletzt waren es mehr Fehler: " + numbers;
+        return "Noch kein klarer Unterschied: zuletzt " + numbers;
     }
 }

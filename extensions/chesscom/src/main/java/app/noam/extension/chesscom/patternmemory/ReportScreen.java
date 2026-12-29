@@ -23,6 +23,8 @@ final class ReportScreen extends CoachUi {
     private final List<Puzzle> threats;
     private final List<WonGames.Chance> chances;
     private int tab;
+    /** The long list of mistakes is unfolded. */
+    private boolean detailed;
 
     private ReportScreen(Activity activity, PatternMiner.Report report, List<CoachGame> games, String note, Runnable analyse) {
         super(activity);
@@ -44,23 +46,17 @@ final class ReportScreen extends CoachUi {
 
     private void fill() {
         column.removeAllViews();
-        Repetition repetition = CoachSettings.repetition();
-        long today = CoachSettings.today();
-        int due = repetition.dueCount(report.puzzles, today);
-        List<Puzzle> practice = repetition.today(report.puzzles, CoachSettings.donePuzzles(), today, CoachSettings.puzzleCount());
-
         if (note != null) row(card(), "info", "Hinweis", note, null);
-        // What to do today; everything else is in the tabs.
+        // One thing to do today; everything else is in the tabs.
         DayPlan plan = Practice.today();
-        row(card(), plan.finishedToday() ? "done" : plan.streak() > 0 ? "flame" : "calendar", "Tagesplan", (plan.finishedToday() ? "Heute geschafft" : "Etwa 10 Minuten für heute")
-            + (plan.streak() > 0 ? " · " + plan.streak() + (plan.streak() == 1 ? " Tag" : " Tage in Folge") : ""),
-            () -> DayScreen.show(activity, report, games, threats, this::fill));
-        if (practice.isEmpty()) {
-            note("Keine Puzzles mehr für heute. Falsch gelöste kommen in ein paar Tagen wieder.");
-        } else {
-            addButton(button("Üben (" + practice.size() + ")", true, () -> practise(practice)));
-            if (due > 0) note(due + (due == 1 ? " Puzzle ist" : " Puzzles sind") + " heute wieder dran.");
-        }
+        LearnPlan.Step step = LearnScreen.plan(games, report.user).current();
+        row(card(), plan.finishedToday() ? "done" : plan.streak() > 0 ? "flame" : "calendar",
+            plan.finishedToday() ? "Heute geschafft" : "Heute dran" + (step == null ? "" : ": " + step.stage.title),
+            (plan.finishedToday() ? "Morgen geht es weiter" : "Etwa 10 Minuten, der Coach hat schon ausgesucht")
+                + (plan.streak() > 0 ? " · " + plan.streak() + (plan.streak() == 1 ? " Tag" : " Tage in Folge") : ""), this::day);
+        if (!plan.finishedToday()) addButton(button("Heute üben", true, this::day));
+        String advice = PlayAdvice.of(games, report.user, System.currentTimeMillis() / 1000);
+        if (advice != null) row(card(), "timer", "Tipp zum Spielen", advice, null);
 
         tabs(new String[]{"Üben", "Auswertung", "Partien"}, tab, picked -> {
             tab = picked;
@@ -69,6 +65,10 @@ final class ReportScreen extends CoachUi {
         if (tab == 0) train();
         else if (tab == 1) insights();
         else games();
+    }
+
+    private void day() {
+        DayScreen.show(activity, report, games, this::fill);
     }
 
     private void train() {
@@ -82,7 +82,7 @@ final class ReportScreen extends CoachUi {
             "verpasstes Matt", "verpasste Matts") + " in 1 oder 2 Zügen", report.mates.isEmpty() ? null
             : () -> practise(open(report.mates)));
         divider(tactics);
-        row(tactics, "shield", "Ist alles gedeckt?", "Finde deine ungedeckten Figuren", () -> LooseScreen.show(activity, games, report.user));
+        row(tactics, "shield", "Was ist zu holen?", "Welche Figuren sind in Gefahr, deine und seine?", () -> LooseScreen.show(activity, games, report.user, null));
         divider(tactics);
         row(tactics, "eye", "Was droht der Gegner?", threats.isEmpty() ? "Noch keine Stellungen" : count(threats, "Stellung",
             "Stellungen") + " aus deinen Partien", threats.isEmpty() ? null : () -> practise(open(threats)));
@@ -126,23 +126,22 @@ final class ReportScreen extends CoachUi {
         divider(insights);
         row(insights, "chart", "Wochenbericht", "Was besser wurde, was schlechter, und ein Ziel", () -> InsightScreen.week(activity,
             games, report.user));
-        divider(insights);
-        row(insights, "target", "Gegner-Muster", "Gegen was und wann du am meisten verlierst", () -> InsightScreen.habits(activity,
-            games, report.user));
 
         if (!report.patterns.isEmpty()) {
             header("Deine häufigsten Fehler", report.mistakes);
-            LinearLayout patterns = card();
-            int shown = 0;
-            for (PatternMiner.Pattern p : report.patterns) {
-                if (shown++ >= CoachSettings.patternCount()) break;
-                List<Puzzle> examples = new ArrayList<>(p.examples);
-                Collections.sort(examples, (a, b) -> Float.compare(b.loss, a.loss));
-                row(patterns, p.motif.label + " (" + p.phase.label + ")", String.format(Locale.GERMAN,
-                    "%d× in %d Partien%s%s", p.count, p.games, p.trend.isEmpty() ? "" : ", " + p.trend,
-                    examples.isEmpty() ? "" : " · antippen zum Üben"),
-                    examples.isEmpty() ? null : () -> practise(open(examples)));
+            LinearLayout list = card();
+            for (Family.Group group : Family.of(report)) {
+                if (list.getChildCount() > 0) divider(list);
+                row(list, group.family.label, group.count + "×" + (group.trend.isEmpty() ? "" : ", " + group.trend)
+                    + (group.examples.isEmpty() ? "" : " · antippen zum Üben"),
+                    group.examples.isEmpty() ? null : () -> practise(open(group.examples)));
             }
+            divider(list);
+            row(list, "Alle Fehlerarten", detailed ? "Wieder einklappen" : "Genauer aufgeteilt, nach Art und Phase der Partie", () -> {
+                detailed = !detailed;
+                fill();
+            });
+            if (detailed) patterns();
         }
 
         header("Deine Bedenkzeit");
@@ -164,6 +163,24 @@ final class ReportScreen extends CoachUi {
                     "Du spielst %s, besser ist %s (%d×) · antippen für das Brett", d.puzzle.playedText, d.puzzle.solutionText, d.count),
                     () -> practise(Collections.singletonList(d.puzzle)));
             }
+        }
+
+        row(card(), "target", "Gegner-Muster", "Gegen was und wann du am meisten verlierst", () -> InsightScreen.habits(activity,
+            games, report.user));
+    }
+
+    /** Every kind of mistake with the part of the game it happens in. */
+    private void patterns() {
+        LinearLayout patterns = card();
+        int shown = 0;
+        for (PatternMiner.Pattern p : report.patterns) {
+            if (shown++ >= CoachSettings.patternCount()) break;
+            List<Puzzle> examples = new ArrayList<>(p.examples);
+            Collections.sort(examples, (a, b) -> Float.compare(b.loss, a.loss));
+            row(patterns, p.motif.label + " (" + p.phase.label + ")", String.format(Locale.GERMAN,
+                "%d× in %d Partien%s%s", p.count, p.games, p.trend.isEmpty() ? "" : ", " + p.trend,
+                examples.isEmpty() ? "" : " · antippen zum Üben"),
+                examples.isEmpty() ? null : () -> practise(open(examples)));
         }
     }
 

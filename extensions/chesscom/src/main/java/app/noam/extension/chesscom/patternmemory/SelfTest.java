@@ -60,6 +60,7 @@ final class SelfTest {
     static List<Item> run(Context context, BooleanSupplier cancelled, Consumer<Item> found) {
         List<Item> items = new ArrayList<>();
         List<Try> tries = new ArrayList<>();
+        tries.add(new Try("Diese Chess.com-Version", SelfTest::fits));
         tries.add(new Try("Dein Name", SelfTest::name));
         tries.add(new Try("Deine Partien laden", SelfTest::games));
         tries.add(new Try("Gespeicherte Partien", SelfTest::store));
@@ -103,6 +104,13 @@ final class SelfTest {
             this.title = title;
             this.check = check;
         }
+    }
+
+    /** What the patches had to leave out because this version of chess.com is built differently. */
+    private static Item fits(String title, Context context) {
+        String left = Features.leftOut();
+        if (left.isEmpty()) return new Item(title, State.GOOD, "Alle eingeschalteten Patches passen.");
+        return new Item(title, State.BAD, "Diese Patches passen noch nicht und sind weggelassen:\n" + left.replace("|", "\n"));
     }
 
     /** The name itself stays out of it: the result is made to be sent to somebody. */
