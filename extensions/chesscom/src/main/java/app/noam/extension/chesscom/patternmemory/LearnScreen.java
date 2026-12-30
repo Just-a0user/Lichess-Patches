@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,7 +87,15 @@ final class LearnScreen extends CoachUi {
         header("Darum geht es");
         LinearLayout lesson = card();
         row(lesson, "Merk dir", open.lesson, null);
-        addButton(button(practice(open), true, () -> practise(open)));
+        // First seen, then done: the examples come before the practice until they were gone through.
+        boolean seen = CoachSettings.lessons().contains(open.name());
+        TextView lessons = button(seen ? "Beispiele noch mal ansehen" : "Erst 3 Beispiele ansehen", !seen, () -> {
+            CoachVoice.stop();
+            LessonScreen.show(activity, open, this::fill);
+        });
+        TextView practice = button(practice(open), seen, () -> practise(open));
+        addButton(seen ? practice : lessons);
+        addButton(seen ? lessons : practice);
         LinearLayout tools = tools();
         tool(tools, "Vorlesen", () -> CoachVoice.read(activity, open.title + ". " + open.lesson));
 

@@ -22,7 +22,7 @@ import app.noam.extension.chesscom.stockfish.Engine;
 final class PlayOnScreen extends CoachUi {
     private static final int GOOD = 0xFF81B64C, BAD = 0xFFFA6A5E;
     private static final int DEPTH = 10;
-    private static final String[] RIVALS = {"Leicht", "Mittel", "Voll"};
+    private static final String[] RIVALS = {"Sehr leicht", "Leicht", "Mittel", "Voll"};
 
     private WonGames.Chance chance;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -57,8 +57,9 @@ final class PlayOnScreen extends CoachUi {
 
     private void build() {
         Endgames endgame = chance.endgame;
-        LinearLayout root = page(endgame != null ? endgame.label : "Gewinn die Partie");
-        line(16, TEXT, false).setText(endgame != null ? endgame.method : "Gegen " + chance.opponent() + " standest du hier auf Gewinn (" + chance.advantage()
+        LinearLayout root = page(endgame != null ? endgame.label : chance.again ? "Ab dem Fehler" : "Gewinn die Partie");
+        line(16, TEXT, false).setText(endgame != null ? endgame.method : chance.again ? "Gegen " + chance.opponent() + ", Zug "
+            + chance.moveNumber + ". Hier ist dir der Fehler passiert. Du bist " + (chance.white ? "Weiß" : "Schwarz") + ", spiel ab hier neu." : "Gegen " + chance.opponent() + " standest du hier auf Gewinn (" + chance.advantage()
             + "). Du bist " + (chance.white ? "Weiß" : "Schwarz") + " und am Zug.");
         board = addBoard();
         verdict = line(18, TEXT, true);
@@ -77,7 +78,7 @@ final class PlayOnScreen extends CoachUi {
                 start();
             }));
         }
-        note(endgame != null ? "Stockfish verteidigt auf deinem Handy mit voller Stärke." : "Stockfish spielt auf deinem Handy. Leicht ist etwa 1300, Mittel etwa 1700, Voll ist volle Stärke.");
+        note(endgame != null ? "Stockfish verteidigt auf deinem Handy mit voller Stärke." : "Stockfish spielt auf deinem Handy. Sehr leicht macht selbst Fehler, Leicht ist etwa 1300, Mittel etwa 1700, Voll ist volle Stärke.");
         start();
         showFullScreen(root);
     }
@@ -150,18 +151,33 @@ final class PlayOnScreen extends CoachUi {
         int strength = chance.endgame != null ? 0 : CoachSettings.RIVALS[CoachSettings.rivalIndex()];
         search(now, strength, result -> {
             if (mine != turn) return;
-            push(result.moves.get(0), () -> {
+            push(result, () -> {
                 verdict.setText("Du bist am Zug");
                 ask();
+                look();
             });
         });
     }
 
-    private interface Found {
-        void found(Engine.Result result);
+    /** After some moves from a mistake on: how it stands now, against how it stood in the game. */
+    private void look() {
+        if (!chance.again || moves.size() != 2 * Replays.LOOK_AFTER) return;
+        int mine = turn;
+        analyse(fen(), 0, result -> {
+            if (mine != turn || !result.valid()) return;
+            float now = chance.white ? result.score : -result.score;
+            explanation.setText(Replays.verdict(now, chance.white ? chance.played.scoreAfter : -chance.played.scoreAfter));
+        });
     }
 
-    private void search(String fen, int strength, Found then) {
+    /** The move to play in the position. */
+    private void search(String fen, int strength, java.util.function.Consumer<String> then) {
+        analyse(fen, strength, result -> then.accept(result.moves.get(strength >= 0 ? 0
+            : WeakPlay.pick(result.lineScores, result.moves.size(), fen.contains(" w "), random))));
+    }
+
+    /** {@code strength}: a rating, 0 for all it can, -1 for several lines to choose a weak move from. */
+    private void analyse(String fen, int strength, java.util.function.Consumer<Engine.Result> then) {
         worker.execute(() -> {
             Engine.Result result = null;
             try {
@@ -170,8 +186,8 @@ final class PlayOnScreen extends CoachUi {
                     if (!engine.start(activity.getApplicationContext())) engine = null;
                 }
                 if (engine != null && !closed) {
-                    engine.setStrength(strength);
-                    result = engine.analyse(fen, DEPTH, 1, null);
+                    engine.setStrength(Math.max(0, strength));
+                    result = strength < 0 ? engine.analyse(fen, WeakPlay.DEPTH, WeakPlay.LINES, null) : engine.analyse(fen, DEPTH, 1, null);
                 }
             } catch (RuntimeException e) {
                 Utils.logError("Stockfish could not play on", e);
@@ -183,7 +199,7 @@ final class PlayOnScreen extends CoachUi {
                     verdict.setTextColor(BAD);
                     verdict.setText("Stockfish antwortet nicht. Tipp auf Zurück und versuch es noch mal.");
                 } else {
-                    then.found(found);
+                    then.accept(found);
                 }
             });
         });
@@ -195,7 +211,7 @@ final class PlayOnScreen extends CoachUi {
         search(fen(), 0, result -> {
             if (mine != turn) return;
             ask();
-            String best = result.moves.get(0);
+            String best = result;
             board.arrow(best, BoardView.GREEN);
             String idea = Strategy.idea(fen(), best);
             explanation.setText("Gut ist " + Texts.move(fen(), best) + "." + (idea.isEmpty() ? "" : " Der Zug " + idea + "."));
@@ -232,7 +248,7 @@ final class PlayOnScreen extends CoachUi {
             end = "Remis: Die Stellung stand zum dritten Mal auf dem Brett.";
         }
         if (end == null) return false;
-        Practice.practised(chance.endgame != null ? LearnPlan.Stage.END : LearnPlan.Stage.WIN, DayPlan.GOALS[DayPlan.THEME]);
+        if (!chance.again) Practice.practised(chance.endgame != null ? LearnPlan.Stage.END : LearnPlan.Stage.WIN, DayPlan.GOALS[DayPlan.THEME]);
         turn++;
         board.show(now, chance.white, null);
         board.lastMove(moves.get(moves.size() - 1));

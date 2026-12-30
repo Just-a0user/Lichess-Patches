@@ -9,6 +9,7 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.patternmemory.PatternMemoryScreen;
 
 /**
  * Hosts {@link SettingsScreen} in a window of its own. A root mount only gets the stock app's
@@ -17,6 +18,8 @@ import app.noam.extension.chesscom.Utils;
  */
 public final class MorpheSettingsActivity extends Activity {
     public static final String EXTRA_PAGE = "morphe_page";
+    /** Set by the coach's widget: the puzzle of the day opens over the page, and closing it closes both. */
+    public static final String EXTRA_DAILY = "morphe_daily";
     private static final String EXTRA_MARK = "morphe_mark";
 
     private SettingsScreen screen;
@@ -52,6 +55,11 @@ public final class MorpheSettingsActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(screen.create(getIntent().getStringExtra(EXTRA_PAGE), getIntent().getStringExtra(EXTRA_MARK),
             savedInstanceState));
+        if (savedInstanceState == null) daily(getIntent());
+    }
+
+    private void daily(Intent intent) {
+        if (intent.getBooleanExtra(EXTRA_DAILY, false)) PatternMemoryScreen.daily(this, this::finish);
     }
 
     /** Whether this is the setup, which nothing may open over. */

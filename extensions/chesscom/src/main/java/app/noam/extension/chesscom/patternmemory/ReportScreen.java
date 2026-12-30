@@ -76,6 +76,14 @@ final class ReportScreen extends CoachUi {
         row(tactics, "book", "Lernplan", LearnScreen.summary(LearnScreen.plan(games, report.user)),
             () -> LearnScreen.show(activity, report, games, this::fill));
         divider(tactics);
+        int lessons = CoachSettings.lessons().size(), stages = LearnPlan.Stage.values().length;
+        row(tactics, "eye", "Lektionen", lessons == 0 ? "Vorgemachte Beispiele zu jeder Stufe" : lessons + " von " + stages + " gemacht",
+            () -> LessonScreen.list(activity, this::fill));
+
+        header("Aus deinen Partien");
+        tactics = card();
+        row(tactics, "play", "Partie als Film", "Etwa zwei Minuten, mit Stopps zum Mitraten", this::film);
+        divider(tactics);
         row(tactics, "question", "Rate den Zug", "Die wichtigsten Stellen deiner letzten Partien", this::guess);
         divider(tactics);
         row(tactics, "king", "Matt-Training", report.mates.isEmpty() ? "Noch kein verpasstes Matt gefunden" : count(report.mates,
@@ -96,6 +104,9 @@ final class ReportScreen extends CoachUi {
 
         header("Gegen Stockfish");
         LinearLayout play = card();
+        row(play, "history", "Ab dem Fehler weiterspielen", "Deine teuersten Fehler, diesmal besser", () -> InsightScreen.again(activity,
+            games, report.user));
+        divider(play);
         row(play, "flag", "Einfache Endspiele", "Matt mit Dame oder Turm, Bauernendspiele", () -> InsightScreen.endgames(activity));
         divider(play);
         row(play, "swords", "Gewonnene Stellungen zu Ende spielen", chances.size() + (chances.size() == 1 ? " Partie" : " Partien")
@@ -106,6 +117,14 @@ final class ReportScreen extends CoachUi {
         row(openings, "book", "Mit Weiß", "Zug für Zug, wie in deinen Partien", () -> opening(games, true));
         divider(openings);
         row(openings, "book", "Mit Schwarz", "Zug für Zug, wie in deinen Partien", () -> opening(games, false));
+
+        header("Nebenbei");
+        LinearLayout extras = card();
+        float best = CoachSettings.squaresBest();
+        row(extras, "target", "Felder finden", best <= 0 ? "Der Coach nennt ein Feld, du tippst es an" : String.format(Locale.GERMAN,
+            "Rekord: %.1f Sekunden pro Feld", best), () -> SquareScreen.show(activity));
+        divider(extras);
+        row(extras, "puzzle", "Widget", "Jeden Tag ein Puzzle auf dem Startbildschirm", () -> CoachWidget.add(activity));
     }
 
     private static String count(List<Puzzle> puzzles, String one, String many) {
@@ -165,7 +184,11 @@ final class ReportScreen extends CoachUi {
             }
         }
 
-        row(card(), "target", "Gegner-Muster", "Gegen was und wann du am meisten verlierst", () -> InsightScreen.habits(activity,
+        LinearLayout opponents = card();
+        row(opponents, "person", "Gegner-Rückblick", "Leute, gegen die du öfter gespielt hast", () -> RivalScreen.show(activity, games,
+            report.user));
+        divider(opponents);
+        row(opponents, "target", "Gegner-Muster", "Gegen was und wann du am meisten verlierst", () -> InsightScreen.habits(activity,
             games, report.user));
     }
 
@@ -224,6 +247,14 @@ final class ReportScreen extends CoachUi {
         CoachGame game = newest(CoachSettings.gamesSeen());
         if (game == null) Utils.toast("Alle Partien durch. Über Deine Partien kannst du jede noch mal raten.");
         else GuessScreen.show(activity, game, this::fill);
+    }
+
+    /** The newest game you have not gone through, else the newest one. */
+    private void film() {
+        CoachGame game = newest(CoachSettings.gamesSeen());
+        if (game == null) game = newest(null);
+        if (game == null) Utils.toast("Es ist noch keine deiner Partien analysiert.");
+        else FilmScreen.show(activity, game, this::fill);
     }
 
     private void opening(List<CoachGame> from, boolean white) {

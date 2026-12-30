@@ -45,7 +45,7 @@ public final class Backup {
     private static final String FORMAT = "chess-coach-backup";
     private static final int VERSION = 1;
     /** What only describes this phone and is worked out again. */
-    private static final Set<String> LOCAL = new HashSet<>(java.util.Arrays.asList("coach_stored"));
+    private static final Set<String> LOCAL = new HashSet<>(java.util.Arrays.asList("coach_stored", "coach_widget"));
     /** A line longer than this is no game of ours. */
     private static final int LONGEST_LINE = 4_000_000;
 
@@ -160,7 +160,7 @@ public final class Backup {
             if (!ours(key)) continue;
             if (!samePlayer && (key.equals("coach_user") || key.equals("coach_day") || key.equals("coach_games_seen")
                 || key.equals("coach_stages") || key.equals("coach_theme") || key.equals("coach_answers") || key.equals("coach_kept") || key.equals("coach_notes")
-                || key.equals("coach_place") || key.equals("coach_guessed") || key.equals("coach_badges_shown") || key.startsWith("coach_puzzles_"))) continue;
+                || key.equals("coach_place") || key.equals("coach_guessed") || key.equals("coach_lessons") || key.equals("coach_squares_best") || key.equals("coach_badges_shown") || key.startsWith("coach_puzzles_"))) continue;
             Object value = settings.get(key);
             // What you wrote since then stays.
             if (key.equals("coach_kept") || key.equals("coach_notes")) {

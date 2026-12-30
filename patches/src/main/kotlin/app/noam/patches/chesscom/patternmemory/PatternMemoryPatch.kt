@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceFile
 import app.noam.patches.chesscom.arrows.addString
 import app.noam.patches.chesscom.arrows.arrowsReviewsPatch
 import app.noam.patches.chesscom.home.HomeContentToStringFingerprint
@@ -36,6 +37,9 @@ private const val OVERNIGHT_SERVICE = "app.noam.extension.chesscom.patternmemory
 /** Shows the daily reminder; the class is in the extension. */
 private const val DAY_REMINDER = "app.noam.extension.chesscom.patternmemory.DayReminder"
 
+/** The puzzle of the day on the home screen; the class is in the extension. */
+private const val COACH_WIDGET = "app.noam.extension.chesscom.patternmemory.CoachWidget"
+
 private const val SESSION_STORE = "Lcom/chess/net/v1/users/SessionStore;"
 private const val COACH_USER = "${Constants.EXTENSION_PACKAGE}/patternmemory/CoachUser;"
 private const val ACCURACIES = "${Constants.EXTENSION_PACKAGE}/patternmemory/Accuracies;"
@@ -57,7 +61,10 @@ private val patternMemoryResourcePatch = patch(
         document("res/values/strings.xml").use { document ->
             document.addString("morphe_coach_puzzles", "Meine Fehler-Puzzles")
             document.addString("morphe_coach_why", "Warum?")
+            document.addString("morphe_coach_widget", "Coach: Puzzle des Tages")
         }
+        resourceFile("res/layout/morphe_coach_widget.xml", false).apply { parentFile.mkdirs() }.writeText(WIDGET_LAYOUT)
+        resourceFile("res/xml/morphe_coach_widget_info.xml", false).apply { parentFile.mkdirs() }.writeText(WIDGET_INFO)
         // Android 11+ hides other apps from an app unless it asks; the voice needs the speech engine.
         document("AndroidManifest.xml").use { document ->
             val manifest = document.documentElement
@@ -93,6 +100,32 @@ private val patternMemoryResourcePatch = patch(
                 },
             )
             application.appendChild(
+                document.createElement("receiver").apply {
+                    setAttributeNS(ANDROID_NAMESPACE, "android:name", COACH_WIDGET)
+                    setAttributeNS(ANDROID_NAMESPACE, "android:exported", "false")
+                    setAttributeNS(ANDROID_NAMESPACE, "android:label", "@string/morphe_coach_widget")
+                    appendChild(
+                        document.createElement("intent-filter").apply {
+                            appendChild(
+                                document.createElement("action").apply {
+                                    setAttributeNS(
+                                        ANDROID_NAMESPACE,
+                                        "android:name",
+                                        "android.appwidget.action.APPWIDGET_UPDATE",
+                                    )
+                                },
+                            )
+                        },
+                    )
+                    appendChild(
+                        document.createElement("meta-data").apply {
+                            setAttributeNS(ANDROID_NAMESPACE, "android:name", "android.appwidget.provider")
+                            setAttributeNS(ANDROID_NAMESPACE, "android:resource", "@xml/morphe_coach_widget_info")
+                        },
+                    )
+                },
+            )
+            application.appendChild(
                 document.createElement("service").apply {
                     setAttributeNS(ANDROID_NAMESPACE, "android:name", OVERNIGHT_SERVICE)
                     setAttributeNS(ANDROID_NAMESPACE, "android:exported", "false")
@@ -117,6 +150,56 @@ private val patternMemoryResourcePatch = patch(
         }
     }
 }
+
+/** The framework's own ids, so the app gets no new ones. */
+private val WIDGET_LAYOUT = """
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF262421"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="8dp">
+    <ImageView
+        android:id="@android:id/icon"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/morphe_coach_widget"
+        android:scaleType="fitCenter" />
+    <TextView
+        android:id="@android:id/text1"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#FFFFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+    <TextView
+        android:id="@android:id/text2"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#FFC3C2C1"
+        android:textSize="12sp" />
+</LinearLayout>
+""".trimIndent()
+
+private val WIDGET_INFO = """
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/morphe_coach_widget"
+    android:minWidth="110dp"
+    android:minHeight="140dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="14400000"
+    android:widgetCategory="home_screen" />
+""".trimIndent()
 
 /**
  * The coach hooks nothing in a running game. It loads your finished games from chess.com's public

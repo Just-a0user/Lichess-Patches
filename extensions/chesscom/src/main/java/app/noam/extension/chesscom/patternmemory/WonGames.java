@@ -20,6 +20,8 @@ final class WonGames {
         int moveNumber;
         /** One of the endgames to practise instead of a game of yours; the game and the move played are null then. */
         Endgames endgame;
+        /** From {@link Replays}: a position before a mistake, not one you were winning in. */
+        boolean again;
         /** What you played there. */
         CoachPly played;
 

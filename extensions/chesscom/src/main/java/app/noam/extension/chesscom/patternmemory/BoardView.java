@@ -62,7 +62,7 @@ final class BoardView extends FrameLayout {
     private char[] board = BoardUtil.parseBoard(FenReplay.START);
     private String fen = FenReplay.START;
     private List<String> legal = new ArrayList<>();
-    private boolean whiteAtBottom = true, small;
+    private boolean whiteAtBottom = true, small, plain;
     private OnMove onMove;
     private OnSquare onSquare;
     /** Rings around squares, with their colours. */
@@ -203,6 +203,13 @@ final class BoardView extends FrameLayout {
         invalidate();
     }
 
+    /** Squares and nothing else, to find them by name: no letters, no figures, and never the app's board, which has them. */
+    void plain() {
+        plain = true;
+        leaveApp();
+        invalidate();
+    }
+
     void flip() {
         whiteAtBottom = !whiteAtBottom;
         selected = -1;
@@ -259,12 +266,12 @@ final class BoardView extends FrameLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         // Not while this view is being attached itself: what goes wrong then could not be caught.
-        if (!small && app == null) post(this::borrowApp);
+        if (!small && !plain && app == null) post(this::borrowApp);
     }
 
     /** Puts chess.com's own board under the coach's marks. */
     private void borrowApp() {
-        if (small || app != null || !isAttachedToWindow()) return;
+        if (small || plain || app != null || !isAttachedToWindow()) return;
         app = AppBoard.under(this, fen, whiteAtBottom, this::invalidate);
     }
 
@@ -339,7 +346,7 @@ final class BoardView extends FrameLayout {
                 canvas.drawRect(left, top, left + cell, top + cell, paint);
             }
         }
-        if (!small) coordinates(canvas, cell);
+        if (!small && !plain) coordinates(canvas, cell);
         for (int s = 0; s < 64; s++) {
             if (board[s] == '.' || s == animTo || dragging && s == selected) continue;
             piece(canvas, board[s], x(s), y(s), cell);

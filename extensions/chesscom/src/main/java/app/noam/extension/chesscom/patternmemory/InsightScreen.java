@@ -143,6 +143,25 @@ final class InsightScreen extends CoachUi {
         screen.showFullScreen(root);
     }
 
+    /** The positions before your costliest mistakes, to play on from. */
+    static void again(Activity activity, List<CoachGame> games, String user) {
+        InsightScreen screen = new InsightScreen(activity);
+        LinearLayout root = screen.page("Ab dem Fehler");
+        List<WonGames.Chance> chances = Replays.of(games, user);
+        LinearLayout card = screen.card();
+        for (int i = 0; i < Math.min(LIMIT, chances.size()); i++) {
+            WonGames.Chance chance = chances.get(i);
+            if (i > 0) screen.divider(card);
+            screen.row(card, "Gegen " + chance.opponent(), "Zug " + chance.moveNumber + " · statt "
+                + Texts.dative(Texts.move(chance.fen, chance.played.uci)) + (chance.game.date == null ? "" : " · " + Texts.date(chance.game.date)),
+                () -> PlayOnScreen.show(activity, chance));
+        }
+        if (chances.isEmpty()) screen.row(card, "Noch keine Stelle", "Sie kommen aus Partien mit einem größeren Fehler.", null);
+        screen.note("Du spielst ab der Stellung vor deinem teuersten Fehler weiter, gegen einen Gegner, der selbst Fehler macht. "
+            + "Nach " + Replays.LOOK_AFTER + " Zügen sagt der Coach, ob es besser läuft als in der Partie.");
+        screen.showFullScreen(root);
+    }
+
     static void won(Activity activity, List<WonGames.Chance> chances) {
         InsightScreen screen = new InsightScreen(activity);
         LinearLayout root = screen.page("Zu Ende spielen");

@@ -49,6 +49,24 @@ public final class PatternMemoryScreen {
         });
     }
 
+    /** The widget's puzzle of the day; {@code closed} runs when there is nothing left to see. */
+    public static void daily(Activity activity, Runnable closed) {
+        if (activity == null) return;
+        load(activity, false, null, (report, games, note) -> {
+            Daily.Entry entry = CoachSettings.daily().today(CoachSettings.today());
+            Puzzle today = null;
+            if (report != null && entry != null) {
+                for (Puzzle puzzle : report.puzzles) if (puzzle.key.equals(entry.key)) today = puzzle;
+            }
+            if (today != null) {
+                PuzzleScreen.show(activity, java.util.Collections.singletonList(today), closed);
+                return;
+            }
+            Utils.toast("Noch kein Puzzle für heute. Lass den Coach zuerst Partien analysieren.");
+            closed.run();
+        });
+    }
+
     /** What a finished load opens, on the main thread; no report when it failed. */
     private interface Opened {
         void open(PatternMiner.Report report, List<CoachGame> games, String note);
@@ -135,6 +153,7 @@ public final class PatternMemoryScreen {
                 Utils.logError("The Pattern Memory report failed", t);
                 note = "Der Bericht ließ sich nicht erstellen.";
             }
+            if (report != null) CoachWidget.keep(activity.getApplicationContext(), report.puzzles);
             PatternMiner.Report result = report;
             String shownNote = note;
             List<CoachGame> kept = loaded;

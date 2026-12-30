@@ -309,6 +309,9 @@ public final class CoachSettings {
         // A quiet position is only there so that nobody knows whether there is something to find.
         if (puzzle.calm) return;
         Practice.answered(puzzle, correct);
+        Daily daily = daily();
+        if (daily.answered(puzzle.key, today())) setDaily(daily);
+        CoachWidget.refresh(app.noam.extension.chesscom.Utils.context());
         if (puzzle.extra) return;
         answered(puzzle.key, correct);
     }
@@ -491,6 +494,46 @@ public final class CoachSettings {
         putBool(NIGHT_SAVER, on);
     }
 
+    /** The stages whose worked examples were gone through. */
+    static java.util.Set<String> lessons() {
+        SharedPreferences preferences = Features.preferences();
+        java.util.Set<String> done = preferences == null ? null : preferences.getStringSet("coach_lessons", null);
+        return done == null ? new java.util.HashSet<>() : new java.util.HashSet<>(done);
+    }
+
+    static void addLesson(String stage) {
+        SharedPreferences preferences = Features.preferences();
+        java.util.Set<String> done = lessons();
+        if (preferences != null && done.add(stage)) preferences.edit().putStringSet("coach_lessons", done).apply();
+    }
+
+    /** The widget's puzzles, as {@link Daily} writes them. */
+    static Daily daily() {
+        return Daily.decode(string("coach_widget", ""));
+    }
+
+    static void setDaily(Daily daily) {
+        putString("coach_widget", daily.encode());
+    }
+
+    /** Seconds per square in the best round of {@link SquareDrill}; 0 before the first. */
+    static float squaresBest() {
+        return integer("coach_squares_best", 0) / 100f;
+    }
+
+    static void setSquaresBest(float seconds) {
+        putInt("coach_squares_best", Math.max(1, Math.round(seconds * 100)));
+    }
+
+    /** Whether the squares are only said, not written. */
+    static boolean onlyListen() {
+        return bool("coach_squares_listen", false);
+    }
+
+    static void setOnlyListen(boolean only) {
+        putBool("coach_squares_listen", only);
+    }
+
     /** What was done today and the streak, as {@link DayPlan} writes it. */
     static String dayPlan() {
         return string("coach_day", "");
@@ -529,14 +572,16 @@ public final class CoachSettings {
     }
 
     /** How strong Stockfish plays when a won position is played on; 0 is full strength. */
-    static final int[] RIVALS = {1320, 1700, 0};
+    static final int[] RIVALS = {-1, 1320, 1700, 0};
 
     static int rivalIndex() {
-        return clamp(integer("coach_rival", 0), RIVALS.length);
+        // Up to 1.28 the list began one stronger.
+        int old = integer("coach_rival", -1);
+        return clamp(integer("coach_rival_level", old + 1), RIVALS.length);
     }
 
     static void setRivalIndex(int index) {
-        putInt("coach_rival", clamp(index, RIVALS.length));
+        putInt("coach_rival_level", clamp(index, RIVALS.length));
     }
 
     /** The thinking routine in the daily puzzles: first say what is going on, then move. */

@@ -9,7 +9,7 @@ import app.noam.extension.chesscom.Features;
 
 /** What the latest version brought, in a few lines for the settings. Raise {@link #ID} with the next news. */
 final class News {
-    private static final int ID = 3;
+    private static final int ID = 4;
     private static final String SEEN = "news_seen";
 
     private News() {}
@@ -17,12 +17,12 @@ final class News {
     static List<String> lines() {
         List<String> lines = new ArrayList<>();
         boolean coach = Features.patternMemoryPatched();
-        if (coach) lines.add(SettingsViews.t("One plan for today: the coach picks what fits your stage, mixed so that nothing gives the answer away.",
-            "Ein Plan für heute: Der Coach sucht aus, was zu deiner Stufe passt, gemischt und ohne die Lösung zu verraten."));
-        if (coach) lines.add(SettingsViews.t("\"Why not …?\": play any move while the coach explains and see what comes of it.",
-            "\"Warum nicht …?\": Spiel bei einer Erklärung einen eigenen Zug und sieh, was danach passiert."));
-        if (coach) lines.add(SettingsViews.t("The report only speaks of better or worse when it cannot be luck.",
-            "Der Bericht sagt nur noch besser oder schlechter, wenn es kein Zufall sein kann."));
+        if (coach) lines.add(SettingsViews.t("Lessons: three worked examples for each stage, the last one is yours alone.",
+            "Lektionen: drei vorgemachte Beispiele zu jeder Stufe, das letzte löst du allein."));
+        if (coach) lines.add(SettingsViews.t("Your game as a two-minute film, and playing on from your costliest mistake.",
+            "Deine Partie als Film von zwei Minuten, und weiterspielen ab deinem teuersten Fehler."));
+        if (coach) lines.add(SettingsViews.t("A puzzle of the day for the home screen, a look back at opponents and finding squares by ear.",
+            "Ein Puzzle des Tages als Widget, ein Rückblick auf deine Gegner und Felder finden nach Gehör."));
         return lines;
     }
 

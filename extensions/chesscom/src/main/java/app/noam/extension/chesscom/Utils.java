@@ -19,6 +19,7 @@ import java.util.List;
 import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.patternmemory.AfterGame;
 import app.noam.extension.chesscom.patternmemory.CoachVoice;
+import app.noam.extension.chesscom.patternmemory.CoachWidget;
 import app.noam.extension.chesscom.patternmemory.DayReminder;
 import app.noam.extension.chesscom.crash.CrashHandler;
 import app.noam.extension.chesscom.diagnostics.Diagnostics;
@@ -47,6 +48,7 @@ public final class Utils {
         AppLog.install(app);
         DiscordPresence.install(app);
         DayReminder.schedule(app);
+        CoachWidget.refresh(app);
     }
 
     public static Context context() {

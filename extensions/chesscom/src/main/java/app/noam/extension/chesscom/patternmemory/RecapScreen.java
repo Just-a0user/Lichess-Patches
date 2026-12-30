@@ -70,6 +70,12 @@ final class RecapScreen extends CoachUi {
         if (moments > 0) {
             addButton(button("Rate den Zug (" + moments + ")", true, () -> GuessScreen.show(activity, game, this::newBadges)));
         }
+        LinearLayout whole = tools();
+        tool(whole, "Als Film", () -> FilmScreen.show(activity, game, this::newBadges));
+        CoachPly turning = Replays.turning(game, recap.white);
+        if (turning != null) {
+            tool(whole, "Ab dem Fehler spielen", () -> PlayOnScreen.show(activity, Replays.from(game, turning, recap.white)));
+        }
         LinearLayout tools = tools();
         Puzzle puzzle = puzzle();
         if (puzzle != null) {

@@ -59,7 +59,10 @@ final class DayScreen extends CoachUi {
 
         DayPlan plan = Practice.today();
         boolean now = plan.finish(open);
-        if (now) CoachSettings.setDayPlan(plan.encode());
+        if (now) {
+            CoachSettings.setDayPlan(plan.encode());
+            CoachWidget.refresh(activity.getApplicationContext());
+        }
         int streak = plan.streak(), rests = plan.rests();
         row(card(), streak == 0 ? "Noch keine Serie" : streak == 1 ? "1 Tag" : streak + " Tage in Folge",
             (plan.finishedToday() ? "Heute geschafft. Dein Rekord: " + plan.best() + (plan.best() == 1 ? " Tag" : " Tage")

@@ -183,6 +183,11 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 
 - **Lernplan:** sieben Stufen von „Nichts mehr einstellen“ bis „Sicheres Endspiel“. Weiter kommst du nur mit deinen echten
   Partien, zum Beispiel wenn du in 7 von 10 höchstens eine Figur eingestellt hast. Eine bestimmte Wertung verspricht er nicht.
+- **Lektionen:** drei vorgemachte Beispiele zu jeder Stufe. Das erste zeigt dir der Coach, beim zweiten machst du den letzten
+  Zug, das dritte löst du allein.
+- **Partie als Film:** deine Partie in etwa zwei Minuten, mit Stimme und Stopps, an denen du den Zug selbst suchst.
+- **Ab dem Fehler weiterspielen:** Du spielst ab der Stellung vor deinem teuersten Fehler neu, auf Wunsch gegen einen Gegner, der
+  selbst Fehler macht.
 - **Tagesplan:** etwa 10 Minuten: fällige Wiederholungen, neue Puzzles, das Thema deiner Stufe und eine Partie zum Raten. Alles
   gemischt, mit ruhigen Stellungen dazwischen. Vor jedem Zug sagst du erst, was los ist: etwas gewinnen, etwas retten oder
   normaler Zug (abschaltbar). Mit Serie und auf Wunsch einer täglichen Erinnerung; ab und zu darf ein Tag fehlen.
@@ -192,8 +197,11 @@ wegfallen (bei Bullet ist das an). Wiederholt heißt: die gleiche Fehlerart in m
 - **Einfache Endspiele:** Matt mit zwei Türmen, Dame oder Turm und Bauernendspiele, gegen Stockfish mit voller Stärke.
 - **Was droht der Gegner?** Du siehst die Stellung nach deinem Fehler und spielst die beste Antwort des Gegners.
 - **Gewonnene Stellungen zu Ende spielen:** Partien, in denen du klar vorne warst und nicht gewonnen hast, spielst du gegen
-  Stockfish weiter, in drei Stärken.
+  Stockfish weiter, in vier Stärken.
 - **Eröffnungen:** Du spielst deine eigenen Eröffnungen Zug für Zug nach; die Antworten kommen aus deinen Partien.
+- **Widget:** jeden Tag ein Puzzle aus deinen Partien auf dem Startbildschirm, mit deiner Serie.
+- **Felder finden:** Der Coach nennt ein Feld, du tippst es an. So kannst du ihm beim Vorlesen besser folgen.
+- **Gegner-Rückblick:** wie es gegen Leute lief, gegen die du öfter gespielt hast, und woran es lag.
 - **Fortschritt:** Fehler pro Partie und Genauigkeit über die letzten 12 Wochen als Kurve.
 - **Wochenbericht und Gegner-Muster:** was besser und schlechter wurde, ein Ziel für die nächste Woche, und gegen welche
   Eröffnungen und zu welcher Uhrzeit du am wenigsten holst.

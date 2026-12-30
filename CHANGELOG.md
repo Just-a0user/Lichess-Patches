@@ -1,3 +1,15 @@
+# [1.29.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.28.0...v1.29.0) (2026-12-30)
+
+### Features
+
+* **Pattern Memory Coach:** lessons with worked examples for all seven stages: the first is shown, in the second the last move is yours, the third you solve alone
+* **Pattern Memory Coach:** a game as a film of about two minutes, told out loud, with stops to find the move yourself
+* **Pattern Memory Coach:** play on from the position before your costliest mistake; after 6 moves the coach says how it went
+* **Pattern Memory Coach:** a new weakest opponent that makes mistakes of its own, for playing on
+* **Pattern Memory Coach:** a home screen widget with a puzzle of the day from your own games and your streak
+* **Pattern Memory Coach:** a look back at opponents you have played more than once: results, and what cost you those games
+* **Pattern Memory Coach:** find squares by their names, by ear or by text, with your best time
+
 # [1.28.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.27.0...v1.28.0) (2026-12-29)
 
 ### Features
