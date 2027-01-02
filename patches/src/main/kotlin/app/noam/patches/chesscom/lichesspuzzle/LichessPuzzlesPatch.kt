@@ -363,7 +363,9 @@ val lichessPuzzlesPatch = bytecodePatch(
             instruction.methodReference?.takeIf {
                 instruction.opcode == Opcode.INVOKE_DIRECT && it.name == "<init>" && it.parameterTypes.map(CharSequence::toString) == listOf(MODE)
             }?.definingClass
-        } ?: throw PatchException("Solve Puzzles' screen was not found")
+        } ?: throw PatchException("Solve Puzzles' screen was not found, it builds " + solveCode
+            .mapNotNull { it.methodReference }.filter { it.name == "<init>" }
+            .joinToString { it.definingClass + "(" + it.parameterTypes.joinToString("") + ")" })
         // The click is handled in Java: the listener's router and activity are found with their
         // public fields at runtime, so the two versions' different listener layouts (4.10.18 keeps
         // them on the listener, 4.10.23 delegates to a holder) do not need separate smali.

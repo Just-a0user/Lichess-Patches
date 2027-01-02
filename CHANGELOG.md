@@ -1,3 +1,11 @@
+## [1.30.1](https://github.com/Just-a0user/Lichess-Patches/compare/v1.30.0...v1.30.1) (2027-01-02)
+
+### Bug Fixes
+
+* **chess.com 4.10.40:** Unlimited Game Review, with its choice of reviewer, was left out whole because a side step did not fit; steps the review works without are now left out alone
+* **chess.com 4.10.40:** the same for AMOLED black, the Home screen and the bottom bar; the self-test names all the steps that still do not fit at once
+* **Clone Chess.com:** sharing a picture, for example from Year in Chess, no longer crashes the clone
+
 # [1.30.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.29.0...v1.30.0) (2027-01-02)
 
 ### Features

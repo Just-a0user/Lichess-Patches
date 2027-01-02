@@ -10,6 +10,7 @@ import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
 import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
+import app.noam.patches.chesscom.shared.part
 import app.noam.patches.chesscom.shared.returnString
 import app.noam.patches.chesscom.shared.toBinaryName
 import com.android.tools.smali.dexlib2.Opcode
@@ -144,7 +145,13 @@ val customHomePatch = bytecodePatch(
                         check-cast $register, $type
                     """
                 }
-                if (hooks.size != REDESIGN_SECTIONS.size + 2) {
+                // On a newer build a section more or less is no reason to lose the others.
+                val lost = REDESIGN_SECTIONS.size + 2 - hooks.size
+                if (lost != 0) part("Customize Home screen, one or more sections") {
+                    val missing = REDESIGN_SECTIONS - parameterTypes.mapNotNull { sectionPrefix(it.toString()) }.toSet()
+                    throw PatchException("Found ${hooks.size} of ${REDESIGN_SECTIONS.size + 2}, without $missing")
+                }
+                if (hooks.size < REDESIGN_SECTIONS.size) {
                     throw PatchException("Found ${hooks.size} of ${REDESIGN_SECTIONS.size + 2} redesigned Home sections")
                 }
                 addInstructions(0, hooks.joinToString("\n"))

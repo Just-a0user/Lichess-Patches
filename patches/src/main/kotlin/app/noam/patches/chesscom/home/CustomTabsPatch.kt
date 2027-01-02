@@ -8,8 +8,10 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.checkedVersion
 import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -62,16 +64,23 @@ val customTabsPatch = bytecodePatch(
             }
         } else {
             // 4.10.23: the state keeps only the middle tabs; the app adds Play and More.
-            stateClass.methods.single {
-                it.name == "<init>" &&
-                    it.parameterTypes.map { type -> type.toString() } ==
-                    listOf("I", "I", "Ljava/util/List;", "Z")
-            }.apply {
+            // A newer build may have given it more or fewer values beside the list.
+            val constructors = stateClass.methods.filter { it.name == "<init>" }
+            val constructor = constructors.singleOrNull {
+                it.parameterTypes.map { type -> type.toString() } == listOf("I", "I", "Ljava/util/List;", "Z")
+            } ?: constructors.filter { method ->
+                !checkedVersion && method.parameterTypes.count { it.toString() == "Ljava/util/List;" } == 1 &&
+                    !AccessFlags.SYNTHETIC.isSet(method.accessFlags)
+            }.singleOrNull() ?: throw PatchException("The bottom bar state has other constructors: " +
+                constructors.joinToString { it.parameterTypes.joinToString("") })
+            constructor.apply {
+                val before = parameterTypes.map { it.toString() }.takeWhile { it != "Ljava/util/List;" }
+                val tabs = "p${1 + before.size + before.count { it == "J" || it == "D" }}"
                 addInstructions(
                     0,
                     """
-                        invoke-static/range { p3 .. p3 }, $HOME_TABS->middleTabs(Ljava/util/List;)Ljava/util/List;
-                        move-result-object p3
+                        invoke-static/range { $tabs .. $tabs }, $HOME_TABS->middleTabs(Ljava/util/List;)Ljava/util/List;
+                        move-result-object $tabs
                     """,
                 )
             }

@@ -9,8 +9,10 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.checkedVersion
 import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
+import app.noam.patches.chesscom.shared.part
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -70,10 +72,12 @@ val amoledPatch = bytecodePatch(
             hooked += field.name
         }
         val missing = ROLES.keys - hooked
-        if (missing.isNotEmpty()) throw PatchException("Dark scheme colours not found: $missing")
+        // A newer build may drop a colour; the ones it still has turn black all the same.
+        if (missing.isNotEmpty() && (checkedVersion || hooked.isEmpty())) throw PatchException("Dark scheme colours not found: $missing")
 
         // The redesigned screens shade their background from the top: bgSecondary at 30 %
         // fading out, drawn over the theme background. Over black that is a grey haze; skip it.
+        part("AMOLED black behind the redesign") {
         val bgSecondary = mutableClassDefBy(DARK_SCHEME).methods.single { method ->
             val first = method.implementation?.instructions?.firstOrNull() ?: return@single false
             method.parameterTypes.isEmpty() && method.returnType == "J" && first.opcode == Opcode.IGET_WIDE &&
@@ -124,10 +128,12 @@ val amoledPatch = bytecodePatch(
             """,
             ExternalLabel("morphe_shade", shade.getInstruction(0)),
         )
+        }
 
         // The theme background drawn behind the screens (a picture or a colour): black.
         // 4.10.18: background(Background, Context); 4.10.23: a static helper with the
         // manager as its first parameter.
+        part("AMOLED black instead of theme backgrounds") {
         val backgroundMethods = mutableClassDefBy("Lcom/chess/themes/ThemeBackgroundManagerImpl;").methods.filter {
             val types = it.parameterTypes.map { type -> type.toString() }
             it.returnType == "Landroid/graphics/drawable/Drawable;" &&
@@ -147,6 +153,7 @@ val amoledPatch = bytecodePatch(
                         """,
                     )
                 }
+        }
         }
     }
 }

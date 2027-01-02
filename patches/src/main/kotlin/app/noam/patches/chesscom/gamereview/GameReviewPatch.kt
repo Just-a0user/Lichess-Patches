@@ -19,9 +19,12 @@ import app.morphe.patcher.patch.resourceFile
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.Needed
+import app.noam.patches.chesscom.shared.checkedVersion
 import app.noam.patches.chesscom.shared.getterForLabel
 import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
+import app.noam.patches.chesscom.shared.part
 import app.noam.patches.chesscom.upsell.NavigateFingerprint
 import app.noam.patches.chesscom.upsell.ShowDialogDirectionFingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -45,6 +48,8 @@ private val GUEST_RESULTS = setOf(
     "Lcom/chess/gamereview/api/f\$c;",
     "Lcom/chess/gamereview/api/f\$d;",
 )
+/** On a build nobody has looked into, the letters may be others. */
+private val GUEST_RESULT = Regex("Lcom/chess/gamereview/api/[a-z0-9]+\\$[a-z0-9]+;")
 
 /**
  * Where the review navigation's "signed in" check ends and the register it stored the answer in,
@@ -55,7 +60,8 @@ private fun Method.guestCheck(): Pair<Int, Int>? {
     val instructions = implementation?.instructions?.toList() ?: return null
     val buildsGuestResult = instructions.any { instruction ->
         val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference
-        field != null && field.definingClass in GUEST_RESULTS
+        field != null && (field.definingClass in GUEST_RESULTS ||
+            !checkedVersion && GUEST_RESULT.matches(field.definingClass))
     }
     if (!buildsGuestResult) return null
     val check = instructions.indexOfFirst { instruction ->
@@ -440,11 +446,12 @@ val gameReviewPatch = bytecodePatch(
 
     hooks("Unlimited Game Review", "gameReviewPatched") {
         markFeaturePatched("gameReviewPatched")
+        val needed = Needed()
 
         // Opening Game Review asks who reviews: navigate(activity, directions) for the full
         // screen and show(router, direction, fragmentManager) for the dialog are held back
         // until a reviewer is picked.
-        listOf(NavigateFingerprint, ShowDialogDirectionFingerprint).forEach { fingerprint ->
+        listOf(NavigateFingerprint, ShowDialogDirectionFingerprint).forEach { fingerprint -> needed.step {
             fingerprint.method.addInstructionsWithLabels(
                 0,
                 """
@@ -455,7 +462,7 @@ val gameReviewPatch = bytecodePatch(
                 """,
                 ExternalLabel("morphe_review_chooser", fingerprint.method.getInstruction(0)),
             )
-        }
+        } }
 
         // A signed-out user never reaches the chooser: the review navigation view model answers with
         // its "guest" result as soon as SessionStore says the session is anonymous, which the app
@@ -463,6 +470,7 @@ val gameReviewPatch = bytecodePatch(
         // computer is available, the guest may open the review and pick it. The check is the "signed
         // in" call in the method that also builds that guest result; the class and the method names
         // differ between 4.10.18 and 4.10.23, so both are found by what they reference.
+        part("Game Review without signing in") {
         val guestClass = classDefByOrNull { classDef ->
             classDef.type.startsWith("Lcom/chess/gamereview/") && classDef.methods.any { it.guestCheck() != null }
         } ?: throw PatchException("The Game Review guest check was not found")
@@ -476,12 +484,14 @@ val gameReviewPatch = bytecodePatch(
                 move-result v$signedIn
             """,
         )
+        }
 
         // A Lichess-style review shows Lichess's move types, plus chess.com's Book and Miss and, from
         // Local Stockfish, Best, Excellent and Good: the overview's other summary rows and the
         // board's other badges are not drawn. The rows stay in the data, as the overview looks
         // each one up and fails on a missing one.
         val classification = "Lcom/chess/compengine/AnalysisMoveClassification;"
+        part("Lichess look of the review's overview") {
         val overview = mutableClassDefByOrNull("Lcom/chess/gamereview/ui/GameReviewOverviewScreenKt;")
         // 4.10.23 rewrote the overview; its rows and badges are skipped there.
         if (overview != null) {
@@ -525,10 +535,12 @@ val gameReviewPatch = bytecodePatch(
             )
         }
         }
+        }
 
         // In a Lichess-style review chess.com's mark lookups (color, phrase, icon per move type) answer
         // with Lichess's own; everywhere else they answer as before.
         // 4.10.23 inlines the mark resources; the lookups are skipped there.
+        part("Lichess marks") {
         if (classDefByOrNull("Lcom/chess/colors/a;") != null) {
         val marks = mutableClassDefBy("Lcom/chess/features/analysis/d;").methods.filter { method ->
             AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "I" &&
@@ -556,11 +568,13 @@ val gameReviewPatch = bytecodePatch(
             )
         }
         }
+        }
 
         // The extension builds the permissions object by reflection (all capabilities on). A build
         // that changes how many flags the class carries would otherwise fail mid-review with the
         // app's "couldn't review your game" message; fail here instead, with a clear reason.
         // 4.10.31 added advanced stats and unlimited reviews, so the shape is not fixed either.
+        needed.step {
         val permissionCtors = mutableClassDefBy("Lcom/chess/entities/GameAnalysisPermissions;")
             .methods.filter { method ->
                 method.name == "<init>" && method.parameterTypes.size >= 5 &&
@@ -572,6 +586,7 @@ val gameReviewPatch = bytecodePatch(
         if (permissionCtors.isEmpty()) {
             throw PatchException("GameAnalysisPermissions has no all-capabilities constructor")
         }
+        }
 
         // The five quota/permission flags Game Review's UI reads before it will render full
         // content. getCanViewAccuracyAndMoves() genuinely reads the same backing field as
@@ -582,7 +597,7 @@ val gameReviewPatch = bytecodePatch(
             GameAnalysisPermissionsGetCanMoveStrengthFingerprint,
             GameAnalysisPermissionsGetCanViewAccuracyAndMovesFingerprint,
             GameAnalysisPermissionsGetCanViewCoachCommentaryFingerprint,
-        )) {
+        )) needed.step {
             val field = when (fingerprint) {
                 GameAnalysisPermissionsGetCanCreateFingerprint,
                 GameAnalysisPermissionsGetCanViewAccuracyAndMovesFingerprint -> "canCreate"
@@ -614,7 +629,9 @@ val gameReviewPatch = bytecodePatch(
                 "invoke-static { p0 }, $EXTENSION_CLASS->$entry(Ljava/lang/Object;)V",
             )
         }
+        part("Coach texts of chess.com") {
         hookCeeConstructor("Lcom/chess/gamereview/repository/GameReviewRepositoryImpl;", "noteCeeRepository")
+        }
 
         // Keep the coach text asset the app builds, so the CEE experiment can run the review with
         // speech instead of downloading the text itself. Nothing here changes behaviour.
@@ -630,6 +647,7 @@ val gameReviewPatch = bytecodePatch(
                 "invoke-static { $registers }, $EXTENSION_CLASS->$entry$descriptor",
             )
         }
+        part("Coach texts of chess.com") {
         hookCeeMethod(
             "Lcom/chess/compengine/binary/StatelessBinaryEngine;", "x", 3, "noteCoachAssets",
             "p1, p2, p3", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
@@ -640,10 +658,12 @@ val gameReviewPatch = bytecodePatch(
         hookCeeMethod(
             "Lcom/chess/compengine/t;", "h", 2, "noteCoachRequest", "p1", "(Ljava/lang/Object;)V",
         )
+        }
 
         // Replace chess.com's own (quota-limited) Game Review data source with the local
         // review flow. Off, or chess.com picked in the chooser: falls through to the original
         // method, so Game Review works normally against chess.com's server.
+        needed.step {
         val repoMethod = GameAnalysisRepositoryGetGameAnalysisFingerprint.method
         val repoReturnType = repoMethod.returnType
         val pgnReg = if (repoMethod.parameterTypes[0] == "Lcom/chess/entities/ComputerAnalysisConfiguration;") "p1" else "p2"
@@ -664,10 +684,12 @@ val gameReviewPatch = bytecodePatch(
             """,
             ExternalLabel("original", repoMethod.getInstruction(0)),
         )
+        }
 
         // In our own reviews the engine-line preview, which the app rebuilds from the eval PV, is
         // left out: returning null makes the review fall back to the (always valid) played/best
         // move. chess.com's own reviews show theirs.
+        needed.step {
         GameReviewV2V0DFingerprint.method.addInstructionsWithLabels(
             0,
             """
@@ -679,10 +701,12 @@ val gameReviewPatch = bytecodePatch(
             """,
             ExternalLabel("morphe_continuation", GameReviewV2V0DFingerprint.method.getInstruction(0)),
         )
+        }
 
         // If the app is about to build an item of our own review from data it cannot replay (no
         // played move / unconvertible suggestion), return a neutral "book" item instead of
         // crashing. chess.com's own reviews build theirs as before.
+        needed.step {
         GameReviewV2V0JFingerprint.method.addInstructions(
             0,
             """
@@ -702,11 +726,13 @@ val gameReviewPatch = bytecodePatch(
                 nop
             """,
         )
+        }
 
         // The initial "what can I do with this game" permissions fetch, so the Review button
         // itself does not stay gated before the user even opens the screen. The review navigation
         // asks once more after it has seen a signed-out session, and a guest who can pick a local
         // reviewer needs the full set there too.
+        needed.step {
         GameAnalysisServiceImplGetPermissionsFingerprint.method.addInstructionsWithLabels(
             0,
             """
@@ -719,5 +745,7 @@ val gameReviewPatch = bytecodePatch(
             """,
             ExternalLabel("original", GameAnalysisServiceImplGetPermissionsFingerprint.method.getInstruction(0)),
         )
+        }
+        needed.done()
     }
 }

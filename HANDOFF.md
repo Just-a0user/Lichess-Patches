@@ -1,6 +1,6 @@
 # Session-Handoff: Pattern Memory Coach (Chess.com Morphe-Patch)
 
-Stand: 02.01.2027 · Version 1.30.0 auf `main`.
+Stand: 02.01.2027 · Version 1.30.1 auf `main`.
 
 ## Nutzer
 - Schreibt lockeres Deutsch auf dem Handy: kurze Antworten, keine Textwände, auf Deutsch antworten.
@@ -39,6 +39,7 @@ Stand: 02.01.2027 · Version 1.30.0 auf `main`.
 - 1.28.0 (29.12.): Umbau nach einem Vergleich mit Lernstudien (nur aus Such-Auszügen, Zahlen unbestätigt). Vergleiche nur noch pro Zug und mit Zufallsprüfung (`Rates`), ein Tagesthema aus dem Lernplan (`CoachSettings.theme`, `DayPlan.THEME`), Denkroutine und ruhige Stellungen (`Think`, `Calm`, `PuzzleScreen.today`), eigene Züge nachfragen (`AskScreen`) und unbekannte Züge prüfen (`MoveCheck`, eigene Engine), Fehlerfamilien (`Family`), leichte Lichess-Puzzles (`Easy`, `EasyPuzzles`), Tipps zum Spielen (`PlayAdvice`), Wiederholung 1/3/7/21/60. Chess.com 4.10.40 experimentell: `Port.kt` lässt unpassende Patches weg, `Features.leftOut()` nennt sie im Selbsttest. Ohne APK gebaut, auf dem Gerät ungeprüft.
 - 1.29.0 (30.12.): Lektionen (`Lessons`, `LessonScreen`; alle Züge mit Stockfish geprüft), Film (`Film`, `FilmScreen`), ab dem Fehler weiterspielen (`Replays`, `WeakPlay`, `PlayOnScreen`), Widget (`CoachWidget`, `Daily`; Layout und Empfänger legt `PatternMemoryPatch.kt` an, Tipp öffnet `MorpheSettingsActivity` mit `EXTRA_DAILY`), Gegner-Rückblick (`Rivals`, `RivalScreen`), Felder finden (`SquareDrill`, `SquareScreen`). Auf dem Gerät ungeprüft.
 - 1.30.0 (02.01.): Knöpfe tun, was draufsteht. `PatternMemoryScreen.show` analysiert nicht mehr; `look` sucht neue Partien (`GameFetcher.fetch` mit `since`), `analyse(…, older, page)` rechnet erst auf Tippen. `CoachSettings.autoAnalyze()` heißt jetzt "Nach neuen Partien schauen". "Üben" aufgeräumt, Runden mit 10, kurze Runde mit 3, Lernplan im Fazit (`LearnPlan.Step.after`), `PuzzleScreen.turn` gegen das klemmende Brett, `Overnight.open` zeigt erst die Seite (`begin` startet). Brillant und Tricky: `MoveMarks`, `LocalAnalysisFlow.Offers` (Stockfish spielt das Schlagen mit Tiefe 13 durch). Chess.coms Regel für Tricky ist nicht bekannt; fehlt der App das Zeichen, steht es nur im Text des Coaches. Chess.com 4.10.40 weiter nur experimentell, ohne APK nicht geprüft. Auf dem Gerät ungeprüft.
+- 1.30.1 (02.01.): Erster Gerätebericht von 4.10.40 (S25 FE, geklont als `com.chess.test`). Es passten nicht: AMOLED (`bgSurface` fehlt), Lichess Puzzles ("Solve Puzzles' screen"), Home (8 von 9 Abschnitten), Bottom Bar, Unlimited Game Review (Gast-Prüfung; damit fehlte die Auswahl des Analysierers). `Port.kt` hat jetzt `part` (Schritt darf einzeln fehlen) und `Needed` (sammelt alle unverzichtbaren Schritte in einer Meldung). Lichess Puzzles ist noch nicht portiert, die Meldung nennt jetzt die gefundenen Konstruktoren. Absturz beim Teilen im Klon: `CloneProvider`. Auf dem Gerät ungeprüft.
 - Offen: grauer Screen "Verification" auf dem Honor Magic 7 Lite, noch ohne Diagnose-Bericht (Nutzer kommt gerade nicht an die Logs). Keine Verifizierung umgehen.
 
 ## Offen

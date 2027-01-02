@@ -7,6 +7,8 @@
 
 package app.noam.patches.chesscom.misc.clone
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.patch
@@ -31,6 +33,33 @@ private fun normalizeSuffix(raw: String?): String {
     return value.ifEmpty { DEFAULT_SUFFIX }
 }
 
+/**
+ * The renamed file providers are still asked for by the names written in the app's code, and sharing a picture
+ * ended in a crash ("Couldn't find meta-data for provider with authority com.chess"). The name is looked up first.
+ */
+private val cloneProviderPatch = bytecodePatch(
+    description = "Shares files through the clone's own file provider.",
+) {
+    dependsOn(extensionHookPatch)
+
+    execute {
+        val provider = classDefByOrNull("Landroidx/core/content/FileProvider;") ?: return@execute
+        mutableClassDefBy(provider).methods.filter { method ->
+            method.returnType == "Landroid/net/Uri;" && method.implementation != null &&
+                method.parameterTypes.map { it.toString() }.take(3) ==
+                listOf("Landroid/content/Context;", "Ljava/lang/String;", "Ljava/io/File;")
+        }.forEach { method ->
+            method.addInstructions(
+                0,
+                """
+                    invoke-static/range { p0 .. p1 }, ${Constants.EXTENSION_PACKAGE}/misc/CloneProvider;->authority(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;
+                    move-result-object p1
+                """,
+            )
+        }
+    }
+}
+
 @Suppress("unused")
 val clonePatch = patch(
     name = "Clone Chess.com",
@@ -41,6 +70,8 @@ val clonePatch = patch(
     default = false,
 ) {
     compatibleWith(Constants.COMPATIBILITY)
+
+    dependsOn(cloneProviderPatch)
 
     // Morphe recognizes a clone by an option keyed "packageName": it reads the key, not the value,
     // and marks the install it builds as a copy (see PatchRunTargeting.kt in the manager). The
