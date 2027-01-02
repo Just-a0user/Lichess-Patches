@@ -13,6 +13,7 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
+import app.noam.patches.chesscom.misc.extension.extensionHookPatch
 import app.noam.patches.chesscom.shared.Constants
 import org.w3c.dom.Element
 
