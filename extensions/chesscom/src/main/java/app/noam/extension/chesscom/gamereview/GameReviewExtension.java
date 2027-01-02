@@ -202,12 +202,19 @@ public final class GameReviewExtension {
             Constructor<?> infoCtor = AppTypes.primaryCtor(moveInfoClass);
             if (infoCtor == null) return null;
 
-            Class<?> historyClass = Class.forName("com.chess.chessboard.history.i");
             Class<?> classificationClass = Class.forName("com.chess.compengine.AnalysisMoveClassification");
             Class<?> scoreClass = Class.forName("com.chess.entities.Score");
             Class<?> colorClass = Class.forName("com.chess.entities.Color");
 
-            Object position = historyClass.getMethod("e").invoke(positionAndMove);
+            Object position = null;
+            for (Method method : positionAndMove.getClass().getMethods()) {
+                if (method.getParameterTypes().length != 0 || method.getReturnType().isPrimitive()) continue;
+                if (method.getName().equals("e") || position == null && hasSide(method.getReturnType())) {
+                    Object value = method.invoke(positionAndMove);
+                    if (value != null && hasSide(value.getClass())) position = value;
+                }
+            }
+            if (position == null) return null;
             Object side = position.getClass().getMethod("getSideToMove").invoke(position);
             Object companion = scoreClass.getField("Companion").get(null);
             Object score = companion.getClass()
@@ -222,7 +229,7 @@ public final class GameReviewExtension {
             Object[] args = new Object[p.length];
             boolean historyUsed = false;
             for (int i = 0; i < p.length; i++) {
-                if (p[i] == historyClass && !historyUsed) { args[i] = positionAndMove; historyUsed = true; }
+                if (p[i] != Object.class && p[i].isInstance(positionAndMove) && !historyUsed) { args[i] = positionAndMove; historyUsed = true; }
                 else if (p[i] == classificationClass) args[i] = book;
                 else if (p[i] == scoreClass) args[i] = score;
                 else args[i] = AppTypes.defaultFor(p[i]);
@@ -236,6 +243,15 @@ public final class GameReviewExtension {
         } catch (Throwable t) {
             Log.e(TAG, "buildDummyMoveResult failed", t);
             return null;
+        }
+    }
+
+    private static boolean hasSide(Class<?> type) {
+        try {
+            type.getMethod("getSideToMove");
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
         }
     }
 
@@ -301,9 +317,14 @@ public final class GameReviewExtension {
 
     private static Object convertMove(Object position, String moveStr) {
         try {
-            Class<?> converterClass = Class.forName("com.chess.chessboard.compengine.MoveConverterKt");
-            Class<?> dClass = Class.forName("com.chess.chessboard.variants.d");
-            Method convertMethod = converterClass.getMethod("d", dClass, String.class, boolean.class);
+            Method convertMethod;
+            try {
+                convertMethod = Class.forName("com.chess.chessboard.compengine.MoveConverterKt")
+                    .getMethod("d", Class.forName("com.chess.chessboard.variants.d"), String.class, boolean.class);
+            } catch (ReflectiveOperationException e) {
+                // Renamed in this build: nothing is known against the move, so it is not replaced.
+                return moveStr;
+            }
             return convertMethod.invoke(null, position, moveStr, true);
         } catch (Throwable t) {
             Log.e(TAG, "Failed to convert move", t);

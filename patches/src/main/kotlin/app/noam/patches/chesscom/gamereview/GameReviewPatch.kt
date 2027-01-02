@@ -640,7 +640,9 @@ val gameReviewPatch = bytecodePatch(
         ) {
             val classDef = mutableClassDefByOrNull(type) ?: return
             val method = classDef.methods.firstOrNull {
-                it.name == name && it.parameterTypes.size == params
+                it.name == name && it.parameterTypes.size == params && it.implementation != null &&
+                    !AccessFlags.STATIC.isSet(it.accessFlags) && it.parameterTypes[0].startsWith("L") &&
+                    (params != 3 || it.parameterTypes.all { type -> type.toString() == "Ljava/lang/String;" })
             } ?: return
             method.addInstructions(
                 0,
@@ -706,7 +708,9 @@ val gameReviewPatch = bytecodePatch(
         // If the app is about to build an item of our own review from data it cannot replay (no
         // played move / unconvertible suggestion), return a neutral "book" item instead of
         // crashing. chess.com's own reviews build theirs as before.
-        needed.step {
+        // The extension checks every move of our own reviews first, so the review also works without this net.
+        part("Game Review, the net for moves the app cannot replay") {
+        val item = GameReviewV2V0JFingerprint.method.returnType
         GameReviewV2V0JFingerprint.method.addInstructions(
             0,
             """
@@ -715,12 +719,12 @@ val gameReviewPatch = bytecodePatch(
                 invoke-static { v0, v1 }, $EXTENSION_CLASS->shouldUseDummyMove(Ljava/lang/Object;Ljava/lang/Object;)Z
                 move-result v0
                 if-eqz v0, :proceed
-                const-class v0, Lcom/chess/gamereview/api/d;
+                const-class v0, $item
                 move-object/from16 v1, p1
                 invoke-static { v0, v1 }, $EXTENSION_CLASS->buildDummyMoveResult(Ljava/lang/Class;Ljava/lang/Object;)Ljava/lang/Object;
                 move-result-object v0
                 if-eqz v0, :proceed
-                check-cast v0, Lcom/chess/gamereview/api/d;
+                check-cast v0, $item
                 return-object v0
                 :proceed
                 nop

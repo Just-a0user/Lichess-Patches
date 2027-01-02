@@ -1,3 +1,12 @@
+## [1.30.2](https://github.com/Just-a0user/Lichess-Patches/compare/v1.30.1...v1.30.2) (2027-01-02)
+
+### Bug Fixes
+
+* **chess.com 4.10.40:** Unlimited Game Review no longer drops out over its safety net for moves the app cannot replay
+* **Stockfish review:** when the app's own game parser or move converter is not where it was, the coach reads the game itself
+* **Lichess Puzzles:** opens the puzzle screen of 4.10.40, which takes a number besides the mode
+* **Self-test:** new item "Partieanalyse mit Stockfish", with the reason when the last review broke off
+
 ## [1.30.1](https://github.com/Just-a0user/Lichess-Patches/compare/v1.30.0...v1.30.1) (2027-01-02)
 
 ### Bug Fixes

@@ -121,6 +121,31 @@ private const val STATS_LOADED_41031 = "Lcom/chess/features/puzzles/rated/t\$r0;
 // 4.10.33 renumbered the Rated puzzles screens again: s$m0 and s$r0.
 private const val SETTINGS_LOADED_41033 = "Lcom/chess/features/puzzles/rated/s\$m0;"
 private const val STATS_LOADED_41033 = "Lcom/chess/features/puzzles/rated/s\$r0;"
+/**
+ * From 4.10.40 the puzzle screen's directions take a number after the mode: "type#number", with the number the app
+ * itself passes. Where the constructor only tests its bits it says which arguments to fill in, and 0 is "none".
+ */
+context(context: app.morphe.patcher.patch.BytecodePatchContext)
+private fun numberedScreen(code: List<com.android.tools.smali.dexlib2.iface.instruction.Instruction>): String? {
+    val at = code.indexOfFirst { instruction ->
+        instruction.methodReference?.let { reference ->
+            reference.name == "<init>" && reference.parameterTypes.map(CharSequence::toString) == listOf(MODE, "I")
+        } == true
+    }
+    val call = code.getOrNull(at) ?: return null
+    val type = call.methodReference!!.definingClass
+    val mask = context.classDefByOrNull(type)?.methods?.firstOrNull {
+        it.name == "<init>" && it.parameterTypes.map(CharSequence::toString) == listOf(MODE, "I")
+    }?.implementation?.instructions?.any { it.opcode == Opcode.AND_INT_LIT8 || it.opcode == Opcode.AND_INT_LIT16 } == true
+    if (mask) return "$type#0"
+    val register = (call as? com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction)?.registerE ?: return null
+    val number = code.take(at).lastOrNull {
+        it is com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction &&
+            (it as? com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction)?.registerA == register
+    } as? com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction ?: return null
+    return "$type#${number.narrowLiteral}"
+}
+
 private const val UNIT = "sget-object v0, Lkotlin/Unit;->a:Lkotlin/Unit;\nreturn-object v0"
 private const val NOTHING = "const/4 v0, 0x0\nreturn-object v0"
 
@@ -363,7 +388,7 @@ val lichessPuzzlesPatch = bytecodePatch(
             instruction.methodReference?.takeIf {
                 instruction.opcode == Opcode.INVOKE_DIRECT && it.name == "<init>" && it.parameterTypes.map(CharSequence::toString) == listOf(MODE)
             }?.definingClass
-        } ?: throw PatchException("Solve Puzzles' screen was not found, it builds " + solveCode
+        } ?: numberedScreen(solveCode) ?: throw PatchException("Solve Puzzles' screen was not found, it builds " + solveCode
             .mapNotNull { it.methodReference }.filter { it.name == "<init>" }
             .joinToString { it.definingClass + "(" + it.parameterTypes.joinToString("") + ")" })
         // The click is handled in Java: the listener's router and activity are found with their

@@ -257,8 +257,11 @@ public final class LichessPuzzles {
         if (router == null || activity == null) throw new IllegalStateException("The puzzle router was not found");
         Class<?> mode = Class.forName("com.chess.navigationinterface.PathPuzzlesMode");
         Object guest = mode.getField(guestField).get(null);
-        String name = directionsType.substring(1, directionsType.length() - 1).replace('/', '.');
-        Object target = Class.forName(name).getConstructor(mode).newInstance(guest);
+        // "Lcom/...;" or, where the screen takes a number too, "Lcom/...;#3".
+        int end = directionsType.indexOf(';');
+        Class<?> screen = Class.forName(directionsType.substring(1, end).replace('/', '.'));
+        Object target = end == directionsType.length() - 1 ? screen.getConstructor(mode).newInstance(guest)
+            : screen.getConstructor(mode, int.class).newInstance(guest, Integer.parseInt(directionsType.substring(end + 2)));
         for (java.lang.reflect.Method method : router.getClass().getMethods()) {
             Class<?>[] parameters = method.getParameterTypes();
             if (parameters.length == 2 && parameters[1] == directions &&

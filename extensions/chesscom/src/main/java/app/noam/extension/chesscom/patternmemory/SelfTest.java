@@ -66,6 +66,7 @@ final class SelfTest {
         tries.add(new Try("Gespeicherte Partien", SelfTest::store));
         tries.add(new Try("Stockfish", SelfTest::engine));
         tries.add(new Try(VOICE, SelfTest::voice));
+        tries.add(new Try("Partieanalyse mit Stockfish", SelfTest::review));
         tries.add(new Try("Erklärung in der Sprechblase", SelfTest::bubble));
         tries.add(new Try("Knopf \"Warum?\"", (title, c) -> seen(title, c, Proof.WHY, Features.arrowsReviewsPatched()
             && CoachSettings.reviewButton(), "Öffne eine Partieanalyse. Der Knopf ist unten in der Leiste.")));
@@ -172,6 +173,13 @@ final class SelfTest {
         String problem = OwnVoice.load(context);
         if (problem != null) return new Item(title, State.BAD, "Lädt nicht: " + problem);
         return new Item(title, mute ? State.OPEN : State.GOOD, "Die Coach-Stimme ist geladen (" + seconds(started) + ")." + loud);
+    }
+
+    private static Item review(String title, Context context) {
+        if (!Features.gameReviewPatched()) return new Item(title, State.OFF, "Der Patch \"Unlimited Game Review\" fehlt.");
+        String problem = Proof.problem(context, Proof.REVIEW);
+        if (problem != null) return new Item(title, State.BAD, "Die letzte ist abgebrochen: " + problem);
+        return seen(title, context, Proof.REVIEW, true, "Öffne eine beendete Partie, tipp auf die Partieanalyse und wähl Stockfish.");
     }
 
     private static Item bubble(String title, Context context) {

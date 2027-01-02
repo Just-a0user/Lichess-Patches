@@ -27,7 +27,11 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 
 import app.noam.extension.chesscom.Utils;
+import app.noam.extension.chesscom.lichesspuzzle.San;
 import app.noam.extension.chesscom.patternmemory.Accuracies;
+import app.noam.extension.chesscom.patternmemory.FenReplay;
+import app.noam.extension.chesscom.patternmemory.PgnMoves;
+import app.noam.extension.chesscom.patternmemory.Proof;
 import app.noam.extension.chesscom.stockfish.Engine;
 import app.noam.extension.chesscom.stockfish.FishnetSearch;
 import app.noam.extension.chesscom.stockfish.NetEngine;
@@ -74,6 +78,7 @@ final class LocalAnalysisFlow {
             );
         } catch (Throwable t) {
             Log.e(TAG, "Failed to create dynamic proxy flow", t);
+            Proof.failed(Proof.REVIEW, t);
             // Never return null: the caller captures this in a final field and NPEs on collect()
             // if it is null. A no-op proxy lets the app show its own error state instead.
             return createNoOpFlow(flowClass);
@@ -97,6 +102,162 @@ final class LocalAnalysisFlow {
         } catch (Throwable t2) {
             Log.e(TAG, "Even fallback no-op flow failed", t2);
             return null; // truly unrecoverable - flowClass itself is broken
+        }
+    }
+
+    /** A finished game as the review needs it: the position before and after every move, and the moves. */
+    static final class Played {
+        /** The app's own starting position; null when its parser is not available. */
+        Object start;
+        String startFen;
+        String[] fens, lans;
+
+        /**
+         * Read by the app's parser, as its review screen does. Its names change between builds, so the coach's own
+         * reader has the last word wherever it can read the game (standard chess from the normal start).
+         */
+        static Played read(String pgn) throws Exception {
+            Played app = null;
+            Exception failure = null;
+            try {
+                app = byApp(pgn);
+            } catch (Exception | LinkageError e) {
+                Log.w(TAG, "The app's parser could not be used", e);
+                failure = e instanceof Exception ? (Exception) e : new IllegalStateException(e);
+            }
+            Played own = ownReading(pgn);
+            if (own != null && (app == null || !app.same(own))) {
+                Log.w(TAG, "The game is read by the coach, not by the app's parser");
+                if (app != null && own.startFen != null && app.startFen != null
+                    && BoardUtil.placement(app.startFen).equals(BoardUtil.placement(own.startFen))) own.start = app.start;
+                return own;
+            }
+            if (app == null) throw failure;
+            return app;
+        }
+
+        private boolean same(Played other) {
+            if (startFen == null || lans.length != other.lans.length) return false;
+            for (int i = 0; i < fens.length; i++) {
+                if (fens[i] == null || !BoardUtil.placement(fens[i]).equals(BoardUtil.placement(other.fens[i]))) return false;
+            }
+            for (String lan : lans) if (lan == null) return false;
+            return true;
+        }
+
+        static Played ownReading(String pgn) {
+            List<String> sans = PgnMoves.sans(pgn);
+            if (sans == null || sans.isEmpty()) return null;
+            List<String> moves = San.uci(FenReplay.START, sans);
+            if (moves.size() != sans.size()) return null;
+            List<String> all = new ArrayList<>(moves);
+            all.add(null);
+            List<String> positions = FenReplay.fens(FenReplay.START, all);
+            if (positions.size() != all.size()) return null;
+            Played played = new Played();
+            played.startFen = FenReplay.START;
+            played.fens = positions.toArray(new String[0]);
+            played.lans = moves.toArray(new String[0]);
+            return played;
+        }
+
+        private static Played byApp(String pgn) throws Exception {
+        Object gameObj = parseGame(pgn);
+
+        Method getMovesMethod = null;
+        for (String name : new String[]{"getMoves", "b"}) {
+            try {
+                getMovesMethod = gameObj.getClass().getMethod(name);
+                break;
+            } catch (NoSuchMethodException ignored) {
+                // Try the next accessor.
+            }
+        }
+        List<?> moves = getMovesMethod != null
+            ? (List<?>) getMovesMethod.invoke(gameObj)
+            : (List<?>) gameObj.getClass().getField("a").get(gameObj);
+        int totalMoves = moves.size();
+
+        Object startingPosition = startOf(gameObj);
+        String startingFen = extractFen(startingPosition);
+        if (startingFen == null) {
+            try {
+                startingFen = extractFen(gameObj.getClass().getField("b").get(gameObj));
+            } catch (Throwable ignored) {
+                // Keep null; the moves are then derived without a starting board.
+            }
+        }
+
+        Method moveConvertMethod = null;
+        try {
+            moveConvertMethod = Class.forName("com.chess.chessboard.compengine.MoveConverterKt")
+                .getMethod("b", Class.forName("com.chess.chessboard.l"));
+        } catch (Throwable ignored) {
+            // 4.10.23 renamed the converter; moves are derived from the positions instead.
+        }
+
+        // Extract every FEN and played move once.
+        String[] fens = new String[totalMoves + 1];
+        String[] playedLans = new String[totalMoves];
+        fens[0] = startingFen;
+        for (int i = 0; i < totalMoves; i++) {
+            Object csrmm = moves.get(i);
+            fens[i + 1] = extractFen(getPositionAfter(csrmm));
+        }
+        // 4.10.23 renamed the raw-move-to-string converter to a(history entry). Read the
+        // parser's own history and let the app name each move exactly as it does, so a
+        // castling move stays e1g1: the raw move accessor the old converter needed is gone.
+        boolean namedByApp = false;
+        try {
+            Object finalPosition = gameObj.getClass().getField("c").get(gameObj);
+            Object history = finalPosition == null
+                ? null
+                : finalPosition.getClass().getField("c").get(finalPosition);
+            if (history instanceof List && ((List<?>) history).size() == totalMoves) {
+                Method lanMethod = Class.forName("com.chess.chessboard.compengine.MoveConverterKt")
+                    .getMethod("a", Class.forName("com.chess.chessboard.history.f"));
+                for (int i = 0; i < totalMoves; i++) {
+                    playedLans[i] = (String) lanMethod.invoke(null, ((List<?>) history).get(i));
+                }
+                namedByApp = true;
+            }
+        } catch (Throwable ignored) {
+            // 4.10.18 keeps the old converter below.
+        }
+        if (moveConvertMethod != null) {
+            for (int i = 0; i < totalMoves; i++) {
+                if (playedLans[i] != null) continue;
+                Object csrmm = moves.get(i);
+                try {
+                    Method getRawMoveMethod;
+                    try {
+                        getRawMoveMethod = csrmm.getClass().getMethod("getRawMove");
+                    } catch (NoSuchMethodException e) {
+                        getRawMoveMethod = csrmm.getClass().getMethod("a");
+                    }
+                    playedLans[i] = (String) moveConvertMethod.invoke(null, getRawMoveMethod.invoke(csrmm));
+                } catch (Throwable ignored) {
+                    // Fall back to the position change below.
+                }
+            }
+        }
+        for (int i = 0; i < totalMoves; i++) {
+            if (playedLans[i] == null && fens[i] != null && fens[i + 1] != null) {
+                playedLans[i] = BoardUtil.coordinate(
+                    BoardUtil.parseBoard(fens[i]),
+                    BoardUtil.parseBoard(fens[i + 1])
+                );
+            }
+        }
+        Log.i(TAG, namedByApp
+            ? "Review moves named by the app's parser"
+            : "Review moves derived from the board positions");
+            Played played = new Played();
+            played.start = startingPosition;
+            played.startFen = startingFen;
+            played.fens = fens;
+            played.lans = playedLans;
+            return played;
         }
     }
 
@@ -134,96 +295,12 @@ final class LocalAnalysisFlow {
         emitter.emit(initialProgress);
 
         try {
-            Object gameObj = parseGame(pgn);
-
-            Method getMovesMethod = null;
-            for (String name : new String[]{"getMoves", "b"}) {
-                try {
-                    getMovesMethod = gameObj.getClass().getMethod(name);
-                    break;
-                } catch (NoSuchMethodException ignored) {
-                    // Try the next accessor.
-                }
-            }
-            List<?> moves = getMovesMethod != null
-                ? (List<?>) getMovesMethod.invoke(gameObj)
-                : (List<?>) gameObj.getClass().getField("a").get(gameObj);
-            int totalMoves = moves.size();
-
-            Object startingPosition = startOf(gameObj);
-            String startingFen = extractFen(startingPosition);
-            if (startingFen == null) {
-                try {
-                    startingFen = extractFen(gameObj.getClass().getField("b").get(gameObj));
-                } catch (Throwable ignored) {
-                    // Keep null; the moves are then derived without a starting board.
-                }
-            }
-
-            Method moveConvertMethod = null;
-            try {
-                moveConvertMethod = Class.forName("com.chess.chessboard.compengine.MoveConverterKt")
-                    .getMethod("b", Class.forName("com.chess.chessboard.l"));
-            } catch (Throwable ignored) {
-                // 4.10.23 renamed the converter; moves are derived from the positions instead.
-            }
-
-            // Extract every FEN and played move once.
-            String[] fens = new String[totalMoves + 1];
-            String[] playedLans = new String[totalMoves];
-            fens[0] = startingFen;
-            for (int i = 0; i < totalMoves; i++) {
-                Object csrmm = moves.get(i);
-                fens[i + 1] = extractFen(getPositionAfter(csrmm));
-            }
-            // 4.10.23 renamed the raw-move-to-string converter to a(history entry). Read the
-            // parser's own history and let the app name each move exactly as it does, so a
-            // castling move stays e1g1: the raw move accessor the old converter needed is gone.
-            boolean namedByApp = false;
-            try {
-                Object finalPosition = gameObj.getClass().getField("c").get(gameObj);
-                Object history = finalPosition == null
-                    ? null
-                    : finalPosition.getClass().getField("c").get(finalPosition);
-                if (history instanceof List && ((List<?>) history).size() == totalMoves) {
-                    Method lanMethod = Class.forName("com.chess.chessboard.compengine.MoveConverterKt")
-                        .getMethod("a", Class.forName("com.chess.chessboard.history.f"));
-                    for (int i = 0; i < totalMoves; i++) {
-                        playedLans[i] = (String) lanMethod.invoke(null, ((List<?>) history).get(i));
-                    }
-                    namedByApp = true;
-                }
-            } catch (Throwable ignored) {
-                // 4.10.18 keeps the old converter below.
-            }
-            if (moveConvertMethod != null) {
-                for (int i = 0; i < totalMoves; i++) {
-                    if (playedLans[i] != null) continue;
-                    Object csrmm = moves.get(i);
-                    try {
-                        Method getRawMoveMethod;
-                        try {
-                            getRawMoveMethod = csrmm.getClass().getMethod("getRawMove");
-                        } catch (NoSuchMethodException e) {
-                            getRawMoveMethod = csrmm.getClass().getMethod("a");
-                        }
-                        playedLans[i] = (String) moveConvertMethod.invoke(null, getRawMoveMethod.invoke(csrmm));
-                    } catch (Throwable ignored) {
-                        // Fall back to the position change below.
-                    }
-                }
-            }
-            for (int i = 0; i < totalMoves; i++) {
-                if (playedLans[i] == null && fens[i] != null && fens[i + 1] != null) {
-                    playedLans[i] = BoardUtil.coordinate(
-                        BoardUtil.parseBoard(fens[i]),
-                        BoardUtil.parseBoard(fens[i + 1])
-                    );
-                }
-            }
-            Log.i(TAG, namedByApp
-                ? "Review moves named by the app's parser"
-                : "Review moves derived from the board positions");
+            Played played = Played.read(pgn);
+            Object startingPosition = played.start;
+            String startingFen = played.startFen;
+            String[] fens = played.fens;
+            String[] playedLans = played.lans;
+            int totalMoves = playedLans.length;
 
             // Stockfish-safe move list (standard castling notation) + lightweight boards.
             char[][] boards = new char[totalMoves + 1][];
@@ -271,6 +348,10 @@ final class LocalAnalysisFlow {
             // here first: a played move the app refuses is shown as the review's own error
             // screen, and a suggested move it refuses is left out instead of crashing it.
             AppMoves appMoves = AppMoves.create(startingPosition);
+            if (appMoves != null && totalMoves > 0 && !appMoves.knows(playedLans[0])) {
+                Log.w(TAG, "The app's move converter refuses the first move; the moves are not checked");
+                appMoves = null;
+            }
             if (appMoves != null) appMoves.check(playedLans);
 
             // Opening book: which leading plies are theory, and the name of the opening.
@@ -701,6 +782,7 @@ final class LocalAnalysisFlow {
             Constructor<?> compConstructor = types.completedCtor;
             Object completedResult = compConstructor.newInstance(gameData, fullPermissions, depthEnum);
             emitter.emit(completedResult);
+            Proof.seen(Proof.REVIEW);
 
         } catch (CancellationException c) {
             Log.i(TAG, "Local review cancelled");
@@ -709,6 +791,7 @@ final class LocalAnalysisFlow {
             Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null ? t.getCause() : t;
             if (cause instanceof CancellationException) throw cause;
             Log.e(TAG, "Local stockfish analysis failed", cause);
+            Proof.failed(Proof.REVIEW, cause);
             // Report through the app's own Failure state so the screen shows its error UI.
             emitter.emit(types.failureCtor.newInstance(cause));
         }
@@ -1265,6 +1348,19 @@ final class LocalAnalysisFlow {
                 // Try the next class.
             }
         }
+        // Another build may have moved it again: the one with this shape is the parser.
+        for (String name : AppTypes.shortNames()) {
+            if (parsePgnMethod != null) break;
+            Class<?> type = AppTypes.load("com.chess.chessboard.pgn." + name);
+            if (type == null) continue;
+            for (Method candidate : type.getMethods()) {
+                if (Modifier.isStatic(candidate.getModifiers()) && !candidate.getReturnType().isPrimitive()
+                    && Arrays.equals(candidate.getParameterTypes(), new Class<?>[]{String.class, boolean.class, boolean.class, fenTypeClass})) {
+                    parsePgnMethod = candidate;
+                    break;
+                }
+            }
+        }
         if (parsePgnMethod == null) throw new IllegalStateException("The PGN parser was not found");
         return parsePgnMethod.invoke(null, pgn, true, true, fenTypeC);
     }
@@ -1319,28 +1415,26 @@ final class LocalAnalysisFlow {
         static AppMoves create(Object startingPosition) {
             if (startingPosition == null) return null;
             try {
-                Class<?> moveClass = Class.forName("com.chess.chessboard.l");
                 Class<?> colorClass = Class.forName("com.chess.entities.Color");
+                // By its usual name first, then by shape alone: the letters change between builds.
                 Method convert = null;
                 for (Method method : Class.forName("com.chess.chessboard.compengine.MoveConverterKt").getMethods()) {
                     Class<?>[] parameters = method.getParameterTypes();
-                    if (!Modifier.isStatic(method.getModifiers()) || !"b".equals(method.getName())
-                        || parameters.length != 3) continue;
+                    if (!Modifier.isStatic(method.getModifiers()) || parameters.length != 3) continue;
                     if (parameters[1] != String.class || parameters[2] != boolean.class) continue;
                     if (parameters[0] == Object.class) continue; // a bridge, not the real converter
-                    if (!parameters[0].isInstance(startingPosition)) continue;
-                    convert = method;
-                    break;
+                    if (!parameters[0].isInstance(startingPosition) || method.getReturnType().isPrimitive()) continue;
+                    if (convert == null || "b".equals(method.getName())) convert = method;
                 }
                 if (convert == null) return null;
+                Class<?> moveClass = convert.getReturnType();
                 Method apply = null;
                 for (Method method : startingPosition.getClass().getMethods()) {
                     Class<?>[] parameters = method.getParameterTypes();
-                    if (!"g".equals(method.getName()) || parameters.length != 2) continue;
-                    if (!parameters[0].isAssignableFrom(moveClass)) continue;
-                    if (!parameters[1].isAssignableFrom(colorClass)) continue;
-                    apply = method;
-                    break;
+                    if (parameters.length != 2 || method.getReturnType().isPrimitive()) continue;
+                    if (!parameters[0].isAssignableFrom(moveClass) || parameters[0] == Object.class) continue;
+                    if (!parameters[1].isAssignableFrom(colorClass) || parameters[1] == Object.class) continue;
+                    if (apply == null || "g".equals(method.getName())) apply = method;
                 }
                 if (apply == null) return null;
                 Method sideToMove = startingPosition.getClass().getMethod("getSideToMove");
@@ -1378,6 +1472,11 @@ final class LocalAnalysisFlow {
                 if (next == null) return; // Cannot follow the game further; keep what was checked.
                 position = next;
             }
+        }
+
+        /** Whether the converter reads the game's first move; one that does not is not the converter. */
+        boolean knows(String lan) {
+            return convert(start, lan) != null || convert(start, otherCastle(lan)) != null;
         }
 
         /** Whether the app's converter accepts this move at the position before move {@code index}. */

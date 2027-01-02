@@ -148,7 +148,8 @@ val customHomePatch = bytecodePatch(
                 // On a newer build a section more or less is no reason to lose the others.
                 val lost = REDESIGN_SECTIONS.size + 2 - hooks.size
                 if (lost != 0) part("Customize Home screen, one or more sections") {
-                    val missing = REDESIGN_SECTIONS - parameterTypes.mapNotNull { sectionPrefix(it.toString()) }.toSet()
+                    val missing = REDESIGN_SECTIONS - parameterTypes.mapNotNull { sectionPrefix(it.toString()) }.toSet() +
+                        listOf(ACTIVITIES, "Ljava/util/List;").filter { type -> parameterTypes.none { it.toString() == type } }
                     throw PatchException("Found ${hooks.size} of ${REDESIGN_SECTIONS.size + 2}, without $missing")
                 }
                 if (hooks.size < REDESIGN_SECTIONS.size) {

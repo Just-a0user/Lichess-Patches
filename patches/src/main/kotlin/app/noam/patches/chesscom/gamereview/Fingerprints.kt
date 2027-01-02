@@ -8,6 +8,7 @@
 package app.noam.patches.chesscom.gamereview
 
 import app.morphe.patcher.Fingerprint
+import app.noam.patches.chesscom.shared.checkedVersion
 import com.android.tools.smali.dexlib2.AccessFlags
 
 internal object GameAnalysisPermissionsGetCanCreateFingerprint : Fingerprint(
@@ -73,12 +74,18 @@ internal object GameReviewV2V0DFingerprint : Fingerprint(
 internal object GameReviewV2V0JFingerprint : Fingerprint(
     definingClass = "Lcom/chess/gamereview/v2/",
     custom = { method, _ ->
-        method.parameterTypes.size == 4 &&
+        (method.parameterTypes.size == 4 || !checkedVersion && method.parameterTypes.size in 3..7) &&
             method.parameterTypes[0].endsWith("/AnalyzedGameData\$AnalyzedPosition;") &&
             method.parameterTypes[1].toString().startsWith("Lcom/chess/chessboard/history/") &&
-            method.parameterTypes[2] == "Lcom/chess/entities/GameAnalysisPermissions;" &&
-            method.parameterTypes[3] == "Z" &&
-            method.returnType == "Lcom/chess/gamereview/api/d;"
+            // On a build nobody has looked into, the letters and what follows may be others.
+            if (checkedVersion) {
+                method.parameterTypes[2] == "Lcom/chess/entities/GameAnalysisPermissions;" &&
+                    method.parameterTypes[3] == "Z" &&
+                    method.returnType == "Lcom/chess/gamereview/api/d;"
+            } else {
+                method.implementation != null && AccessFlags.STATIC.isSet(method.accessFlags) &&
+                    method.returnType.startsWith("Lcom/chess/gamereview/")
+            }
     },
 )
 

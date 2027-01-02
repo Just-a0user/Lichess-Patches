@@ -68,12 +68,13 @@ final class AppTypes {
         // classes of the repository package, identified purely by constructor shape.
         Constructor<?> inProgress = null, completed = null, failure = null;
         Class<?> sourceType = null;
-        for (char c = 'a'; c <= 'z' && (inProgress == null || completed == null || failure == null); c++) {
+        for (String c : shortNames()) {
+            if (inProgress != null) break;
             Class<?> base = load("com.chess.gamereview.repository." + c);
             if (base == null || !Modifier.isAbstract(base.getModifiers())) continue;
             Constructor<?> ip = null, cp = null, fl = null;
             Class<?> src = null;
-            for (char s = 'a'; s <= 'e'; s++) {
+            for (char s = 'a'; s <= 'h'; s++) {
                 Class<?> sub = load("com.chess.gamereview.repository." + c + "$" + s);
                 if (sub == null || sub.getSuperclass() != base) continue;
                 for (Constructor<?> k : sub.getConstructors()) {
@@ -191,6 +192,15 @@ final class AppTypes {
             arguments[i] = types[i] == boolean.class ? Boolean.TRUE : null;
         }
         return best.newInstance(arguments);
+    }
+
+    /** The names R8 gives the classes of a package, in its order. */
+    static java.util.List<String> shortNames() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (char a = 'a'; a <= 'z'; a++) names.add(String.valueOf(a));
+        for (char a = 'a'; a <= 'z'; a++) for (char b = '0'; b <= '9'; b++) names.add("" + a + b);
+        for (char a = 'a'; a <= 'z'; a++) for (char b = 'a'; b <= 'z'; b++) names.add("" + a + b);
+        return names;
     }
 
     static Class<?> load(String name) {
