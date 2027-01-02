@@ -67,9 +67,9 @@ final class PlayOnScreen extends CoachUi {
         LinearLayout tools = tools();
         back = tool(tools, "Zug zurück", this::takeBack);
         hint = tool(tools, "Tipp", this::hint);
-        // An endgame is only learnt against the best defence.
-        if (endgame == null) rival = tool(tools, "", this::pickRival);
         tool(tools, "Drehen", board::flip);
+        // An endgame is only learnt against the best defence.
+        if (endgame == null) addButton(rival = button("", false, this::pickRival));
         addButton(button("Neu starten", false, this::start));
         if (endgame != null) {
             addButton(button("Neue Stellung", true, () -> {
