@@ -131,7 +131,22 @@ public final class AfterGame {
                 return busy();
             }
         });
-        return ReviewCoach.same(CoachStore.load(context), raw);
+        CoachGame analysed = ReviewCoach.same(CoachStore.load(context), raw);
+        if (analysed != null) {
+            List<CoachGame> one = Collections.singletonList(analysed);
+            app.noam.extension.chesscom.gamereview.Highlights.find(context, one, true,
+                new app.noam.extension.chesscom.gamereview.Highlights.Control() {
+                    @Override
+                    public void progress(int done, int count) {}
+
+                    @Override
+                    public boolean cancelled() {
+                        return busy();
+                    }
+                });
+            Marks.apply(context, one);
+        }
+        return analysed;
     }
 
     /** A bar over the app's bottom bar; it goes away by itself. */

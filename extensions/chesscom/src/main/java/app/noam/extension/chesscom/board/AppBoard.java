@@ -204,7 +204,7 @@ public final class AppBoard {
             }
         }
         parent.addView(view, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (!put(view, position)) throw new IllegalStateException("no setter takes the position");
+        if (!put(view, position)) throw new IllegalStateException("no setter takes the position, a " + position.getClass().getName() + ":" + refused);
         flip();
         // One that has drawn before is shown right away, and still looked at.
         if (type.equals(works)) shown();
@@ -381,6 +381,7 @@ public final class AppBoard {
 
     /** Hands a position to the board: by the setter that takes one. False when it still shows another one. */
     public static boolean put(View board, Object position) throws Exception {
+        refused = "";
         String wanted = AppPositions.key(AppPositions.fen(position));
         Exception last = null;
         for (int round = 0; round < 2; round++) {
@@ -396,6 +397,9 @@ public final class AppBoard {
                     method.invoke(board, position);
                     String now = shown(board);
                     if (now != null && AppPositions.key(now).equals(wanted)) return true;
+                    // Its own getter hands the very same object back.
+                    if (BoardViews.call(board, "getPosition") == position) return true;
+                    refused += " " + method.getName() + "(" + brief(parameters[0]) + ") shows " + (now == null ? "nothing" : "another one");
                 } catch (InvocationTargetException e) {
                     last = e;
                 }
@@ -405,6 +409,9 @@ public final class AppBoard {
         return false;
     }
 
+    /** What the setters made of the last position, for the report. */
+    private static String refused = "";
+
     /** The FEN on one of the app's boards, or null. */
     public static String shown(View board) {
         Object position = position(board);
@@ -413,8 +420,12 @@ public final class AppBoard {
 
     /** The position object on one of the app's boards: from its getter, else from its fields. */
     public static Object position(View board) {
-        Object position = BoardViews.position(board);
-        if (position != null && AppPositions.fen(position) != null) return position;
+        // The newer board of 4.10.40 has no getBoard.
+        for (String getter : new String[]{"getBoard", "getPosition"}) {
+            Object position = BoardViews.call(board, getter);
+            if (position != null && AppPositions.fen(position) != null) return position;
+        }
+        Object position;
         for (int depth = 1; depth <= 3; depth++) {
             position = inside(board, depth);
             if (position != null) return position;

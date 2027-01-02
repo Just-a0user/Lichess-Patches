@@ -12,6 +12,7 @@ import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.patternmemory.CoachGame;
 import app.noam.extension.chesscom.patternmemory.GameFetcher;
+import app.noam.extension.chesscom.patternmemory.Marks;
 import app.noam.extension.chesscom.patternmemory.ReviewCoach;
 import app.noam.extension.chesscom.patternmemory.CoachPly;
 import app.noam.extension.chesscom.patternmemory.FenReplay;
@@ -29,6 +30,7 @@ public final class CoachBridge {
         Set<String> keys = new HashSet<>();
         for (CoachGame game : games) keys.add(CoachGame.key(game));
         for (CoachGame game : games(context)) if (keys.add(CoachGame.key(game))) games.add(game);
+        Marks.apply(context, games);
         return games;
     }
 
@@ -165,6 +167,7 @@ public final class CoachBridge {
             ply.judgment = source.judgment;
             ply.bestMove = source.bestMove;
             ply.lineAfter = new ArrayList<>(source.lineAfter);
+            ply.mark = data.marks != null && i < data.marks.length ? Marks.special(data.marks[i]) : null;
             ply.tricky = data.marks != null && i < data.marks.length && LocalAnalysisFlow.TRICKY.equals(data.marks[i]);
             game.plies.add(ply);
         }

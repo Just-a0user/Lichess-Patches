@@ -8,6 +8,7 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.noam.patches.chesscom.misc.settings.settingsPatch
 import app.noam.patches.chesscom.shared.Constants
+import app.noam.patches.chesscom.shared.checkedVersion
 import app.noam.patches.chesscom.shared.hooks
 import app.noam.patches.chesscom.shared.markFeaturePatched
 import app.noam.patches.chesscom.shared.part
@@ -147,7 +148,9 @@ val customHomePatch = bytecodePatch(
                 }
                 // On a newer build a section more or less is no reason to lose the others.
                 val lost = REDESIGN_SECTIONS.size + 2 - hooks.size
-                if (lost != 0) part("Customize Home screen, one or more sections") {
+                // 4.10.40 shows no friends who are online there; that is nothing to report.
+                val friends = parameterTypes.none { it.toString() == "Ljava/util/List;" }
+                if (lost != 0 && (checkedVersion || lost != 1 || !friends)) part("Customize Home screen, one or more sections") {
                     val missing = REDESIGN_SECTIONS - parameterTypes.mapNotNull { sectionPrefix(it.toString()) }.toSet() +
                         listOf(ACTIVITIES, "Ljava/util/List;").filter { type -> parameterTypes.none { it.toString() == type } }
                     throw PatchException("Found ${hooks.size} of ${REDESIGN_SECTIONS.size + 2}, without $missing")

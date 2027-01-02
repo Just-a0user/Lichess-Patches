@@ -1031,13 +1031,22 @@ val lichessPuzzlesPatch = bytecodePatch(
 
         // The next button: chess.com would fetch a rated puzzle from its server and hit the free
         // daily limit; during a session the extension reopens the Lichess flow instead.
-        val onNext = mutableClassDefBy(VIEW_MODEL).methods.singleOrNull { method ->
-            method.parameterTypes.map(CharSequence::toString) == listOf("J") && method.returnType == "V" &&
-                method.implementation?.instructions?.any { instruction ->
-                    ((instruction as? ReferenceInstruction)?.reference as? TypeReference)?.type
-                        ?.contains("onNextClicked\$2") == true
-                } == true
-        } ?: throw PatchException("The puzzle next button was not found")
+        // Its coroutine keeps the method's name; 4.10.40 numbers or calls it differently than 4.10.33 does.
+        val viewModel = mutableClassDefBy(VIEW_MODEL)
+        fun nextCoroutine(method: Method, name: String) = method.implementation?.instructions?.any { instruction ->
+            ((instruction as? ReferenceInstruction)?.reference as? TypeReference)?.type?.contains(name) == true
+        } == true
+        val voids = viewModel.methods.filter { it.returnType == "V" && it.implementation != null && it.name != "<init>" }
+        val onNext = voids.singleOrNull { it.parameterTypes.map(CharSequence::toString) == listOf("J") && nextCoroutine(it, "onNextClicked\$2") }
+            ?: voids.filter { nextCoroutine(it, "onNextClicked") }.singleOrNull()
+            ?: throw PatchException(
+                "The puzzle next button was not found, the screen has " + voids.joinToString { method ->
+                    method.name + method.parameterTypes.joinToString(",", "(", ")") + method.implementation!!.instructions
+                        .mapNotNull { ((it as? ReferenceInstruction)?.reference as? TypeReference)?.type }
+                        .filter { it.startsWith(VIEW_MODEL.dropLast(1) + "$") }.distinct()
+                        .joinToString("") { " " + it.substringAfter("$").dropLast(1) }
+                },
+            )
         onNext.addInstructionsWithLabels(
             0,
             """

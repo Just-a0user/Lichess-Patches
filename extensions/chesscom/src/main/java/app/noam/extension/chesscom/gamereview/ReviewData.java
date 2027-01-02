@@ -67,6 +67,8 @@ final class ReviewData {
     /** Every played move (SAN) and the mark the review gave it, for the saved-review list. */
     String[] sans;
     String[] marks;
+    /** The budget per move it was saved with; not part of the review itself. */
+    long nodes;
 
     /**
      * The phase accuracies from every position (start, then after each ply) and the white-POV
@@ -101,7 +103,7 @@ final class ReviewData {
             move.put("depth", ply.depth);
             move.put("lineAfter", new JSONArray(ply.lineAfter));
             if (ply.hasSecond()) move.put("secondScore", (double) ply.secondScore);
-            if (ply.offer != 0) move.put("offer", ply.offer);
+            if (ply.offer != 0) move.put("gift", ply.offer);
             moves.put(move);
         }
         JSONObject json = new JSONObject();
@@ -149,7 +151,8 @@ final class ReviewData {
             ply.depth = move.getInt("depth");
             ply.lineAfter = strings(move.getJSONArray("lineAfter"));
             if (move.has("secondScore")) ply.secondScore = (float) move.getDouble("secondScore");
-            ply.offer = move.optInt("offer");
+            // "offer" was the answer to a stricter question until 1.30.2.
+            ply.offer = move.optInt("gift");
             data.plies[i] = ply;
         }
         data.startBest = json.has("startBest") ? json.getString("startBest") : null;

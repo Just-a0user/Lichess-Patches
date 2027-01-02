@@ -147,8 +147,8 @@ public final class GameFetcher {
                     }
                     Raw raw = convert(game, user, classes, ratedOnly, pgnDate);
                     if (raw == null) continue;
-                    String key = CoachStore.key(raw.link, String.join(" ", raw.uci));
-                    if (known.contains(key)) {
+                    String key = CoachStore.known(known, raw);
+                    if (key != null) {
                         seen.put(key, raw);
                         continue;
                     }

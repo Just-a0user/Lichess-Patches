@@ -96,8 +96,8 @@ public class Engine {
         /** Positions looked at. */
         public final long nodes;
 
-        Result(List<String> moves, float score, int mate, int depth, boolean over, List<String> pv,
-               List<String> secondPv, float[] lineScores, long nodes) {
+        public Result(List<String> moves, float score, int mate, int depth, boolean over, List<String> pv,
+                      List<String> secondPv, float[] lineScores, long nodes) {
             this.moves = moves;
             this.score = score;
             this.mate = mate;

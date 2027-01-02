@@ -53,7 +53,10 @@ public final class Explainer {
             return out.toString();
         }
         boolean best = ply.uci.equals(ply.bestMove);
-        out.append(best && mine && Recap.punishes(ply.before, ply) ? "Stark! Du hast den Fehler deines Gegners sofort bestraft."
+        out.append(CoachPly.BRILLIANT.equals(ply.mark) ? mine ? "Brillant! Du bietest eine Figur an, und das ist richtig stark."
+                : "Ein brillanter Zug: Dein Gegner bietet eine Figur an, und das ist richtig stark."
+            : CoachPly.GREAT.equals(ply.mark) ? mine ? "Großartig! Das war der einzige gute Zug." : "Ein großartiger Zug, der einzige gute."
+            : best && mine && Recap.punishes(ply.before, ply) ? "Stark! Du hast den Fehler deines Gegners sofort bestraft."
             : best ? "Das war der beste Zug." : "Ein guter Zug.");
         String idea = Strategy.idea(ply.fenBefore, ply.uci, Motifs.owed(ply.before, ply.fenBefore, ply.uci));
         if (!idea.isEmpty()) sentence(out, "Er " + idea + ".");

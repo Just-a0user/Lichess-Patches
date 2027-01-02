@@ -54,7 +54,9 @@ final class SavedReviews {
             while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
             JSONObject json = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
             if (json.getLong("nodes") < nodes) return null;
-            return ReviewData.fromJson(json.getJSONObject("review"));
+            ReviewData data = ReviewData.fromJson(json.getJSONObject("review"));
+            data.nodes = json.getLong("nodes");
+            return data;
         } catch (Exception e) {
             Utils.logError("A saved review could not be read", e);
             return null;

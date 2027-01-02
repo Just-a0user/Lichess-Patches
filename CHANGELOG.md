@@ -1,3 +1,18 @@
+## [1.31.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.30.2...v1.31.0) (2027-01-02)
+
+### Features
+
+* **Pattern Memory Coach:** every Brilliant, Great and Tricky move you played in one list, under Games. Games analysed before are looked through while the list is open, without analysing them again
+* **Pattern Memory Coach:** the recap and the page after an analysis name the special moves they found
+* **Game Review:** a game the coach has analysed or imported opens with that analysis, up to the Standard depth
+
+### Bug Fixes
+
+* **Game Review:** real sacrifices are Brilliant again: a piece for two pawns, and an offer that costs the opponent more than it is worth
+* **Pattern Memory Coach:** a game is analysed once. Analysing known games again at night is off now and can be turned on
+* **Pattern Memory Coach:** chess.com's own board on 4.10.40, whose getter has another name
+* **Lichess Puzzles:** the next button is found by its name on newer builds
+
 ## [1.30.2](https://github.com/Just-a0user/Lichess-Patches/compare/v1.30.1...v1.30.2) (2027-01-02)
 
 ### Bug Fixes

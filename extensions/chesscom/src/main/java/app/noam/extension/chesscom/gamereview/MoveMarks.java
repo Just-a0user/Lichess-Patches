@@ -15,6 +15,8 @@ final class MoveMarks {
     /** In expected points: how much worse the opponent's second choice is, and how good the mover stands then. */
     private static final double ONLY = 0.20, PAYS = 0.50, FINE = 0.25;
     private static final int CHOICE = 6;
+    /** In pawns: what taking the offer has to cost the opponent for it to be a trap and not a trade. */
+    static final int PIECE = 3;
 
     private MoveMarks() {}
 
@@ -49,14 +51,15 @@ final class MoveMarks {
     }
 
     /**
-     * Whether the mover is still at least two pawns down once the offer was taken and both sides played on.
-     * Won back within two moves it was a tactic, not a sacrifice.
+     * Whether the offer was more than a trade once it was taken and both sides played on: the mover is still at
+     * least a pawn down (a piece for two pawns is a sacrifice), or has won a piece more than it cost. Won back even within two moves it was a
+     * tactic, not a sacrifice.
      *
      * @param taken    the board after the capture, the mover to move
      * @param line     the engine's line from there
      * @param material the mover's {@link #balance} before the offer
      */
-    static boolean staysDown(char[] taken, List<String> line, boolean moverWhite, int material) {
+    static boolean given(char[] taken, List<String> line, boolean moverWhite, int material) {
         char[] board = taken.clone();
         for (int i = 0; i < line.size() && i < LONGEST; i++) {
             int to = BoardUtil.square(line.get(i), 2);
@@ -64,7 +67,8 @@ final class MoveMarks {
             if (i >= SOON && (to < 0 || board[to] == '.')) break;
             BoardUtil.apply(board, line.get(i));
         }
-        return balance(board, moverWhite) - material <= -2;
+        int won = balance(board, moverWhite) - material;
+        return won <= -1 || won >= PIECE;
     }
 
     /**

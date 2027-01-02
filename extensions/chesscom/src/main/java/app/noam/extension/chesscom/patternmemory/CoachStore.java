@@ -49,6 +49,21 @@ public final class CoachStore {
         return CoachGame.key(link, moves);
     }
 
+    /** The keys these games may come by; one saved without its address is known by its moves as well. */
+    static java.util.Set<String> keys(List<CoachGame> games) {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (CoachGame game : games) keys.add(key(game));
+        return keys;
+    }
+
+    /** The key a fetched game is known by, or null when it is new. */
+    static String known(java.util.Set<String> keys, GameFetcher.Raw raw) {
+        String moves = String.join(" ", raw.uci), key = key(raw.link, moves);
+        if (keys.contains(key)) return key;
+        key = key(null, moves);
+        return keys.contains(key) ? key : null;
+    }
+
     public static synchronized List<CoachGame> load(Context context) {
         return new ArrayList<>(games(context).values());
     }
@@ -146,6 +161,7 @@ public final class CoachStore {
             if (old.exists() && !old.delete()) Utils.log("The old games file could not be deleted");
         }
         cache = new SoftReference<>(null);
+        Marks.clear(context);
         CoachSettings.setStoredGames(0);
     }
 

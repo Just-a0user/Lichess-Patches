@@ -1072,8 +1072,8 @@ abstract class SettingsPages extends SettingsViews {
         add(night, pageRow("Partien pro Nacht", CoachSettings.nightGames() == 0 ? "Alle, ohne Limit" : "Höchstens " + CoachSettings.nightGames(),
             () -> askNumber("Wie viele Partien pro Nacht?", "0 = alle, ohne Limit", CoachSettings.nightGames(), 0, 100_000,
                 CoachSettings::setNightGames)));
-        add(night, switchRow("Ältere Partien gründlicher nachrechnen",
-            "Nach den neuen Partien kommen die dran, die bisher weniger tief analysiert sind.",
+        add(night, switchRow("Schon analysierte Partien noch tiefer",
+            "Aus: Jede Partie wird nur einmal analysiert. An: Danach kommen die dran, die weniger tief analysiert sind.",
             CoachSettings.nightAgain(), CoachSettings::setNightAgain));
         add(night, switchRow("Nur am Ladekabel", "Ohne Kabel macht sie Pause.",
             CoachSettings.nightChargingOnly(), CoachSettings::setNightChargingOnly));

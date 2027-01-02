@@ -272,6 +272,10 @@ public final class ReportScreen extends CoachUi {
     private void games() {
         LinearLayout list = card();
         row(list, "history", "Deine Partien", "Fazit, Genauigkeit und jeder Fehler erklärt", () -> GamesScreen.show(activity, games));
+        divider(list);
+        String special = Marks.count(Marks.of(games, report.user, null));
+        row(list, "star", "Besondere Züge", special.isEmpty() ? "Brillante, großartige und trickreiche Züge in einer Liste" : special,
+            () -> SpecialScreen.show(activity, games));
         row(card(), "person", report.user, String.format(Locale.GERMAN, "%d Partien, %d Züge, %d Fehler", report.games, report.moves,
             report.mistakes) + (report.slips == 0 ? "" : ", davon " + report.slips + " einmalige ausgeblendet"), null);
 

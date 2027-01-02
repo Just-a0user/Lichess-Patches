@@ -48,7 +48,7 @@ public final class CoachSettings {
     private static final String NIGHT_HEAT = "coach_night_heat";
     private static final String NIGHT_HOURS = "coach_night_hours";
     private static final String NIGHT_CHARGING = "coach_night_charging";
-    private static final String NIGHT_AGAIN = "coach_night_again";
+    private static final String NIGHT_AGAIN = "coach_night_deeper";
     private static final String NIGHT_SAVER = "coach_night_screensaver";
 
     /** The overnight analysis: depth, the battery temperature it pauses at, and its longest run (0: none). */
@@ -479,7 +479,7 @@ public final class CoachSettings {
     }
 
     public static boolean nightAgain() {
-        return bool(NIGHT_AGAIN, true);
+        return bool(NIGHT_AGAIN, false);
     }
 
     public static void setNightAgain(boolean on) {

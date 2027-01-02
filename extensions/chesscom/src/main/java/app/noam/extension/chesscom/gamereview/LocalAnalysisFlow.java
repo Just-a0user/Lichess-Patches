@@ -26,8 +26,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 
+import app.noam.extension.chesscom.Features;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.lichesspuzzle.San;
+import app.noam.extension.chesscom.patternmemory.CoachGame;
+import app.noam.extension.chesscom.patternmemory.Marks;
 import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.patternmemory.FenReplay;
 import app.noam.extension.chesscom.patternmemory.PgnMoves;
@@ -305,9 +308,6 @@ final class LocalAnalysisFlow {
             // Stockfish-safe move list (standard castling notation) + lightweight boards.
             char[][] boards = new char[totalMoves + 1][];
             boards[0] = BoardUtil.parseBoard(startingFen);
-            // What each move took, for telling a recapture from a Great move. '.' when not known.
-            char[] captures = new char[totalMoves];
-            Arrays.fill(captures, '.');
             List<String> engineMoves = new ArrayList<>(totalMoves);
             boolean historyUsable = startingFen != null;
             for (int i = 0; i < totalMoves; i++) {
@@ -319,7 +319,7 @@ final class LocalAnalysisFlow {
                 }
                 engineMoves.add(BoardUtil.normalizeCastling(boards[i], m));
                 char[] next = boards[i].clone();
-                captures[i] = BoardUtil.apply(next, m);
+                BoardUtil.apply(next, m);
                 boards[i + 1] = next;
                 // Cross-check against the app's own position; on any disagreement stop sending
                 // history (FEN-only analysis is still correct, just less informed).
@@ -394,8 +394,11 @@ final class LocalAnalysisFlow {
                         throw e;
                     }
                 } else {
+                    // A game the coach has analysed or imported already is not analysed again.
+                    Engine.Result[] known = historyUsable ? Highlights.known(context, engineMoves, fens, playedLans, boards,
+                        bookPlies, searchNodes, remote) : null;
                     try {
-                        data = engineReview(startingFen, fens, playedLans, boards, historyUsable ? engineMoves : null,
+                        data = known != null ? scored(known, fens, playedLans, boards, false) : engineReview(startingFen, fens, playedLans, boards, historyUsable ? engineMoves : null,
                             searchNodes, remote, lichess, progress -> {
                                 emitter.ensureActive();
                                 emitter.emit(ipConstructor.newInstance(progress, progressDepth, sourceEnum));
@@ -413,13 +416,9 @@ final class LocalAnalysisFlow {
             // keeps them for the list of brilliant moves the fork's settings shows.
             String[] previousMarks = data.marks;
             String previousLink = data.link;
-            String[] marks = new String[totalMoves];
+            String[] marks;
             try (Offers offers = new Offers(context, remote)) {
-                for (int i = 0; i < totalMoves; i++) {
-                    marks[i] = classify(data.plies[i], i, bookPlies, lichess, fens[i],
-                        boards[i], captures, playedLans, fens[i + 1], offers);
-                    if (tricky(data, i, lichess, marks[i], fens, playedLans[i])) marks[i] = TRICKY;
-                }
+                marks = marks(data, fens, boards, playedLans, bookPlies, lichess, GameReview.marksMoves(), offers);
             }
             data.marks = marks;
             data.sans = new String[totalMoves];
@@ -435,9 +434,14 @@ final class LocalAnalysisFlow {
             } else if (previousMarks == null || !Arrays.equals(previousMarks, marks)
                 || (previousLink == null && data.link != null)) {
                 // Saved by an older version: its marks, link and settings entry are out of date.
-                SavedReviews.saveMeta(context, savedKey, data);
+                SavedReviews.save(context, savedKey, data.nodes, data);
             }
             CoachBridge.opened(data);
+            // The coach's list has what this review shows.
+            if (!lichess && GameReview.greatMoves() && Features.patternMemoryPatched()) {
+                Marks.put(context, CoachGame.key(data.link, String.join(" ", data.sans)), marks);
+                Marks.save(context);
+            }
             if (data.link != null) Accuracies.record(data.link, data.whiteAccuracy, data.blackAccuracy, data.white);
             else CoachBridge.recordUnlinked(pgn, data);
             // Where Lichess marked a move, chess.com shows Lichess's better move; Stockfish keeps off it.
@@ -816,7 +820,12 @@ final class LocalAnalysisFlow {
         int lines = GameReview.greatMoves() ? 2 : 1;
         Engine.Result[] results = FishnetSearch.search(context, startingFen, engineMoves, fens, nodesPerMove,
             lines, engines, remote, step::progress);
+        return scored(results, fens, playedLans, boards, lichess);
+    }
 
+    /** The review's numbers from one search per position: before every move and after the last one. */
+    static ReviewData scored(Engine.Result[] results, String[] fens, String[] playedLans, char[][] boards, boolean lichess) {
+        int total = playedLans.length;
         ReviewData data = new ReviewData();
         int[] depths = new int[total + 1];
         for (int i = 0; i <= total; i++) depths[i] = results[i].depth;
@@ -931,6 +940,21 @@ final class LocalAnalysisFlow {
     private static final double WINNING = 0.90;
     private static final double NOT_WINNING = 0.80;
 
+    /** The mark of every move. {@code special}: Brilliant, Great and Tricky too. */
+    static String[] marks(ReviewData data, String[] fens, char[][] boards, String[] lans, int bookPlies, boolean lichess,
+                          boolean special, Offers offers) {
+        char[] captures = new char[lans.length];
+        for (int i = 0; i < lans.length; i++) {
+            captures[i] = boards[i] == null ? '.' : BoardUtil.apply(boards[i].clone(), lans[i]);
+        }
+        String[] marks = new String[lans.length];
+        for (int i = 0; i < lans.length; i++) {
+            marks[i] = classify(data.plies[i], i, bookPlies, lichess, fens[i], boards[i], captures, lans, fens[i + 1], special, offers);
+            if (special && tricky(data, i, lichess, marks[i], fens, lans[i])) marks[i] = TRICKY;
+        }
+        return marks;
+    }
+
     /**
      * The mark a move gets, once. Lichess marks inaccuracies, mistakes and blunders (a lost forced
      * mate shows as a Miss); moves of the opening Lichess names are Book and the engine's own best
@@ -941,12 +965,11 @@ final class LocalAnalysisFlow {
      */
     private static String classify(ReviewData.Ply ply, int i, int bookPlies, boolean lichess,
                                    String fen, char[] boardBefore, char[] captures, String[] playedLans,
-                                   String fenAfter, Offers offers) {
+                                   String fenAfter, boolean marks, Offers offers) {
         String playedLan = playedLans[i];
         boolean isWhite = fen == null || fen.indexOf(" b ") < 0;
         boolean recapture = BoardUtil.isRecapture(i > 0 ? playedLans[i - 1] : null,
             i > 0 && captures[i - 1] != '.', playedLan);
-        boolean marks = GameReview.marksMoves();
         if (ply.miss) return LichessMath.MISS;
         if (ply.judgment != null) return ply.judgment;
         if (i < bookPlies) return LichessMath.BOOK;
@@ -983,7 +1006,7 @@ final class LocalAnalysisFlow {
      * position's two lines say how hard the reply is, so it needs the second line, as Great does.
      */
     private static boolean tricky(ReviewData data, int i, boolean lichess, String mark, String[] fens, String played) {
-        if (lichess || !GameReview.greatMoves() || i + 1 >= data.plies.length) return false;
+        if (lichess || i + 1 >= data.plies.length) return false;
         if (!LichessMath.EXCELLENT.equals(mark) && !LichessMath.GOOD.equals(mark) && !LichessMath.INACCURACY.equals(mark)) return false;
         ReviewData.Ply next = data.plies[i + 1];
         if (!next.hasSecond() || next.bestMove == null) return false;
@@ -1013,16 +1036,23 @@ final class LocalAnalysisFlow {
     }
 
     /** Plays the capture of an offered piece out with Stockfish; the engine starts with the first offer. */
-    private static final class Offers implements AutoCloseable {
+    static final class Offers implements AutoCloseable {
         private static final int DEPTH = 13;
         private final Context context;
         private final boolean remote;
         private Engine engine;
-        private boolean failed;
+        private boolean failed, borrowed;
 
         Offers(Context context, boolean remote) {
             this.context = context;
             this.remote = remote;
+        }
+
+        /** With an engine that runs already and goes on afterwards. */
+        Offers(Context context, Engine engine) {
+            this(context, false);
+            this.engine = engine;
+            borrowed = true;
         }
 
         boolean real(ReviewData.Ply ply, char[] before, boolean moverWhite, String played, String fenAfter) {
@@ -1042,7 +1072,8 @@ final class LocalAnalysisFlow {
                 if (real != null && theirs <= best) continue;
                 best = theirs;
                 real = theirs <= -LichessMath.MATE_THRESHOLD
-                    || MoveMarks.staysDown(BoardUtil.parseBoard(taken), result.pv, moverWhite, material);
+                    || MoveMarks.given(BoardUtil.parseBoard(taken), result.pv, moverWhite, material)
+                    || -theirs - (moverWhite ? ply.scoreBefore : -ply.scoreBefore) >= MoveMarks.PIECE;
             }
             ply.offer = real ? 1 : -1;
             return real;
@@ -1063,7 +1094,7 @@ final class LocalAnalysisFlow {
 
         @Override
         public void close() {
-            if (engine != null) engine.quit();
+            if (engine != null && !borrowed) engine.quit();
         }
     }
 

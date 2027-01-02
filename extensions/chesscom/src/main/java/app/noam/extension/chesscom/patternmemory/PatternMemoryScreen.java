@@ -8,7 +8,6 @@ import android.widget.LinearLayout;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.gamereview.CoachAnalyzer;
 import app.noam.extension.chesscom.gamereview.CoachBridge;
+import app.noam.extension.chesscom.gamereview.Highlights;
 
 /**
  * Pattern Memory Coach: what keeps going wrong in your finished games, and puzzles made from those
@@ -108,8 +108,7 @@ public final class PatternMemoryScreen {
 
     private static List<GameFetcher.Raw> fetch(Activity activity, List<CoachGame> games, String user, boolean older,
                                                GameFetcher.Cancel cancel) throws IOException {
-        Set<String> known = new HashSet<>();
-        for (CoachGame game : games) known.add(CoachStore.key(game));
+        Set<String> known = CoachStore.keys(games);
         Map<String, GameFetcher.Raw> seen = new HashMap<>();
         List<GameFetcher.Raw> found = GameFetcher.fetch(user, CoachSettings.gameCount(), CoachSettings.timeClasses(),
             CoachSettings.ratedOnly(), known, seen, older ? 0 : GameFetcher.newest(games), cancel);
@@ -237,6 +236,11 @@ public final class PatternMemoryScreen {
             Utils.logError("The games could not be loaded", e);
             return e.getMessage();
         }
+        // Some may have been analysed since they were found.
+        Set<String> known = CoachStore.keys(all(activity));
+        List<GameFetcher.Raw> open = new ArrayList<>();
+        for (GameFetcher.Raw raw : raws) if (CoachStore.known(known, raw) == null) open.add(raw);
+        raws = open;
         if (raws.isEmpty()) {
             job.nothing = !all(activity).isEmpty();
             return job.nothing || cancel.get() ? null : "Auf Chess.com gibt es für " + CoachSettings.username()
@@ -262,8 +266,32 @@ public final class PatternMemoryScreen {
             }
         });
         job.analysed = outcome.analysed;
+        String special = outcome.analysed == 0 || cancel.get() ? null : special(activity, raws, cancel, loading);
         if (outcome.problem != null) return outcome.problem + " (" + outcome.analysed + " neue Partien analysiert.)";
-        return null;
+        return special;
+    }
+
+    /** Looks for Brilliant, Great and Tricky moves in the games just analysed; what it found in words, or null. */
+    private static String special(Activity activity, List<GameFetcher.Raw> raws, AtomicBoolean cancel, CoachDialog loading) {
+        activity.runOnUiThread(() -> loading.say("Suche besondere Züge …"));
+        Set<String> wanted = new java.util.HashSet<>();
+        for (GameFetcher.Raw raw : raws) wanted.add(CoachStore.key(raw.link, String.join(" ", raw.uci)));
+        List<CoachGame> games = new ArrayList<>();
+        for (CoachGame game : CoachStore.load(activity)) if (wanted.contains(game.id)) games.add(game);
+        Highlights.find(activity, games, false, new Highlights.Control() {
+            @Override
+            public void progress(int done, int count) {
+                activity.runOnUiThread(() -> loading.fraction(done / (float) count));
+            }
+
+            @Override
+            public boolean cancelled() {
+                return cancel.get();
+            }
+        });
+        Marks.apply(activity, games);
+        String found = Marks.count(Marks.of(games, CoachSettings.username(), null));
+        return found.isEmpty() ? null : "Besondere Züge gefunden: " + found + ". Sie stehen unter Partien.";
     }
 
     private static List<CoachGame> all(Activity activity) {

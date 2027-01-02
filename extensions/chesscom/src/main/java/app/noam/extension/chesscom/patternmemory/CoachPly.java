@@ -27,6 +27,11 @@ public final class CoachPly {
     public List<String> lineAfter = new ArrayList<>();
     /** The review marked it Tricky: fine, and only one reply is good. Not stored. */
     public boolean tricky;
+    /** The special marks, named as chess.com does. */
+    public static final String BRILLIANT = "brilliant", GREAT = "greatFind", TRICKY = "tricky";
+
+    /** One of the special marks, or null. Not stored with the game, see Marks. */
+    public String mark;
     /** The move played before this one, or null; see {@link CoachGame#connect()}. Not stored. */
     public CoachPly before;
 

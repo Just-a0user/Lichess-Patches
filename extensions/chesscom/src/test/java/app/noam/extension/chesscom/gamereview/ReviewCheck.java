@@ -170,10 +170,11 @@ public final class ReviewCheck {
     private static void offers() {
         String greek = "rnbq1rk1/pppnbppp/4p3/3pP3/3P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1";
         check("the bishop is really gone", down(greek, "d3h7", "g8h7", "f3g5 h7g8 d1h5 f8e8"));
-        // Knight takes e4, and the queen's check wins the other knight back.
-        String fork = "rnbqkb1r/pppp1ppp/8/4n3/4N3/8/PPPP1PPP/R1BQKB1R w KQkq - 0 1";
-        check("won back at once", !down(fork, "d2d4", "e5f3", "d1f3 d7d5 e4c3 f8e7"));
-        check("an exchange under way is played out", !MoveMarks.staysDown(BoardUtil.parseBoard("3rk3/3r4/8/8/8/8/3R4/3RK3 w"),
+        // The fork trick: the knight takes on e5, and the pawn to d4 wins a piece back.
+        check("won back at once", !down("r1bqk1nr/pppp1ppp/2n5/2b1p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 0 1", "f3e5", "c6e5", "d2d4 c5d6 d4e5 d6e5"));
+        check("a piece for two pawns is a sacrifice", down("rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+            "c3b5", "c6b5", "c4b5 b8d7 e1c1 a8d8"));
+        check("an exchange under way is played out", !MoveMarks.given(BoardUtil.parseBoard("3rk3/3r4/8/8/8/8/3R4/3RK3 w"),
             Arrays.asList("e1e2", "e8e7", "e2e3", "e7e6", "d2d7", "d8d7", "d1d7", "e6d7"), true, 0));
         // The pawn on g7 is pinned to its king: nothing takes the knight on h6.
         String pinned = "6k1/6p1/8/8/6N1/8/8/K5R1 w - - 0 1";
@@ -185,7 +186,7 @@ public final class ReviewCheck {
 
     private static boolean down(String fen, String move, String capture, String line) {
         String after = MoveMarks.after(MoveMarks.after(fen, move), capture);
-        return MoveMarks.staysDown(BoardUtil.parseBoard(after), Arrays.asList(line.split(" ")), true,
+        return MoveMarks.given(BoardUtil.parseBoard(after), Arrays.asList(line.split(" ")), true,
             MoveMarks.balance(BoardUtil.parseBoard(fen), true));
     }
 

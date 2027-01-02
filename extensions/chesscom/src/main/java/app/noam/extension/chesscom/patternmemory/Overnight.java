@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,6 +23,7 @@ import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.gamereview.CoachAnalyzer;
 import app.noam.extension.chesscom.gamereview.CoachBridge;
 import app.noam.extension.chesscom.gamereview.GameReview;
+import app.noam.extension.chesscom.gamereview.Highlights;
 
 /**
  * The overnight analysis: many finished games, deeper than usual, with an engine on every fast core of the
@@ -112,8 +112,7 @@ public final class Overnight {
         String note = null;
         int limit = CoachSettings.nightGames() == 0 ? GameFetcher.ALL : CoachSettings.nightGames();
         int depth = CoachSettings.nightDepth();
-        Set<String> known = new HashSet<>();
-        for (CoachGame g : CoachBridge.allGames(context)) known.add(CoachStore.key(g));
+        Set<String> known = CoachStore.keys(CoachBridge.allGames(context));
         Map<String, GameFetcher.Raw> seen = new HashMap<>();
         List<GameFetcher.Raw> jobs = new ArrayList<>();
         try {
@@ -126,7 +125,7 @@ public final class Overnight {
         }
         if (CoachSettings.nightAgain()) jobs.addAll(older(context, depth, limit - jobs.size()));
         games = jobs.size();
-        if (jobs.isEmpty() || stopping) return note;
+        if (stopping) return note;
 
         CoachAnalyzer.Plan plan = new CoachAnalyzer.Plan();
         plan.depth = depth;
@@ -157,6 +156,8 @@ public final class Overnight {
             if (failures >= 3) return outcome.problem;
             sleep(PAUSE_STEP_MS);
         }
+        watch.searching = true;
+        Highlights.find(context, CoachBridge.allGames(context), true, watch);
         return watch.note != null ? watch.note : note;
     }
 
@@ -178,7 +179,7 @@ public final class Overnight {
     }
 
     /** Watches over the engines: heat, charge, live games and the time limit. */
-    private static final class Watch implements CoachAnalyzer.Listener {
+    private static final class Watch implements CoachAnalyzer.Listener, Highlights.Control {
         private final Context context;
         private final PowerManager power;
         private final boolean phone;
@@ -189,6 +190,8 @@ public final class Overnight {
         /** Why it pauses, as the sensors last said, or null. */
         private String pausedFor;
         private boolean working;
+        /** The analysis is done, it looks for the special moves in the games. */
+        boolean searching;
         int offset;
         String note;
 
@@ -205,6 +208,9 @@ public final class Overnight {
             game = offset + number;
             percent = plies == 0 ? 0 : 100 * (ply - 1) / plies;
         }
+
+        @Override
+        public void progress(int done, int total) {}
 
         @Override
         public boolean cancelled() {
@@ -226,7 +232,7 @@ public final class Overnight {
             String pause = liveGame() ? LIVE_PAUSE : pausedFor;
             working = pause == null;
             if (stopping) return HeatGuard.Mode.PAUSE;
-            status = pause != null ? pause
+            status = pause != null ? pause : searching ? "Sucht deine besonderen Züge"
                 : strength == HeatGuard.Mode.SLOW ? "Halbe Kraft, damit das Handy kühl bleibt" : "Volle Kraft";
             return working ? strength : HeatGuard.Mode.PAUSE;
         }
@@ -278,7 +284,7 @@ public final class Overnight {
                 Utils.logError("The overnight summary failed", e);
             }
         } else if (note == null && !stopping) {
-            out.append("Alle deine Partien sind schon in dieser Tiefe analysiert.");
+            out.append("Keine neuen Partien. Deine anderen sind schon analysiert.");
         } else if (note == null) {
             out.append("Beendet, bevor eine Partie fertig war.");
         }

@@ -59,6 +59,11 @@ final class RecapScreen extends CoachUi {
         divider(points);
         row(points, "Dein teuerster Fehler", recap.mistake(), recap.worst == null ? null
             : () -> ExplainScreen.show(activity, game, recap.worst.index));
+        for (Marks.Found one : Marks.of(Collections.singletonList(game), CoachSettings.username(), null)) {
+            divider(points);
+            row(points, Marks.name(one.ply.mark) + " " + Marks.sign(one.ply.mark), "Zug " + (one.ply.index / 2 + 1) + ": "
+                + Texts.move(one.ply.fenBefore, one.ply.uci), () -> ExplainScreen.showMove(activity, game, one.ply.index));
+        }
         divider(points);
         row(points, "Nimm das mit", recap.lesson, null);
         LearnPlan.Step step = plan == null ? null : plan.current();

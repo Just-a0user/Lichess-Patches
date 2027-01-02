@@ -144,7 +144,7 @@ final class ExplainScreen extends CoachUi {
         if (Explained.side(game) == null) board.show(ply.fenBefore, ply.white, null);
         still();
         verdict.setText(heading(ply));
-        verdict.setTextColor(ply.isMistake() ? judgmentColor(ply.judgment) : 0xFF81B64C);
+        verdict.setTextColor(ply.isMistake() ? judgmentColor(ply.judgment) : ply.mark != null ? Marks.color(ply.mark) : 0xFF81B64C);
         shorten(explanation, more, words(game, ply));
         back.setEnabled(index > 0);
         back.setAlpha(index > 0 ? 1f : 0.4f);
@@ -167,7 +167,7 @@ final class ExplainScreen extends CoachUi {
             + Texts.move(ply.fenBefore, ply.uci);
         // The texts speak to the player, so say whose move it is when that is not you.
         String who = Explained.side(game) != null ? "" : " (" + name(ply.white ? game.white : game.black) + ")";
-        if (!ply.isMistake()) return move;
+        if (!ply.isMistake()) return ply.mark == null ? move : move + " " + Marks.sign(ply.mark) + " " + Marks.name(ply.mark);
         return move + " ist " + CoachSpeech.kind(ply.judgment) + who;
     }
 
