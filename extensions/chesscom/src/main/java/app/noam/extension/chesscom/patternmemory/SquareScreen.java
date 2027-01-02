@@ -21,7 +21,7 @@ final class SquareScreen extends CoachUi {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SquareDrill drill;
     private BoardView board;
-    private TextView name, info, start, listen;
+    private TextView name, info, start, listen, again;
     private boolean white = true;
     /** A square is asked for right now. */
     private boolean open;
@@ -45,7 +45,7 @@ final class SquareScreen extends CoachUi {
         board.plain();
         info = line(16, TEXT, false);
         LinearLayout tools = tools();
-        tool(tools, "Noch mal", () -> {
+        again = tool(tools, "Feld wiederholen", () -> {
             if (open) say();
         });
         listen = tool(tools, "", () -> {
@@ -72,7 +72,8 @@ final class SquareScreen extends CoachUi {
     }
 
     private void label() {
-        listen.setText(CoachSettings.onlyListen() ? "Nur hören" : "Mit Text");
+        listen.setText(CoachSettings.onlyListen() ? "Feld anzeigen" : "Feld verstecken");
+        again.setVisibility(open ? android.view.View.VISIBLE : android.view.View.GONE);
         if (open) name.setText(CoachSettings.onlyListen() ? "?" : BoardUtil.squareName(square));
     }
 
@@ -88,6 +89,7 @@ final class SquareScreen extends CoachUi {
         square = drill.next(SystemClock.elapsedRealtime());
         open = square >= 0;
         if (!open) {
+            label();
             finish();
             return;
         }

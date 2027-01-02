@@ -351,10 +351,10 @@ abstract class SetupPages extends SettingsPages {
         list.addView(time);
         LinearLayout when = card();
         list.addView(when, cardParams(8));
-        add(when, switchRow("restart", t("Analyse automatically", "Automatisch analysieren"),
-            t("New games are added when you open the coach.", "Neue Partien kommen dazu, wenn du den Coach öffnest."),
+        add(when, switchRow("restart", t("Look for new games", "Nach neuen Partien schauen"),
+            t("When you open the coach. It analyses them when you say so.", "Beim Öffnen des Coaches. Analysiert wird erst, wenn du es sagst."),
             CoachSettings.autoAnalyze(), CoachSettings::setAutoAnalyze));
-        add(when, switchRow("wifi", t("Only on Wi-Fi", "Nur im WLAN"), t("Saves mobile data.", "Spart mobile Daten."),
+        add(when, switchRow("wifi", t("Only on Wi-Fi", "Nur im WLAN"), t("For the recap after a game. Saves mobile data.", "Für das Fazit nach der Partie. Spart mobile Daten."),
             CoachSettings.wifiOnly(), CoachSettings::setWifiOnly));
     }
 

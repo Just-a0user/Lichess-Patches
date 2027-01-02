@@ -40,45 +40,6 @@ final class LessonScreen extends CoachUi {
         screen.showFullScreen(root);
     }
 
-    /** The lessons to choose from, in the order of the learning plan. */
-    static void list(Activity activity, Runnable closed) {
-        new LessonList(activity, closed).open();
-    }
-
-    private static final class LessonList extends CoachUi {
-        private Runnable closed;
-
-        LessonList(Activity activity, Runnable closed) {
-            super(activity);
-            this.closed = closed;
-        }
-
-        void open() {
-            LinearLayout root = page("Lektionen");
-            fill();
-            showFullScreen(root);
-        }
-
-        void fill() {
-            column.removeAllViews();
-            java.util.Set<String> done = CoachSettings.lessons();
-            LinearLayout card = card();
-            for (LearnPlan.Stage stage : LearnPlan.Stage.values()) {
-                if (stage.ordinal() > 0) divider(card);
-                row(card, done.contains(stage.name()) ? "done" : "book", stage.title, done.contains(stage.name())
-                    ? "Gemacht · noch mal ansehen" : "3 Beispiele, etwa 2 Minuten", () -> LessonScreen.show(activity, stage, this::fill));
-            }
-            note("Das erste Beispiel zeigt dir der Coach. Beim zweiten machst du den letzten Zug, das dritte löst du allein.");
-        }
-
-        @Override
-        protected void onDismissed() {
-            Runnable run = closed;
-            closed = null;
-            if (run != null) run.run();
-        }
-    }
-
     private void build() {
         check = new MoveCheck(activity);
         kind = line(17, TEXT, true);
@@ -128,7 +89,7 @@ final class LessonScreen extends CoachUi {
         hint.setEnabled(yours);
         hint.setAlpha(yours ? 1f : 0.4f);
         next.setEnabled(true);
-        next.setText(over() ? index + 1 < examples.size() ? "Nächstes Beispiel" : "Fertig" : yours ? "Zeig es mir" : "Weiter");
+        next.setText(over() ? index + 1 < examples.size() ? "Nächstes Beispiel" : "Fertig" : yours ? "Lösung zeigen" : "Weiter");
         if (yours) allowMoves();
     }
 

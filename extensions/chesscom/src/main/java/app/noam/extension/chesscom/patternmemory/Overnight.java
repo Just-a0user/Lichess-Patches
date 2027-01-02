@@ -309,13 +309,13 @@ public final class Overnight {
         return Float.isNaN(celsius) ? "" : String.format(Locale.GERMAN, "Akku %.0f °C", celsius);
     }
 
-    /** Asks for what is missing, starts and opens the screen. */
+    /** The page with the start button, or with how far it is. */
     public static void open(Activity activity) {
-        if (activity == null) return;
-        if (running) {
-            OvernightScreen.show(activity);
-            return;
-        }
+        if (activity != null) OvernightScreen.show(activity);
+    }
+
+    /** Asks for what is missing and starts. */
+    static void begin(Activity activity) {
         if (GameReview.isLiveMatch(activity)) {
             Utils.toast("Erst nach deiner Partie.");
             return;
@@ -326,6 +326,5 @@ public final class Overnight {
         }
         String problem = start(activity);
         if (problem != null) Utils.toast(problem);
-        else OvernightScreen.show(activity);
     }
 }

@@ -30,6 +30,7 @@ import app.noam.extension.chesscom.Utils;
 import app.noam.extension.chesscom.patternmemory.Accuracies;
 import app.noam.extension.chesscom.stockfish.Engine;
 import app.noam.extension.chesscom.stockfish.FishnetSearch;
+import app.noam.extension.chesscom.stockfish.NetEngine;
 
 /**
  * Runs a full local Stockfish review of a finished game and feeds the result back into
@@ -332,9 +333,12 @@ final class LocalAnalysisFlow {
             String[] previousMarks = data.marks;
             String previousLink = data.link;
             String[] marks = new String[totalMoves];
-            for (int i = 0; i < totalMoves; i++) {
-                marks[i] = classify(data.plies[i], i, bookPlies, lichess, fens[i],
-                    boards[i], captures, playedLans);
+            try (Offers offers = new Offers(context, remote)) {
+                for (int i = 0; i < totalMoves; i++) {
+                    marks[i] = classify(data.plies[i], i, bookPlies, lichess, fens[i],
+                        boards[i], captures, playedLans, fens[i + 1], offers);
+                    if (tricky(data, i, lichess, marks[i], fens, playedLans[i])) marks[i] = TRICKY;
+                }
             }
             data.marks = marks;
             data.sans = new String[totalMoves];
@@ -431,6 +435,9 @@ final class LocalAnalysisFlow {
             // inaccuracy, mistake, blunder, forced, miss
             int[] wT = new int[11];
             int[] bT = new int[11];
+            // Tricky has a count of its own, in app versions that know the mark.
+            String trickyName = trickyName();
+            int whiteTricky = 0, blackTricky = 0;
 
             // Starting position (index 0)
             Object startSuggestedMove = null;
@@ -465,7 +472,16 @@ final class LocalAnalysisFlow {
                 // The mark was worked out above (see classify) and kept with the saved review.
                 String classification = marks[i];
                 int[] tally = isWhite ? wT : bT;
-                tally[tallyIndex(classification)]++;
+                if (!TRICKY.equals(classification)) {
+                    tally[tallyIndex(classification)]++;
+                } else if (trickyName != null) {
+                    classification = trickyName;
+                    if (isWhite) whiteTricky++; else blackTricky++;
+                } else {
+                    // An app without the mark shows what the move is otherwise; the coach's words still say it.
+                    classification = plain(ply, isWhite);
+                    tally[tallyIndex(classification)]++;
+                }
 
                 // Played move: its line starts with the played move (the app replays it from the
                 // position before the move).
@@ -543,8 +559,8 @@ final class LocalAnalysisFlow {
             }
             if (mtConstructor == null) throw new IllegalStateException("The review tally constructor was not found");
             int tallyWidth = mtConstructor.getParameterCount();
-            Object whiteTally = mtConstructor.newInstance(tallyArgs(wT, tallyWidth));
-            Object blackTally = mtConstructor.newInstance(tallyArgs(bT, tallyWidth));
+            Object whiteTally = mtConstructor.newInstance(tallyArgs(wT, tallyWidth, whiteTricky));
+            Object blackTally = mtConstructor.newInstance(tallyArgs(bT, tallyWidth, blackTricky));
 
             Class<?> talliesClass = types.agd("$Tallies");
             Constructor<?> talliesConstructor = talliesClass.getConstructor(mtClass, mtClass, String.class, String.class);
@@ -823,6 +839,8 @@ final class LocalAnalysisFlow {
     private static final String GREAT = "greatFind";
     /** chess.com's Brilliant ("!!"), also a name its AnalysisMoveClassification knows. */
     private static final String BRILLIANT = "brilliant";
+    /** chess.com's Tricky ("!?"), as the saved marks have it; see {@link #trickyName()}. */
+    static final String TRICKY = "tricky";
 
     /** chess.com's blunder starts at 0.20 expected points lost; Lichess's winning chances at 0.15. */
     private static final double CHESSCOM_BLUNDER = 0.20;
@@ -839,7 +857,8 @@ final class LocalAnalysisFlow {
      * unmarked, as Lichess does.
      */
     private static String classify(ReviewData.Ply ply, int i, int bookPlies, boolean lichess,
-                                   String fen, char[] boardBefore, char[] captures, String[] playedLans) {
+                                   String fen, char[] boardBefore, char[] captures, String[] playedLans,
+                                   String fenAfter, Offers offers) {
         String playedLan = playedLans[i];
         boolean isWhite = fen == null || fen.indexOf(" b ") < 0;
         boolean recapture = BoardUtil.isRecapture(i > 0 ? playedLans[i - 1] : null,
@@ -860,14 +879,109 @@ final class LocalAnalysisFlow {
             double loss = Math.max(0, before - after);
             if (marks && !lichess && (ply.best || loss <= 0.02)
                 && brilliant(boardBefore, isWhite, playedLan, recapture,
-                    alternative(ply, isWhite, before), after)) {
+                    alternative(ply, isWhite, before), after)
+                && offers.real(ply, boardBefore, isWhite, playedLan, fenAfter)) {
                 return BRILLIANT;
             }
             if (ply.best) return marks && great(ply, isWhite, recapture) ? GREAT : LichessMath.BEST;
-            return LichessMath.unjudged(ply.scoreBefore, ply.mateBefore,
-                ply.scoreAfter, ply.mateAfter, isWhite);
+            return plain(ply, isWhite);
         }
         return LichessMath.EXCELLENT;
+    }
+
+    /** The mark of a move that is not the best, without Brilliant, Great and Tricky. */
+    private static String plain(ReviewData.Ply ply, boolean isWhite) {
+        return ply.judgment != null ? ply.judgment
+            : LichessMath.unjudged(ply.scoreBefore, ply.mateBefore, ply.scoreAfter, ply.mateAfter, isWhite);
+    }
+
+    /**
+     * Whether a move that would be Excellent, Good or an Inaccuracy is chess.com's Tricky instead. The next
+     * position's two lines say how hard the reply is, so it needs the second line, as Great does.
+     */
+    private static boolean tricky(ReviewData data, int i, boolean lichess, String mark, String[] fens, String played) {
+        if (lichess || !GameReview.greatMoves() || i + 1 >= data.plies.length) return false;
+        if (!LichessMath.EXCELLENT.equals(mark) && !LichessMath.GOOD.equals(mark) && !LichessMath.INACCURACY.equals(mark)) return false;
+        ReviewData.Ply next = data.plies[i + 1];
+        if (!next.hasSecond() || next.bestMove == null) return false;
+        double best = winExpectation(next.scoreBefore, next.mateBefore), second = winExpectation(next.secondScore, 0);
+        boolean isWhite = fens[i] == null || fens[i].indexOf(" b ") < 0;
+        return MoveMarks.tricky(fens[i + 1], played, next.bestMove, isWhite ? best : 1 - best, isWhite ? second : 1 - second);
+    }
+
+    /** The app's own name for Tricky, or null when this version has no such mark. */
+    private static String trickyName() {
+        try {
+            for (Object mark : Class.forName("com.chess.compengine.AnalysisMoveClassification").getEnumConstants()) {
+                if (!((Enum<?>) mark).name().contains("TRICKY")) continue;
+                for (java.lang.reflect.Field field : mark.getClass().getDeclaredFields()) {
+                    if (field.getType() != String.class || java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+                    field.setAccessible(true);
+                    String name = (String) field.get(mark);
+                    if (name != null && name.toLowerCase(java.util.Locale.ROOT).startsWith("tricky")
+                        && name.indexOf(' ') < 0) return name;
+                }
+                return TRICKY;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "The app's Tricky mark was not found", t);
+        }
+        return null;
+    }
+
+    /** Plays the capture of an offered piece out with Stockfish; the engine starts with the first offer. */
+    private static final class Offers implements AutoCloseable {
+        private static final int DEPTH = 13;
+        private final Context context;
+        private final boolean remote;
+        private Engine engine;
+        private boolean failed;
+
+        Offers(Context context, boolean remote) {
+            this.context = context;
+            this.remote = remote;
+        }
+
+        boolean real(ReviewData.Ply ply, char[] before, boolean moverWhite, String played, String fenAfter) {
+            if (ply.offer != 0) return ply.offer > 0;
+            List<String> captures = MoveMarks.captures(before, moverWhite, played, fenAfter);
+            if (captures.isEmpty()) return false;
+            int material = MoveMarks.balance(before, moverWhite);
+            float best = 0;
+            Boolean real = null;
+            for (String capture : captures) {
+                String taken = MoveMarks.after(fenAfter, capture);
+                Engine.Result result = taken == null ? null : search(taken);
+                // Without an answer the static exchange has the last word, as it had before.
+                if (result == null) return true;
+                // The opponent takes the way that is best for them.
+                float theirs = moverWhite ? -result.score : result.score;
+                if (real != null && theirs <= best) continue;
+                best = theirs;
+                real = theirs <= -LichessMath.MATE_THRESHOLD
+                    || MoveMarks.staysDown(BoardUtil.parseBoard(taken), result.pv, moverWhite, material);
+            }
+            ply.offer = real ? 1 : -1;
+            return real;
+        }
+
+        private Engine.Result search(String fen) {
+            if (failed || context == null) return null;
+            if (engine == null) {
+                engine = remote ? new NetEngine() : new Engine(1, 16);
+                if (!engine.start(context)) {
+                    failed = true;
+                    return null;
+                }
+            }
+            Engine.Result result = engine.analyse(fen, DEPTH, 1, null);
+            return result.valid() ? result : null;
+        }
+
+        @Override
+        public void close() {
+            if (engine != null) engine.quit();
+        }
     }
 
     /**
@@ -1022,13 +1136,14 @@ final class LocalAnalysisFlow {
     }
 
     /** 4.10.23 inserts a "tricky" count after greatFind. */
-    private static Object[] tallyArgs(int[] values, int width) {
+    private static Object[] tallyArgs(int[] values, int width, int tricky) {
         Object[] args = new Object[width];
         int extra = width - values.length;
         int out = 0;
         for (int i = 0; i < values.length; i++) {
             if (extra > 0 && i == 3) {
-                args[out++] = 0;
+                args[out++] = tricky;
+                tricky = 0;
                 extra--;
             }
             args[out++] = values[i];

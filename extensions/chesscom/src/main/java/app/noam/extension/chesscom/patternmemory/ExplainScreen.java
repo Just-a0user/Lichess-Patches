@@ -112,7 +112,7 @@ final class ExplainScreen extends CoachUi {
         toolParams.setMargins(dp(12), dp(4), dp(12), dp(8));
         column.addView(tools, toolParams);
         LinearLayout steps = new LinearLayout(getContext());
-        back = tool(steps, "Zurück", () -> go(index - 1));
+        back = tool(steps, all ? "Voriger Zug" : "Voriger Fehler", () -> go(index - 1));
         next = button("Weiter", true, () -> go(index + 1));
         LinearLayout.LayoutParams nextParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f);
         nextParams.setMargins(dp(4), 0, dp(4), 0);

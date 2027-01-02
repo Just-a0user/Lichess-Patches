@@ -65,12 +65,12 @@ final class PlayOnScreen extends CoachUi {
         verdict = line(18, TEXT, true);
         explanation = line(16, TEXT, false);
         LinearLayout tools = tools();
-        back = tool(tools, "Zurück", this::takeBack);
+        back = tool(tools, "Zug zurück", this::takeBack);
         hint = tool(tools, "Tipp", this::hint);
         // An endgame is only learnt against the best defence.
-        if (endgame == null) rival = tool(tools, "", this::nextRival);
+        if (endgame == null) rival = tool(tools, "", this::pickRival);
         tool(tools, "Drehen", board::flip);
-        addButton(button("Von vorn", false, this::start));
+        addButton(button("Neu starten", false, this::start));
         if (endgame != null) {
             addButton(button("Neue Stellung", true, () -> {
                 String old = chance.fen;
@@ -101,12 +101,21 @@ final class PlayOnScreen extends CoachUi {
     }
 
     private void label() {
-        rival.setText(RIVALS[CoachSettings.rivalIndex()]);
+        rival.setText("Gegner: " + RIVALS[CoachSettings.rivalIndex()]);
     }
 
-    private void nextRival() {
-        CoachSettings.setRivalIndex((CoachSettings.rivalIndex() + 1) % RIVALS.length);
-        label();
+    private void pickRival() {
+        CoachDialog dialog = CoachDialog.of(activity, "Wie stark ist dein Gegner?");
+        if (dialog == null) return;
+        String[] details = {"Macht selbst Fehler", "Etwa 1300", "Etwa 1700", "Volle Stärke"};
+        for (int i = 0; i < RIVALS.length; i++) {
+            int index = i;
+            dialog.choice("swords", RIVALS[i], details[i], i == CoachSettings.rivalIndex() ? "Jetzt" : null, () -> {
+                CoachSettings.setRivalIndex(index);
+                label();
+            });
+        }
+        dialog.open();
     }
 
     private String fen() {

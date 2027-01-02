@@ -20,6 +20,8 @@ public final class MorpheSettingsActivity extends Activity {
     public static final String EXTRA_PAGE = "morphe_page";
     /** Set by the coach's widget: the puzzle of the day opens over the page, and closing it closes both. */
     public static final String EXTRA_DAILY = "morphe_daily";
+    /** Set by the coach's reminder: today's plan opens over the page. */
+    public static final String EXTRA_DAY = "morphe_day";
     private static final String EXTRA_MARK = "morphe_mark";
 
     private SettingsScreen screen;
@@ -60,6 +62,7 @@ public final class MorpheSettingsActivity extends Activity {
 
     private void daily(Intent intent) {
         if (intent.getBooleanExtra(EXTRA_DAILY, false)) PatternMemoryScreen.daily(this, this::finish);
+        else if (intent.getBooleanExtra(EXTRA_DAY, false)) PatternMemoryScreen.day(this, this::finish);
     }
 
     /** Whether this is the setup, which nothing may open over. */

@@ -25,6 +25,8 @@ public final class CoachPly {
     public float clock = -1f;
     /** How the game goes on after the move (engine line, UCI); first entry is the opponent's reply. */
     public List<String> lineAfter = new ArrayList<>();
+    /** The review marked it Tricky: fine, and only one reply is good. Not stored. */
+    public boolean tricky;
     /** The move played before this one, or null; see {@link CoachGame#connect()}. Not stored. */
     public CoachPly before;
 

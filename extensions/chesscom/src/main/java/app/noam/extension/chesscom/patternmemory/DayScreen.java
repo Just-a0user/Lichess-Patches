@@ -16,7 +16,9 @@ final class DayScreen extends CoachUi {
     private final List<CoachGame> games;
     /** An exercise was opened that does not say when it ends: look again once this page is back. */
     private boolean left;
-    private final Runnable closed;
+    private Runnable closed;
+    /** What is next, for who wants to begin without reading the list. */
+    private Runnable first;
 
     private DayScreen(Activity activity, PatternMiner.Report report, List<CoachGame> games, Runnable closed) {
         super(activity);
@@ -26,10 +28,15 @@ final class DayScreen extends CoachUi {
     }
 
     static void show(Activity activity, PatternMiner.Report report, List<CoachGame> games, Runnable closed) {
+        show(activity, report, games, false, closed);
+    }
+
+    static void show(Activity activity, PatternMiner.Report report, List<CoachGame> games, boolean start, Runnable closed) {
         DayScreen screen = new DayScreen(activity, report, games, closed);
         LinearLayout root = screen.page("Tagesplan");
         screen.fill();
         screen.showFullScreen(root);
+        if (start && screen.first != null) screen.first.run();
     }
 
     private void fill() {
@@ -95,17 +102,18 @@ final class DayScreen extends CoachUi {
             row(steps, (left > 0 ? "○  " : "✓  ") + names[i], detail, left > 0 ? actions[i] : null);
             if (left > 0 && next == null) next = actions[i];
         }
-        if (!mixed.isEmpty()) {
-            addButton(button("Los (" + mixed.size() + (mixed.size() == 1 ? " Puzzle)" : " Puzzles)"), true, () -> puzzles(mixed)));
-        } else if (next != null) {
-            addButton(button("Los", true, next));
+        // With the quiet ones, so that the number on the button is the number that comes.
+        List<Puzzle> round = mixed.isEmpty() ? mixed : Calm.mix(mixed, report.calm, new Random());
+        first = round.isEmpty() ? next : () -> PuzzleScreen.today(activity, round, this::fill);
+        if (first != null) {
+            addButton(button(round.isEmpty() ? "Los" : "Los (" + round.size() + (round.size() == 1 ? " Puzzle)" : " Puzzles)"), true, first));
         }
         note("Etwa 10 Minuten. Du kannst jederzeit aufhören und später weitermachen.");
 
         header("Dein Training");
         LinearLayout more = card();
         Answers answers = CoachSettings.answers();
-        row(more, "Stufe: " + Answers.name(answers.level()), answers.tried() == 0 ? "Die Puzzles werden schwerer, wenn du viele löst."
+        row(more, "Puzzle-Niveau: " + Answers.name(answers.level()), answers.tried() == 0 ? "Die Puzzles werden schwerer, wenn du viele löst."
             : "Wie gut du welche Fehler-Puzzles löst", () -> InsightScreen.training(activity));
         divider(more);
         int kept = CoachSettings.kept().positions.size();
@@ -167,6 +175,8 @@ final class DayScreen extends CoachUi {
 
     @Override
     protected void onDismissed() {
-        closed.run();
+        Runnable run = closed;
+        closed = null;
+        if (run != null) run.run();
     }
 }

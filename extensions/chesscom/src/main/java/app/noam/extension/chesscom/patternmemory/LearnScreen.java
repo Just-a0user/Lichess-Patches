@@ -234,6 +234,6 @@ final class LearnScreen extends CoachUi {
         }
         List<Puzzle> today = CoachSettings.repetition().today(all, CoachSettings.donePuzzles(), CoachSettings.today(),
             CoachSettings.puzzleCount());
-        PuzzleScreen.show(activity, today.isEmpty() ? all : today, column == null ? closed : this::fill);
+        PuzzleScreen.show(activity, today.isEmpty() ? all.subList(0, Math.min(CoachSettings.puzzleCount(), all.size())) : today, column == null ? closed : this::fill);
     }
 }

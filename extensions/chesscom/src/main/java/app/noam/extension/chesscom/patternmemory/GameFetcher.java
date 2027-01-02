@@ -110,6 +110,12 @@ public final class GameFetcher {
      */
     public static List<Raw> fetch(String user, int max, int classes, boolean ratedOnly, Set<String> known,
                                   Map<String, Raw> seen, Cancel cancel) throws IOException {
+        return fetch(user, max, classes, ratedOnly, known, seen, 0, cancel);
+    }
+
+    /** As above, but only games that ended after {@code since} (seconds since 1970). */
+    static List<Raw> fetch(String user, int max, int classes, boolean ratedOnly, Set<String> known,
+                           Map<String, Raw> seen, long since, Cancel cancel) throws IOException {
         List<Raw> found = new ArrayList<>();
         String name = URLEncoder.encode(user.toLowerCase(Locale.ROOT), "UTF-8");
         JSONArray archives;
@@ -122,7 +128,8 @@ public final class GameFetcher {
         pgnDate.setTimeZone(TimeZone.getTimeZone("UTC"));
 
         int monthLimit = max == ALL ? ALL : Math.min(MAX_MONTHS, Math.max(12, max / 8));
-        for (int a = archives.length() - 1, months = 0; a >= 0 && months < monthLimit && found.size() < max; a--, months++) {
+        boolean past = false;
+        for (int a = archives.length() - 1, months = 0; !past && a >= 0 && months < monthLimit && found.size() < max; a--, months++) {
             if (cancel != null && cancel.cancelled()) break;
             JSONArray games;
             try {
@@ -133,7 +140,12 @@ public final class GameFetcher {
             // A month lists its games oldest first.
             for (int g = games.length() - 1; g >= 0 && found.size() < max; g--) {
                 try {
-                    Raw raw = convert(games.getJSONObject(g), user, classes, ratedOnly, pgnDate);
+                    JSONObject game = games.getJSONObject(g);
+                    if (since > 0 && game.optLong("end_time", Long.MAX_VALUE) <= since) {
+                        past = true;
+                        break;
+                    }
+                    Raw raw = convert(game, user, classes, ratedOnly, pgnDate);
                     if (raw == null) continue;
                     String key = CoachStore.key(raw.link, String.join(" ", raw.uci));
                     if (known.contains(key)) {
@@ -147,6 +159,13 @@ public final class GameFetcher {
             }
         }
         return found;
+    }
+
+    /** When the newest of the games ended, 0 when no one knows. */
+    static long newest(List<CoachGame> games) {
+        long newest = 0;
+        for (CoachGame game : games) newest = Math.max(newest, game.end);
+        return newest;
     }
 
     /** The newest game that ended at or after {@code since} (seconds since 1970), from the latest month; or null. */

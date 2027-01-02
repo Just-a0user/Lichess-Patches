@@ -237,10 +237,11 @@ final class German {
         add("5,000,000 positions a move, the most. About five times as long as Deep.",
             "5.000.000 Stellungen pro Zug, das meiste. Dauert etwa fünfmal so lange wie Tief.");
         add("Marks", "Markierungen");
-        add("Great moves", "Großartige Züge");
-        add("chess.com's \"!\" for the only good move.", "Das \"!\" von Chess.com für den einzigen guten Zug.");
-        add("Brilliant is marked either way; Great needs a second line.",
-            "Brillante Züge werden immer markiert. Für großartige rechnet Stockfish eine zweite Linie.");
+        add("Great and Tricky moves", "Großartige und trickreiche Züge");
+        add("\"!\" for the only good move, \"!?\" for one with a single good reply.",
+            "\"!\" für den einzigen guten Zug, \"!?\" für einen, auf den es nur eine gute Antwort gibt.");
+        add("Brilliant is marked either way; Great and Tricky need a second line.",
+            "Brillante Züge werden immer markiert. Für großartige und trickreiche rechnet Stockfish eine zweite Linie.");
         add("Needs Local Stockfish or Stockfish on your computer.",
             "Dafür brauchst du Stockfish auf dem Handy oder auf dem Computer.");
         add("Brilliant moves", "Brillante Züge");

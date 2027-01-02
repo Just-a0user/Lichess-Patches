@@ -204,7 +204,7 @@ public final class CoachSettings {
     }
 
     public static int puzzleCountIndex() {
-        return indexOf(PUZZLE_COUNTS, integer(PUZZLES, 50), 2);
+        return indexOf(PUZZLE_COUNTS, integer(PUZZLES, 10), 0);
     }
 
     public static int puzzleCount() {

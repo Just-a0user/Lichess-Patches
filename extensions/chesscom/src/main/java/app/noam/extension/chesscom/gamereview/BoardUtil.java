@@ -312,23 +312,30 @@ public final class BoardUtil {
      * @param played     the played move, in UCI
      */
     public static boolean isSacrifice(char[] before, boolean moverWhite, String played) {
-        if (before == null || played == null || played.length() < 4) return false;
+        for (boolean offered : offered(before, moverWhite, played)) if (offered) return true;
+        return false;
+    }
+
+    /** The squares of the pieces the move offers, see {@link #isSacrifice}. */
+    static boolean[] offered(char[] before, boolean moverWhite, String played) {
+        boolean[] offered = new boolean[64];
+        if (before == null || played == null || played.length() < 4) return offered;
         boolean[] was = enPrise(before, moverWhite);
         char[] after = before.clone();
         char captured = apply(after, played);
         int gained = captured == '.' ? 0 : pieceValue(captured);
         int to = square(played, 2);
-        if (to < 0) return false;
+        if (to < 0) return offered;
         if (givesCheck(after, moverWhite)) {
             // Only the checking piece can be taken as the answer to the check.
-            return pieceValue(after[to]) - gained >= 2 && see(after, to, !moverWhite) >= 2;
+            offered[to] = pieceValue(after[to]) - gained >= 2 && see(after, to, !moverWhite) >= 2;
+            return offered;
         }
         boolean[] now = enPrise(after, moverWhite);
         for (int square = 0; square < 64; square++) {
-            if (!now[square] || was[square]) continue;
-            if (pieceValue(after[square]) - gained >= 2) return true;
+            offered[square] = now[square] && !was[square] && pieceValue(after[square]) - gained >= 2;
         }
-        return false;
+        return offered;
     }
 
     /** Does the mover's move leave the opponent's king attacked? */

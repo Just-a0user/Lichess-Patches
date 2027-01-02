@@ -19,6 +19,8 @@ public final class ReviewCheck {
         moves();
         sacrifices();
         noSacrifice();
+        offers();
+        tricky();
         numbers();
         coachGame();
         texts();
@@ -162,6 +164,39 @@ public final class ReviewCheck {
         char[] board = BoardUtil.parseBoard("4k3/8/8/8/8/8/8/3RK3 w - - 0 1");
         check("no move, no sacrifice", !BoardUtil.isSacrifice(null, true, "d1d2") && !BoardUtil.isSacrifice(board, true, null)
             && !BoardUtil.isSacrifice(board, true, "d1") && !BoardUtil.isSacrifice(board, true, "d1x9"));
+    }
+
+    /** A piece that can be taken is only a sacrifice when it does not come straight back. */
+    private static void offers() {
+        String greek = "rnbq1rk1/pppnbppp/4p3/3pP3/3P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1";
+        check("the bishop is really gone", down(greek, "d3h7", "g8h7", "f3g5 h7g8 d1h5 f8e8"));
+        // Knight takes e4, and the queen's check wins the other knight back.
+        String fork = "rnbqkb1r/pppp1ppp/8/4n3/4N3/8/PPPP1PPP/R1BQKB1R w KQkq - 0 1";
+        check("won back at once", !down(fork, "d2d4", "e5f3", "d1f3 d7d5 e4c3 f8e7"));
+        check("an exchange under way is played out", !MoveMarks.staysDown(BoardUtil.parseBoard("3rk3/3r4/8/8/8/8/3R4/3RK3 w"),
+            Arrays.asList("e1e2", "e8e7", "e2e3", "e7e6", "d2d7", "d8d7", "d1d7", "e6d7"), true, 0));
+        // The pawn on g7 is pinned to its king: nothing takes the knight on h6.
+        String pinned = "6k1/6p1/8/8/6N1/8/8/K5R1 w - - 0 1";
+        check("a pinned pawn takes nothing", BoardUtil.see(BoardUtil.parseBoard(MoveMarks.after(pinned, "g4h6")), 23, false) == 3
+            && MoveMarks.captures(BoardUtil.parseBoard(pinned), true, "g4h6", MoveMarks.after(pinned, "g4h6")).isEmpty());
+        check("the king takes on h7", MoveMarks.captures(BoardUtil.parseBoard(greek), true, "d3h7", MoveMarks.after(greek, "d3h7"))
+            .equals(java.util.Collections.singletonList("g8h7")));
+    }
+
+    private static boolean down(String fen, String move, String capture, String line) {
+        String after = MoveMarks.after(MoveMarks.after(fen, move), capture);
+        return MoveMarks.staysDown(BoardUtil.parseBoard(after), Arrays.asList(line.split(" ")), true,
+            MoveMarks.balance(BoardUtil.parseBoard(fen), true));
+    }
+
+    private static void tricky() {
+        String after = "rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2";
+        check("only one good reply is tricky", MoveMarks.tricky(after, "d1h5", "b8c6", 0.45, 0.80));
+        check("two good replies are not", !MoveMarks.tricky(after, "d1h5", "b8c6", 0.45, 0.55));
+        check("nor one that only saves the mover", !MoveMarks.tricky(after, "d1h5", "b8c6", 0.10, 0.45));
+        check("nor a losing move with a trap", !MoveMarks.tricky(after, "d1h5", "b8c6", 0.20, 0.90));
+        check("nor taking back", !MoveMarks.tricky(after, "d1h5", "g6h5", 0.45, 0.95));
+        check("nor a check with few ways out", !MoveMarks.tricky("4k3/8/8/8/8/8/8/4RK2 b - - 0 1", "a1e1", "e8d7", 0.45, 0.95));
     }
 
     private static void sacrifice(String name, String fen, String move, boolean expected) {

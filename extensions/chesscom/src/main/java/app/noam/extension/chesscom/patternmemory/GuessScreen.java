@@ -88,7 +88,7 @@ final class GuessScreen extends CoachUi {
         more.setVisibility(View.GONE);
         speak.setVisibility(View.GONE);
         ask.setVisibility(View.GONE);
-        next.setText("Weiß ich nicht");
+        next.setText("Lösung zeigen");
         board.show(ply.fenBefore, white, uci -> promote(board, uci, this::guess));
         if (ply.index > 0) board.lastMove(game.plies.get(ply.index - 1).uci);
     }

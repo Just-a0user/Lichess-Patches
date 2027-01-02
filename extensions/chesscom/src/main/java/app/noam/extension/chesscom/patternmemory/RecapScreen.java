@@ -16,6 +16,9 @@ final class RecapScreen extends CoachUi {
     private Recap recap;
     private final List<CoachGame> list = new ArrayList<>();
     private Runnable closed;
+    /** The learning plan with all your games, once it is worked out. */
+    private LearnPlan plan;
+    private boolean more;
 
     private RecapScreen(Activity activity, Recap recap) {
         super(activity);
@@ -58,6 +61,11 @@ final class RecapScreen extends CoachUi {
             : () -> ExplainScreen.show(activity, game, recap.worst.index));
         divider(points);
         row(points, "Nimm das mit", recap.lesson, null);
+        LearnPlan.Step step = plan == null ? null : plan.current();
+        if (step != null) {
+            divider(points);
+            row(points, "Lernplan: " + step.stage.title, step.after(game, recap.white), null);
+        }
         divider(points);
         String key = CoachGame.key(game), note = CoachSettings.notes().get(key);
         row(points, "Deine Notiz", note == null ? "Tippe hier, um dir etwas zu merken" : note, () -> KeptScreen.note(this,
@@ -66,28 +74,42 @@ final class RecapScreen extends CoachUi {
                 fill();
             }));
 
-        int moments = Recap.questions(game, recap.white).size();
-        if (moments > 0) {
-            addButton(button("Rate den Zug (" + moments + ")", true, () -> GuessScreen.show(activity, game, this::newBadges)));
-        }
-        LinearLayout whole = tools();
-        tool(whole, "Als Film", () -> FilmScreen.show(activity, game, this::newBadges));
-        CoachPly turning = Replays.turning(game, recap.white);
-        if (turning != null) {
-            tool(whole, "Ab dem Fehler spielen", () -> PlayOnScreen.show(activity, Replays.from(game, turning, recap.white)));
-        }
-        LinearLayout tools = tools();
         Puzzle puzzle = puzzle();
         if (puzzle != null) {
-            tool(tools, "Fehler üben", () -> PuzzleScreen.show(activity, Collections.singletonList(puzzle), this::newBadges));
+            addButton(button("Fehler üben", true, () -> PuzzleScreen.show(activity, Collections.singletonList(puzzle), this::newBadges)));
         }
-        if (recap.worst != null) tool(tools, "Alle Fehler", () -> ExplainScreen.show(activity, game, 0));
-        tool(tools, "Vorlesen", () -> CoachVoice.read(getContext(), recap.spoken()));
+        addButton(button("Film ansehen", puzzle == null, () -> FilmScreen.show(activity, game, this::newBadges)));
+        LinearLayout all = card();
+        row(all, more ? "Weniger anzeigen" : "Mehr", more ? null : "Züge raten, weiterspielen, vorlesen, teilen", () -> {
+            more = !more;
+            fill();
+        });
+        if (more) {
+            int moments = Recap.questions(game, recap.white).size();
+            if (moments > 0) {
+                divider(all);
+                row(all, "question", "Rate den Zug", moments == 1 ? "Eine wichtige Stelle" : moments + " wichtige Stellen",
+                    () -> GuessScreen.show(activity, game, this::newBadges));
+            }
+            CoachPly turning = Replays.turning(game, recap.white);
+            if (turning != null) {
+                divider(all);
+                row(all, "history", "Ab dem Fehler weiterspielen", "Gegen Stockfish, diesmal besser",
+                    () -> PlayOnScreen.show(activity, Replays.from(game, turning, recap.white)));
+            }
+            if (recap.worst != null) {
+                divider(all);
+                row(all, "eye", "Alle Fehler erklärt", "Einer nach dem anderen", () -> ExplainScreen.show(activity, game, 0));
+            }
+            divider(all);
+            row(all, "voice", "Vorlesen", "Dein Fazit zum Anhören", () -> CoachVoice.read(getContext(), recap.spoken()));
+            divider(all);
+            row(all, "save", "Teilen", "Die Partie oder ihre Züge weitergeben", () -> Sharing.show(activity, recap.result + " gegen " + recap.opponent, null, game));
+        }
         LinearLayout steps = tools();
         int at = list.indexOf(game);
         // The list has the newest game first.
         if (at + 1 < list.size()) tool(steps, "‹ Ältere", () -> open(list.get(at + 1)));
-        tool(steps, "Teilen", () -> Sharing.show(activity, recap.result + " gegen " + recap.opponent, null, game));
         if (at > 0) tool(steps, "Neuere ›", () -> open(list.get(at - 1)));
     }
 
@@ -117,6 +139,12 @@ final class RecapScreen extends CoachUi {
                 List<CoachGame> games = CoachBridge.allGames(owner);
                 BadgesScreen.announce(games);
                 LearnScreen.announce(games, CoachSettings.username());
+                LearnPlan now = LearnPlan.of(games, CoachSettings.username(), CoachSettings.stagesPassed());
+                owner.runOnUiThread(() -> {
+                    boolean first = plan == null;
+                    plan = now;
+                    if (first && isShowing()) fill();
+                });
             } catch (Throwable t) {
                 app.noam.extension.chesscom.Utils.logError("The badges could not be counted", t);
             }

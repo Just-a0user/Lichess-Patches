@@ -37,7 +37,7 @@ final class OvernightScreen extends CoachUi {
     private static final float SAVER_BRIGHTNESS = 0.02f;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView position, status, facts, stop, background;
+    private TextView position, status, facts, stop, background, start;
     private ProgressBar bar;
     private Saver saver;
     private long touchedAt = SystemClock.elapsedRealtime();
@@ -97,6 +97,11 @@ final class OvernightScreen extends CoachUi {
         explain.setPadding(dp(16), 0, dp(16), dp(14));
         options.addView(explain);
 
+        start = button("Starten", true, () -> {
+            Overnight.begin(activity);
+            update();
+        });
+        addButton(start);
         background = button("Im Hintergrund weiter", true, this::dismiss);
         addButton(background);
         stop = button("Beenden", false, () -> {
@@ -119,8 +124,13 @@ final class OvernightScreen extends CoachUi {
     private void update() {
         boolean running = Overnight.isRunning();
         String where = Overnight.position();
-        position.setText(running ? where.isEmpty() ? "Startet" : where : "Fertig");
-        status.setText(running ? Overnight.status : Overnight.result);
+        // Nothing ran yet: the page says what will happen and waits for the button.
+        boolean fresh = !running && Overnight.result.isEmpty();
+        position.setText(fresh ? "Bereit" : running ? where.isEmpty() ? "Startet" : where : "Fertig");
+        status.setText(fresh ? plan() : running ? Overnight.status : Overnight.result);
+        bar.setVisibility(fresh ? View.GONE : View.VISIBLE);
+        start.setVisibility(running ? View.GONE : View.VISIBLE);
+        start.setText(fresh ? "Starten" : "Noch einmal starten");
         bar.setIndeterminate(running && Overnight.games == 0);
         bar.setProgress(running ? (int) (Overnight.fraction() * 1000) : 1000);
         StringBuilder more = new StringBuilder();
@@ -139,6 +149,14 @@ final class OvernightScreen extends CoachUi {
         Window window = getWindow();
         if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** What a start does, by the settings. */
+    private static String plan() {
+        int games = CoachSettings.nightGames();
+        return (games == 0 ? "Alle Partien, die der Coach noch nicht kennt" : "Bis zu " + games + " Partien, die der Coach noch nicht kennt")
+            + ", mit Tiefe " + CoachSettings.nightDepth() + "." + (CoachSettings.nightAgain() ? " Danach rechnet er ältere gründlicher nach." : "")
+            + (CoachSettings.nightChargingOnly() ? " Steck das Handy ans Ladekabel." : "") + " Wird es zu warm, macht er Pause.";
     }
 
     private void saver(boolean on) {

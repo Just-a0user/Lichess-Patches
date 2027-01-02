@@ -154,7 +154,7 @@ public final class GameReview {
         boolean engine = mode() != Mode.LICHESS;
         return name.equals("BOOK") || name.equals("MISS")
             || name.equals("INACCURACY") || name.equals("MISTAKE") || name.equals("BLUNDER")
-            || (engine && (name.equals("BRILLIANT")
+            || (engine && (name.equals("BRILLIANT") || name.contains("TRICKY")
                 || name.equals("GREAT_FIND") || name.equals("GREAT") || name.equals("BEST")
                 || name.equals("EXCELLENT") || name.equals("GOOD")));
     }

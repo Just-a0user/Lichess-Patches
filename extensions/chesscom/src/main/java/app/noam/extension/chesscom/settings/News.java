@@ -9,7 +9,7 @@ import app.noam.extension.chesscom.Features;
 
 /** What the latest version brought, in a few lines for the settings. Raise {@link #ID} with the next news. */
 final class News {
-    private static final int ID = 4;
+    private static final int ID = 5;
     private static final String SEEN = "news_seen";
 
     private News() {}
@@ -17,12 +17,12 @@ final class News {
     static List<String> lines() {
         List<String> lines = new ArrayList<>();
         boolean coach = Features.patternMemoryPatched();
-        if (coach) lines.add(SettingsViews.t("Lessons: three worked examples for each stage, the last one is yours alone.",
-            "Lektionen: drei vorgemachte Beispiele zu jeder Stufe, das letzte löst du allein."));
-        if (coach) lines.add(SettingsViews.t("Your game as a two-minute film, and playing on from your costliest mistake.",
-            "Deine Partie als Film von zwei Minuten, und weiterspielen ab deinem teuersten Fehler."));
-        if (coach) lines.add(SettingsViews.t("A puzzle of the day for the home screen, a look back at opponents and finding squares by ear.",
-            "Ein Puzzle des Tages als Widget, ein Rückblick auf deine Gegner und Felder finden nach Gehör."));
+        if (coach) lines.add(SettingsViews.t("The coach opens at once. New games wait for your tap on Analyse.",
+            "Der Coach öffnet sofort. Neue Partien warten, bis du auf Analysieren tippst."));
+        if (coach) lines.add(SettingsViews.t("A tidier Practise tab, rounds of 10 puzzles and a quick one of 3.",
+            "Üben ist aufgeräumt, Runden haben 10 Puzzles, und es gibt eine kurze mit 3."));
+        lines.add(SettingsViews.t("Stockfish marks Tricky moves, and Brilliant only for real sacrifices.",
+            "Stockfish zeigt trickreiche Züge, und Brillant gibt es nur noch für echte Opfer."));
         return lines;
     }
 

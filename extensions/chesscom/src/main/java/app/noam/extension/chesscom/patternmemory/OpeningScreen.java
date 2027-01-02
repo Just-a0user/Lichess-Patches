@@ -38,7 +38,7 @@ final class OpeningScreen extends CoachUi {
         verdict = line(18, TEXT, true);
         explanation = line(16, TEXT, false);
         LinearLayout tools = tools();
-        solution = tool(tools, "Lösung", this::giveUp);
+        solution = tool(tools, "Lösung zeigen", this::giveUp);
         tool(tools, "Drehen", board::flip);
         again = button("Noch eine Variante", true, this::start);
         addButton(again);

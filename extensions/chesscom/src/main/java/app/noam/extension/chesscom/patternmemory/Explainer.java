@@ -16,6 +16,26 @@ public final class Explainer {
 
     /** A sentence or two on any move, good ones and the opponent's too; {@code mine} says who the text speaks to. */
     public static String comment(CoachPly ply, boolean mine) {
+        return ply.tricky ? tricky(ply, mine) : plain(ply, mine);
+    }
+
+    /** chess.com's Tricky: what the trap is, the one reply that answers it, and the better move. */
+    private static String tricky(CoachPly ply, boolean mine) {
+        StringBuilder out = new StringBuilder(mine ? "Ein trickreicher Zug! Er ist nicht der beste, aber dein Gegner findet nur schwer die richtige Antwort."
+            : "Vorsicht, ein trickreicher Zug! Er ist nicht der beste, aber du hast nur eine gute Antwort.");
+        String after = Repertoire.after(ply.fenBefore, ply.uci);
+        if (!ply.lineAfter.isEmpty() && after != null) {
+            String answer = ply.lineAfter.get(0), idea = Strategy.idea(after, answer, Motifs.owed(ply, after, answer));
+            sentence(out, "Richtig " + (mine ? "für ihn " : "") + "ist nur " + Texts.move(after, answer) + ".");
+            if (!idea.isEmpty()) sentence(out, "Der Zug " + idea + ".");
+        }
+        if (ply.bestMove != null && !ply.bestMove.equals(ply.uci)) {
+            sentence(out, (mine ? "Sicherer" : "Besser für ihn") + " war " + Texts.move(ply.fenBefore, ply.bestMove) + ".");
+        }
+        return out.toString();
+    }
+
+    private static String plain(CoachPly ply, boolean mine) {
         if (mine && ply.isMistake()) return explain(ply);
         StringBuilder out = new StringBuilder();
         if (ply.isMistake()) {
@@ -53,11 +73,11 @@ public final class Explainer {
     /** For chess.com's speech bubble, which is small: the point, and the better move or the answer to it. */
     public static String bubble(CoachPly ply, boolean mine) {
         String full = comment(ply, mine).trim();
-        if (!ply.isMistake()) return full;
+        if (!ply.isMistake() && !ply.tricky) return full;
         String[] sentences = full.split("(?<=[.!?])\\s+(?=\\p{Lu})");
         StringBuilder out = new StringBuilder(sentences[0]);
         for (int i = 1; i < sentences.length; i++) {
-            if (!sentences[i].startsWith(mine ? "Besser war " : "Deine beste Antwort ")) continue;
+            if (!sentences[i].startsWith(ply.tricky ? "Richtig " : mine ? "Besser war " : "Deine beste Antwort ")) continue;
             out.append(' ').append(sentences[i]);
             break;
         }

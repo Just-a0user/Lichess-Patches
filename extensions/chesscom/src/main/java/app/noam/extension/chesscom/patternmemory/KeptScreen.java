@@ -44,12 +44,24 @@ final class KeptScreen extends CoachUi {
 
     /** Marks a position, or takes the mark away; the button then says which. */
     static void toggle(TextView button, String key, String fen, String title) {
-        Kept kept = CoachSettings.kept();
-        boolean gone = kept.remove(key);
-        if (!gone) kept.put(new Kept.Position(key, fen, title, ""));
-        CoachSettings.setKept(kept);
-        label(button, !gone);
-        Utils.toast(gone ? "Nicht mehr gemerkt" : "Gemerkt. Du findest die Stellung im Tagesplan.");
+        Kept.Position old = CoachSettings.kept().get(key);
+        Runnable change = () -> {
+            Kept kept = CoachSettings.kept();
+            boolean gone = kept.remove(key);
+            if (!gone) kept.put(new Kept.Position(key, fen, title, ""));
+            CoachSettings.setKept(kept);
+            label(button, !gone);
+            Utils.toast(gone ? "Nicht mehr gemerkt" : "Gemerkt. Du findest die Stellung im Tagesplan.");
+        };
+        if (old == null || old.note.isEmpty()) change.run();
+        else forget(Utils.topActivity(), old, change);
+    }
+
+    /** What you wrote is not thrown away by one tap. */
+    private static void forget(Activity activity, Kept.Position position, Runnable then) {
+        CoachDialog dialog = CoachDialog.of(activity, "Stellung und Notiz löschen?");
+        if (dialog == null) return;
+        dialog.message("Deine Notiz: " + position.note).main("Löschen", then).other("Behalten", null).open();
     }
 
     static void label(TextView button, boolean kept) {
@@ -113,10 +125,14 @@ final class KeptScreen extends CoachUi {
             fill();
         }));
         tool(tools, "Entfernen", () -> {
-            Kept kept = CoachSettings.kept();
-            kept.remove(position.key);
-            CoachSettings.setKept(kept);
-            fill();
+            Runnable remove = () -> {
+                Kept kept = CoachSettings.kept();
+                kept.remove(position.key);
+                CoachSettings.setKept(kept);
+                fill();
+            };
+            if (position.note.isEmpty()) remove.run();
+            else forget(activity, position, remove);
         });
         card.addView(tools);
     }

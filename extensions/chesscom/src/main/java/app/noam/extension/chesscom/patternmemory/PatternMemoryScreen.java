@@ -30,40 +30,123 @@ public final class PatternMemoryScreen {
 
     private PatternMemoryScreen() {}
 
+    /** Opens at once with what the coach knows; new games wait there for a tap. */
     public static void show(Activity activity) {
-        open(activity, false);
+        show(activity, null);
     }
 
-    /** Analyses the new games now, whatever the automatic analysis is set to. */
-    public static void analyse(Activity activity) {
-        open(activity, true);
-    }
-
-    /** The puzzles from your mistakes as a grid, without analysing anything first. */
-    public static void puzzles(Activity activity, Runnable chesscom) {
+    private static void show(Activity activity, Runnable closed) {
         if (activity == null) return;
         CoachUser.refresh(activity);
-        load(activity, false, null, (report, games, note) -> {
-            if (report == null || report.games == 0) showEmpty(activity, note);
+        load(activity, null, Overnight.isRunning() ? "Die Nacht-Analyse läuft gerade: " + Overnight.status : null,
+            (report, games, note) -> opened(activity, report, games, note, closed));
+    }
+
+    private static void opened(Activity activity, PatternMiner.Report report, List<CoachGame> games, String note, Runnable closed) {
+        if (report == null || report.games == 0) new Empty(activity, closed).open(note);
+        else ReportScreen.show(activity, report, games, note, closed);
+    }
+
+    /** Analyses the newest games now, for the end of the setup. */
+    public static void analyse(Activity activity) {
+        analyse(activity, null, false, null);
+    }
+
+    /**
+     * Analyses games and then shows the coach with them.
+     *
+     * @param games  what {@link #look} found, or null to look first
+     * @param older  games from before the newest one known are wanted
+     * @param page   closes the page this was started from, once there is a new one to show; or null
+     */
+    static void analyse(Activity activity, List<GameFetcher.Raw> games, boolean older, Runnable page) {
+        if (activity == null) return;
+        if (Overnight.isRunning()) {
+            // One engine at a time.
+            OvernightScreen.show(activity);
+            return;
+        }
+        CoachUser.refresh(activity);
+        if (CoachSettings.username().isEmpty()) {
+            askName(activity, () -> analyse(activity, games, older, page));
+            return;
+        }
+        load(activity, new Job(games, older), null, (report, all, note) -> {
+            if (page != null) page.run();
+            opened(activity, report, all, note, null);
+        });
+    }
+
+    /** What to analyse, and how it went. */
+    private static final class Job {
+        final List<GameFetcher.Raw> found;
+        final boolean older;
+        int analysed;
+        /** Nothing was wrong, there is just nothing to analyse. */
+        boolean nothing;
+
+        Job(List<GameFetcher.Raw> found, boolean older) {
+            this.found = found;
+            this.older = older;
+        }
+    }
+
+    /** Looks for games you played since the newest one the coach has; {@code then} runs on the main thread if there are any. */
+    static void look(Activity activity, List<CoachGame> games, java.util.function.Consumer<List<GameFetcher.Raw>> then) {
+        String user = CoachSettings.username();
+        if (!CoachSettings.autoAnalyze() || user.isEmpty() || Overnight.isRunning() || !CoachAnalyzer.engineAvailable()) return;
+        new Thread(() -> {
+            try {
+                List<GameFetcher.Raw> found = fetch(activity, games, user, false, () -> activity.isDestroyed());
+                if (!found.isEmpty()) activity.runOnUiThread(() -> then.accept(found));
+            } catch (Throwable t) {
+                // Without a network the coach simply shows what it has.
+                Utils.logError("No look for new games", t);
+            }
+        }, "coach-look").start();
+    }
+
+    private static List<GameFetcher.Raw> fetch(Activity activity, List<CoachGame> games, String user, boolean older,
+                                               GameFetcher.Cancel cancel) throws IOException {
+        Set<String> known = new HashSet<>();
+        for (CoachGame game : games) known.add(CoachStore.key(game));
+        Map<String, GameFetcher.Raw> seen = new HashMap<>();
+        List<GameFetcher.Raw> found = GameFetcher.fetch(user, CoachSettings.gameCount(), CoachSettings.timeClasses(),
+            CoachSettings.ratedOnly(), known, seen, older ? 0 : GameFetcher.newest(games), cancel);
+        CoachStore.update(activity, seen);
+        return found;
+    }
+
+    /** The puzzles from your mistakes as a grid. {@code chesscom} gets what to do once chess.com's board is ready. */
+    public static void puzzles(Activity activity, java.util.function.Consumer<Runnable> chesscom) {
+        if (activity == null) return;
+        CoachUser.refresh(activity);
+        load(activity, null, null, (report, games, note) -> {
+            if (report == null || report.games == 0) new Empty(activity, null).open(note);
             else PuzzleGridScreen.show(activity, report, chesscom, () -> show(activity));
         });
     }
 
-    /** The widget's puzzle of the day; {@code closed} runs when there is nothing left to see. */
+    /** The widget's puzzle of the day, or the coach when there is none; {@code closed} runs when that is left. */
     public static void daily(Activity activity, Runnable closed) {
         if (activity == null) return;
-        load(activity, false, null, (report, games, note) -> {
+        load(activity, null, null, (report, games, note) -> {
             Daily.Entry entry = CoachSettings.daily().today(CoachSettings.today());
             Puzzle today = null;
             if (report != null && entry != null) {
                 for (Puzzle puzzle : report.puzzles) if (puzzle.key.equals(entry.key)) today = puzzle;
             }
-            if (today != null) {
-                PuzzleScreen.show(activity, java.util.Collections.singletonList(today), closed);
-                return;
-            }
-            Utils.toast("Noch kein Puzzle für heute. Lass den Coach zuerst Partien analysieren.");
-            closed.run();
+            if (today != null) PuzzleScreen.show(activity, java.util.Collections.singletonList(today), closed);
+            else opened(activity, report, games, note, closed);
+        });
+    }
+
+    /** Today's plan, from the reminder. */
+    public static void day(Activity activity, Runnable closed) {
+        if (activity == null) return;
+        load(activity, null, null, (report, games, note) -> {
+            if (report == null || report.games == 0) opened(activity, report, games, note, closed);
+            else DayScreen.show(activity, report, games, closed);
         });
     }
 
@@ -72,30 +155,7 @@ public final class PatternMemoryScreen {
         void open(PatternMiner.Report report, List<CoachGame> games, String note);
     }
 
-    /** {@code force}: analyse now, whatever the automatic analysis and its conditions say. */
-    private static void open(Activity activity, boolean force) {
-        if (activity == null) return;
-        CoachUser.refresh(activity);
-        if (Overnight.isRunning()) {
-            // One engine at a time: the report opens with what the night has finished so far.
-            if (force) Overnight.open(activity);
-            else run(activity, false, "Die Nacht-Analyse läuft gerade: " + Overnight.status);
-            return;
-        }
-        boolean analyse = force || CoachSettings.autoAnalyze();
-        if (analyse && CoachSettings.username().isEmpty()) {
-            askName(activity, () -> open(activity, force), () -> run(activity, false, null));
-            return;
-        }
-        String wait = analyse && !force ? CoachAnalyzer.waitReason(activity) : null;
-        if (wait != null) {
-            run(activity, false, wait + " Die automatische Analyse wartet. Im Reiter Partien startest du sie trotzdem.");
-            return;
-        }
-        run(activity, analyse, null);
-    }
-
-    private static void askName(Activity activity, Runnable done, Runnable skip) {
+    private static void askName(Activity activity, Runnable done) {
         CoachDialog dialog = CoachDialog.of(activity, "Wie heißt du auf Chess.com?");
         if (dialog == null) return;
         dialog.message("Damit lädt der Coach deine Partien und analysiert die neuen. Gesendet wird nur dieser Name, an die "
@@ -108,32 +168,25 @@ public final class PatternMemoryScreen {
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(done);
                 return null;
             })
-            .other("Ohne Analyse", skip).open();
+            .other("Abbrechen", null).open();
     }
 
-    private static void run(Activity activity, boolean analyse, String firstNote) {
-        load(activity, analyse, firstNote, (report, games, note) -> {
-            if (report == null || report.games == 0) showEmpty(activity, note);
-            else ReportScreen.show(activity, report, games, note, () -> open(activity, true));
-        });
-    }
-
-    private static void load(Activity activity, boolean analyse, String firstNote, Opened opened) {
+    private static void load(Activity activity, Job job, String firstNote, Opened opened) {
         if (waiting != null && waiting.isShowing()) return;
         AtomicBoolean cancel = new AtomicBoolean();
         CoachDialog loading = CoachDialog.loading(activity, "Coach",
-            analyse ? "Suche neue Partien auf Chess.com …" : "Lese gespeicherte Partien …", "Abbrechen", () -> cancel.set(true));
+            job != null ? "Suche neue Partien auf Chess.com …" : "Lese gespeicherte Partien …", "Abbrechen", () -> cancel.set(true));
         if (loading == null) return;
         waiting = loading;
         // A dark screen would slow the analysis down or end it.
-        if (analyse) loading.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (job != null) loading.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else loading.later();
         new Thread(() -> {
             String note = firstNote;
             PatternMiner.Report report = null;
             List<CoachGame> loaded = new ArrayList<>();
             try {
-                if (analyse) note = analyseNew(activity, cancel, loading);
+                if (job != null) note = analyseNew(activity, job, cancel, loading);
                 List<CoachGame> games = all(activity);
                 loaded = games;
                 String user = CoachSettings.username();
@@ -160,32 +213,35 @@ public final class PatternMemoryScreen {
             activity.runOnUiThread(() -> {
                 loading.dismiss();
                 waiting = null;
-                // Without an analysis there is nothing worth showing after "Abbrechen".
-                if (!analyse && cancel.get()) return;
+                // Cancelled is cancelled; only games that were finished until then are worth a new page.
+                if (cancel.get() && (job == null || job.analysed == 0)) return;
+                if (job != null && job.nothing) {
+                    Utils.toast("Keine neuen Partien. Der Coach kennt schon alle.");
+                    return;
+                }
                 if (!activity.isFinishing() && !activity.isDestroyed()) opened.open(result, kept, shownNote);
             });
         }, "pattern-memory").start();
     }
 
     /** Loads the games with no analysis yet and analyses them. Returns a note for the report, or null. */
-    private static String analyseNew(Activity activity, AtomicBoolean cancel, CoachDialog loading) {
+    private static String analyseNew(Activity activity, Job job, AtomicBoolean cancel, CoachDialog loading) {
         if (!CoachAnalyzer.engineAvailable()) {
             return "Es ist kein Stockfish eingerichtet, deshalb werden neue Partien nicht analysiert. "
                 + "Wähl beim Patchen \"Stockfish analysis\" aus oder richte den Computer ein.";
         }
-        Set<String> known = new HashSet<>();
-        for (CoachGame game : all(activity)) known.add(CoachStore.key(game));
-        List<GameFetcher.Raw> raws;
-        Map<String, GameFetcher.Raw> seen = new HashMap<>();
+        List<GameFetcher.Raw> raws = job.found;
         try {
-            raws = GameFetcher.fetch(CoachSettings.username(), CoachSettings.gameCount(), CoachSettings.timeClasses(),
-                CoachSettings.ratedOnly(), known, seen, cancel::get);
-            CoachStore.update(activity, seen);
+            if (raws == null) raws = fetch(activity, all(activity), CoachSettings.username(), job.older, cancel::get);
         } catch (IOException e) {
             Utils.logError("The games could not be loaded", e);
             return e.getMessage();
         }
-        if (raws.isEmpty()) return null;
+        if (raws.isEmpty()) {
+            job.nothing = !all(activity).isEmpty();
+            return job.nothing || cancel.get() ? null : "Auf Chess.com gibt es für " + CoachSettings.username()
+                + " keine passende Partie. Schau in den Einstellungen nach, welche Zeitkontrollen an sind.";
+        }
         long started = SystemClock.elapsedRealtime();
         CoachAnalyzer.Outcome outcome = CoachAnalyzer.analyse(activity, raws, new CoachAnalyzer.Listener() {
             @Override
@@ -205,6 +261,7 @@ public final class PatternMemoryScreen {
                 return cancel.get();
             }
         });
+        job.analysed = outcome.analysed;
         if (outcome.problem != null) return outcome.problem + " (" + outcome.analysed + " neue Partien analysiert.)";
         return null;
     }
@@ -213,14 +270,26 @@ public final class PatternMemoryScreen {
         return CoachBridge.allGames(activity);
     }
 
-    private static void showEmpty(Activity activity, String note) {
-        new Empty(activity).open(note);
-    }
-
     /** The coach before it knows a single game: what it needs, and the two ways on. */
     private static final class Empty extends CoachUi {
-        Empty(Activity activity) {
+        private Runnable closed;
+
+        Empty(Activity activity, Runnable closed) {
             super(activity);
+            this.closed = closed;
+        }
+
+        @Override
+        protected void onDismissed() {
+            Runnable run = closed;
+            closed = null;
+            if (run != null) run.run();
+        }
+
+        /** Another page takes over, so whoever waits for this one waits for nothing: the host stays. */
+        private void replaced() {
+            closed = null;
+            dismiss();
         }
 
         void open(String note) {
@@ -229,17 +298,11 @@ public final class PatternMemoryScreen {
             empty("coach", "Noch keine Partien", "Der Coach schaut sich deine letzten Partien an und zeigt dir, welche Fehler "
                 + "du immer wieder machst.");
             if (note != null) row(card(), "info", "Hinweis", note, null);
-            addButton(button("Jetzt analysieren", true, () -> {
-                dismiss();
-                analyse(activity);
-            }));
+            addButton(button("Jetzt analysieren", true, () -> analyse(activity, null, true, this::replaced)));
             LinearLayout more = card();
             row(more, "person", name.isEmpty() ? "Dein Chess.com-Name fehlt noch" : name, name.isEmpty()
                 ? "Tipp hier, um ihn einzugeben" : "Dein Chess.com-Name. Tipp hier, um ihn zu ändern.", () ->
-                askName(activity, () -> {
-                    dismiss();
-                    PatternMemoryScreen.show(activity);
-                }, () -> { }));
+                askName(activity, () -> analyse(activity, null, true, this::replaced)));
             divider(more);
             row(more, "tune", "Einrichtung", "Partien, Stimme und Aussehen in zwei Minuten einstellen", () -> {
                 dismiss();

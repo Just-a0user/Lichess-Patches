@@ -43,6 +43,8 @@ final class PuzzleScreen extends CoachUi {
     /** The tips shown for this puzzle; the first one gives no more than the idea and still counts as solved. */
     private int hints;
     private boolean solved;
+    /** Counts up whenever the position starts anew: an answer of Stockfish for an older one is dropped. */
+    private int turn;
     /** Wrong at the first try, to go over once more at the end. */
     private final List<Puzzle> wrong = new ArrayList<>();
     /** The position after the first move of a mate in two and its answer, with that answer; else null. */
@@ -112,7 +114,7 @@ final class PuzzleScreen extends CoachUi {
 
         LinearLayout tools = new LinearLayout(getContext());
         hint = tool(tools, "Tipp", this::giveHint);
-        solution = tool(tools, "Lösung", this::giveUp);
+        solution = tool(tools, "Lösung zeigen", this::giveUp);
         speak = tool(tools, "Vorlesen", () -> {
             CoachPly told = told(current());
             narrator.read(told, null, CoachSpeech.afterPuzzle(current(), solved));
@@ -126,7 +128,7 @@ final class PuzzleScreen extends CoachUi {
         toolParams.setMargins(dp(12), 0, dp(12), dp(4));
         column.addView(tools, toolParams);
         after = new LinearLayout(getContext());
-        tool(after, "Nochmal", this::again);
+        tool(after, "Noch mal", this::again);
         keep = tool(after, "Merken", () -> KeptScreen.toggle(keep, Practice.position(current()), current().fen, title(current())));
         tool(after, "Teilen", () -> Sharing.show(activity, title(current()), current().fen, null));
         column.addView(after, new LinearLayout.LayoutParams(toolParams));
@@ -165,6 +167,7 @@ final class PuzzleScreen extends CoachUi {
     }
 
     private void load() {
+        turn++;
         Puzzle puzzle = puzzles.get(index);
         BoardStage.know(puzzle.game, puzzle.fen);
         solved = false;
@@ -235,11 +238,15 @@ final class PuzzleScreen extends CoachUi {
         // A move the notes do not know is not wrong yet: Stockfish looks at it.
         verdict.setTextColor(TEXT);
         verdict.setText("Der Coach prüft deinen Zug …");
+        // A tip for a move that is being judged would only get lost.
+        tools(true);
+        int mine = ++turn;
         board.play(uci, null);
         board.position(board.fen());
         board.lastMove(uci);
         check.ask(puzzle.fen, uci, seen -> {
-            if (!isShowing() || solved || current() != puzzle || !verdict.getText().toString().startsWith("Der Coach prüft")) return;
+            if (!isShowing() || mine != turn) return;
+            tools(false);
             if (seen == null ? puzzle.calm && Think.safe(puzzle.fen, uci) : !seen.isMistake() && (puzzle.calm || seen.loss() < 0.4f)) {
                 solve(puzzle, uci, puzzle.calm ? " Ein sicherer Zug." : " Das geht genauso gut wie " + puzzle.solutionText + ".");
                 return;
@@ -382,7 +389,7 @@ final class PuzzleScreen extends CoachUi {
 
     /** While you say what is going on, only skipping makes sense. */
     private void tools(boolean asking) {
-        hint.setVisibility(asking ? View.GONE : View.VISIBLE);
+        hint.setVisibility(asking || hints >= Hints.STEPS ? View.GONE : View.VISIBLE);
         solution.setVisibility(asking ? View.GONE : View.VISIBLE);
     }
 

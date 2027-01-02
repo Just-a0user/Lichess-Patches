@@ -132,8 +132,12 @@ public final class ReviewCoach {
         }
         // chess.com's own review cannot take the coach's words. One by Stockfish can, on the same screen.
         if (game == null && Utils.german() && CoachBridge.requestedGame() != null && GameReview.reviewLocally()) {
-            Utils.toast("Der Coach analysiert die Partie. Danach steht seine Erklärung hier in der Sprechblase.");
-            app.noam.extension.chesscom.gamereview.ReviewChooser.again(activity);
+            CoachDialog dialog = CoachDialog.of(activity, "Mit Stockfish neu analysieren?");
+            if (dialog == null) return;
+            dialog.message("Diese Analyse ist von Chess.com, dort kann der Coach nichts erklären. Stockfish analysiert die Partie hier neu, "
+                + "danach steht die Erklärung in der Sprechblase.")
+                .main("Analysieren", () -> app.noam.extension.chesscom.gamereview.ReviewChooser.again(activity))
+                .other("Abbrechen", null).open();
             return;
         }
         // A review chess.com made itself: the coach may have analysed the game on its own, else it does so now.

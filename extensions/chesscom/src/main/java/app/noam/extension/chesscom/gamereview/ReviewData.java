@@ -37,6 +37,9 @@ final class ReviewData {
          */
         float secondScore = Float.NaN;
 
+        /** Whether the piece this move offers is really given up: 1 yes, -1 no, 0 not looked at. */
+        int offer;
+
         boolean hasSecond() {
             return !Float.isNaN(secondScore);
         }
@@ -98,6 +101,7 @@ final class ReviewData {
             move.put("depth", ply.depth);
             move.put("lineAfter", new JSONArray(ply.lineAfter));
             if (ply.hasSecond()) move.put("secondScore", (double) ply.secondScore);
+            if (ply.offer != 0) move.put("offer", ply.offer);
             moves.put(move);
         }
         JSONObject json = new JSONObject();
@@ -145,6 +149,7 @@ final class ReviewData {
             ply.depth = move.getInt("depth");
             ply.lineAfter = strings(move.getJSONArray("lineAfter"));
             if (move.has("secondScore")) ply.secondScore = (float) move.getDouble("secondScore");
+            ply.offer = move.optInt("offer");
             data.plies[i] = ply;
         }
         data.startBest = json.has("startBest") ? json.getString("startBest") : null;

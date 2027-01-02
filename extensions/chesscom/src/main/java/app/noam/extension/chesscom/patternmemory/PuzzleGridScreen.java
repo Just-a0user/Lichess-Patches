@@ -19,11 +19,12 @@ final class PuzzleGridScreen extends CoachUi {
     private static final int COLUMNS = 2, PAGE = 12;
 
     private final PatternMiner.Report report;
-    private final Runnable chesscom, coach;
+    private final java.util.function.Consumer<Runnable> chesscom;
+    private final Runnable coach;
     private Motif filter;
     private int shown = PAGE;
 
-    private PuzzleGridScreen(Activity activity, PatternMiner.Report report, Runnable chesscom, Runnable coach) {
+    private PuzzleGridScreen(Activity activity, PatternMiner.Report report, java.util.function.Consumer<Runnable> chesscom, Runnable coach) {
         super(activity);
         this.report = report;
         this.chesscom = chesscom;
@@ -31,7 +32,7 @@ final class PuzzleGridScreen extends CoachUi {
     }
 
     /** {@code chesscom} plays them on chess.com's own board, null without that; {@code coach} opens the report. */
-    static void show(Activity activity, PatternMiner.Report report, Runnable chesscom, Runnable coach) {
+    static void show(Activity activity, PatternMiner.Report report, java.util.function.Consumer<Runnable> chesscom, Runnable coach) {
         PuzzleGridScreen screen = new PuzzleGridScreen(activity, report, chesscom, coach);
         LinearLayout root = screen.page("Meine Fehler-Puzzles");
         screen.fill();
@@ -81,16 +82,15 @@ final class PuzzleGridScreen extends CoachUi {
             }
         }
 
+        if (coach == null && (chesscom == null || all.isEmpty())) return;
         header("Mehr");
         LinearLayout more = card();
         if (chesscom != null && !all.isEmpty()) {
-            row(more, "Auf Chess.coms Brett spielen", "Dort zählt nur der eine beste Zug.", () -> {
-                dismiss();
-                chesscom.run();
-            });
-            divider(more);
+            row(more, "Auf Chess.coms Brett spielen", "Dort zählt nur der eine beste Zug.", () -> chesscom.accept(this::dismiss));
+            if (coach != null) divider(more);
         }
-        row(more, "Coach öffnen", "Bericht, Fehlermuster und Analyse", () -> {
+        // Opened from the coach, back leads there.
+        if (coach != null) row(more, "Coach öffnen", "Üben, Auswertung und deine Partien", () -> {
             dismiss();
             coach.run();
         });

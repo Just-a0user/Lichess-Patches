@@ -1397,7 +1397,7 @@ public final class CeeExplanations {
         try {
             CoachPly ply = game.plies.get(index);
             java.util.Map<Integer, java.util.List<Object>> speech = words().speech;
-            if (!ply.isMistake() && speech.get(index + 1) != null) return;
+            if (!ply.isMistake() && !ply.tricky && speech.get(index + 1) != null) return;
             java.util.List<Object> bubble = new java.util.ArrayList<>();
             bubble.add(sentence(Explainer.bubble(ply, Explained.speaksToMover(game, ply))));
             speech.put(index + 1, bubble);
@@ -1435,7 +1435,7 @@ public final class CeeExplanations {
         if (game == null || index >= game.plies.size()) return;
         try {
             CoachPly ply = game.plies.get(index);
-            if (!ply.isMistake() && !sentences.isEmpty()) return;
+            if (!ply.isMistake() && !ply.tricky && !sentences.isEmpty()) return;
             sentences.add(sentence((sentences.isEmpty() ? "" : " ")
                 + Explainer.comment(ply, Explained.speaksToMover(game, ply))));
         } catch (Throwable t) {

@@ -103,6 +103,15 @@ final class LearnPlan {
             return passed && samples.size() >= stage.window && good() < stage.need - 1;
         }
 
+        /** How the game did for this stage: "Geschafft · bisher 4 von 7", the count only if the game is in it. */
+        String after(CoachGame game, boolean white) {
+            Boolean good = LearnPlan.good(stage, game, white);
+            boolean counts = false;
+            for (Sample sample : samples) counts |= sample.game == game || game.link != null && game.link.equals(sample.game.link);
+            return (good == null ? "Kam in dieser Partie nicht vor" : good ? "Geschafft" : "Diesmal noch nicht")
+                + (counts || good == null ? " · bisher " + good() + " von " + stage.need : game.plies.size() < SHORT ? " · zu kurz, um zu zählen" : "");
+        }
+
         String goal() {
             return "In " + stage.need + " von " + stage.window + " Partien " + stage.goal;
         }

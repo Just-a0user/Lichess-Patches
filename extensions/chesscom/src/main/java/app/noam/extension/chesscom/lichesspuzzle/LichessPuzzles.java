@@ -621,14 +621,16 @@ public final class LichessPuzzles {
     }
 
     /** Builds the queue off the main thread, as many games take a moment, then opens chess.com's board. */
-    private static void openOnChesscomBoard() {
+    private static void openOnChesscomBoard(Runnable leave) {
         Context app = Utils.context();
         if (app == null) return;
         new Thread(() -> {
             boolean ready = CoachPuzzleQueue.prepare(app);
             new Handler(Looper.getMainLooper()).post(() -> {
-                if (ready) startCoachSession();
-                else Utils.toast("Für Chess.coms Brett ist gerade kein Puzzle offen. Üb im Raster weiter.");
+                if (ready) {
+                    leave.run();
+                    startCoachSession();
+                } else Utils.toast("Für Chess.coms Brett ist gerade kein Puzzle offen. Üb im Raster weiter.");
             });
         }, "coach-puzzles").start();
     }

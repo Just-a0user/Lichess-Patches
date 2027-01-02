@@ -542,9 +542,9 @@ abstract class SettingsPages extends SettingsViews {
         if (Features.stockfishPatched() || GameReview.computerReview()) {
             LinearLayout marks = card();
             list.addView(marks, cardParams());
-            add(marks, switchRow("Great moves", "chess.com's \"!\" for the only good move.", GameReview.greatMoves(),
+            add(marks, switchRow("Great and Tricky moves", "\"!\" for the only good move, \"!?\" for one with a single good reply.", GameReview.greatMoves(),
                 GameReview::setGreatMoves));
-            list.addView(caption("Brilliant is marked either way; Great needs a second line."));
+            list.addView(caption("Brilliant is marked either way; Great and Tricky need a second line."));
         } else {
             list.addView(caption("Needs Local Stockfish or Stockfish on your computer."));
         }
@@ -810,7 +810,8 @@ abstract class SettingsPages extends SettingsViews {
     private void coach() {
         if (!reading()) CoachUser.refresh(this);
         int stored = CoachSettings.storedGames();
-        coachCard(list);
+        // From the coach's own gear it is open already.
+        if (!app.noam.extension.chesscom.patternmemory.ReportScreen.isOpen()) coachCard(list);
 
         list.addView(header("Einstellungen"));
         LinearLayout main = card();
@@ -818,7 +819,7 @@ abstract class SettingsPages extends SettingsViews {
         String user = CoachSettings.username();
         add(main, pageRow("person", "Dein Chess.com-Name", user.isEmpty() ? "Nicht gefunden, bitte eintippen"
             : CoachSettings.typedName().isEmpty() ? user + " (automatisch)" : user, this::askCoachName));
-        add(main, switchRow("restart", "Automatisch analysieren", "Beim Öffnen kommen neue Partien dazu.",
+        add(main, switchRow("restart", "Nach neuen Partien schauen", "Beim Öffnen sucht der Coach sie. Analysiert wird erst, wenn du es ihm sagst.",
             CoachSettings.autoAnalyze(), CoachSettings::setAutoAnalyze));
         add(main, pageRow("board", title(Features.PAGE_COACH_GAMES), classNames() + " · " + CoachSettings.gameCount() + " auf einmal",
             () -> open(Features.PAGE_COACH_GAMES)));
@@ -857,9 +858,9 @@ abstract class SettingsPages extends SettingsViews {
         list.addView(header("Akku und Daten"));
         LinearLayout saving = card();
         list.addView(saving, cardParams());
-        add(saving, switchRow("wifi", "Nur im WLAN", "Die automatische Analyse wartet im Mobilfunknetz.",
+        add(saving, switchRow("wifi", "Nur im WLAN", "Das Fazit nach der Partie gibt es nur im WLAN.",
             CoachSettings.wifiOnly(), CoachSettings::setWifiOnly));
-        add(saving, switchRow("battery", "Nur beim Laden", "Die automatische Analyse wartet, bis das Handy lädt.",
+        add(saving, switchRow("battery", "Nur beim Laden", "Das Fazit nach der Partie gibt es nur, wenn das Handy lädt.",
             CoachSettings.chargingOnly(), CoachSettings::setChargingOnly));
         if (stored > 0) {
             add(saving, actionRow("delete", "Analysierte Partien löschen", games(stored), () ->
@@ -994,10 +995,10 @@ abstract class SettingsPages extends SettingsViews {
             render();
         }));
 
-        list.addView(header("Kerne (Handy)"));
+        list.addView(header("Für Profis: Kerne (Handy)"));
         list.addView(segments(labels(CoachSettings.THREADS, ""), CoachSettings.threadsIndex(), CoachSettings::setThreadsIndex), cardParams());
         list.addView(caption("Auf jedem Kern läuft ein eigenes Stockfish. Auto nimmt die schnellen Kerne und lässt einen für die App frei."));
-        list.addView(header("Hash in MB (Handy)"));
+        list.addView(header("Für Profis: Hash in MB (Handy)"));
         list.addView(segments(labels(CoachSettings.HASHES, ""), CoachSettings.hashIndex(), CoachSettings::setHashIndex), cardParams());
         list.addView(caption("Alle Stockfish teilen sich das. Auto passt es an die Tiefe an. Für den Computer gelten die Werte unter "
             + "Analyse auf deinem Computer."));

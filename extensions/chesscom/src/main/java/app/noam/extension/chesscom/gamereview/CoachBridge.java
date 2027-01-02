@@ -123,13 +123,13 @@ public final class CoachBridge {
         return data == null ? null : convert(data);
     }
 
-    /** A review made on this phone or the computer is on screen, whether or not the coach can read its game. */
     /** What a move is, by White's scores before and after it, as strict as the settings say; null for a good one. */
     public static String judgment(float before, int beforeMate, float after, int afterMate, boolean white) {
         return LichessMath.judgment(before, beforeMate, after, afterMate, white,
             app.noam.extension.chesscom.patternmemory.CoachSettings.sensitivity());
     }
 
+    /** A review made on this phone or the computer is on screen, whether or not the coach can read its game. */
     public static boolean reviewOpen() {
         return open != null;
     }
@@ -165,6 +165,7 @@ public final class CoachBridge {
             ply.judgment = source.judgment;
             ply.bestMove = source.bestMove;
             ply.lineAfter = new ArrayList<>(source.lineAfter);
+            ply.tricky = data.marks != null && i < data.marks.length && LocalAnalysisFlow.TRICKY.equals(data.marks[i]);
             game.plies.add(ply);
         }
         return game.connect();

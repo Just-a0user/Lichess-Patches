@@ -71,7 +71,7 @@ final class FilmScreen extends CoachUi {
         params.setMargins(dp(16), 0, dp(16), dp(8));
         column.addView(more, params);
         LinearLayout tools = tools();
-        tool(tools, "Zurück", () -> scene(Math.max(0, waiting ? index : index - 1)));
+        tool(tools, "Vorige Szene", () -> scene(Math.max(0, waiting ? index : index - 1)));
         pause = tool(tools, "Pause", this::pause);
         ask = tool(tools, "Warum nicht …?", () -> {
             narrator.stop();
@@ -86,6 +86,9 @@ final class FilmScreen extends CoachUi {
         CoachPly last = game.plies.get(game.plies.size() - 1);
         return Repertoire.after(last.fenBefore, last.uci);
     }
+
+    /** The next move of the scene, for going on after a pause. */
+    private int at;
 
     private void halt() {
         run++;
@@ -112,6 +115,7 @@ final class FilmScreen extends CoachUi {
         board.position(fen(scene.from));
         if (scene.from > 0) board.lastMove(game.plies.get(scene.from - 1).uci);
         int mine = run;
+        at = scene.from;
         moving = scene.from < scene.to;
         if (moving) handler.postDelayed(() -> move(mine, scene.from), 600);
         talk(mine, scene.text);
@@ -123,6 +127,7 @@ final class FilmScreen extends CoachUi {
         String uci = game.plies.get(ply).uci;
         board.play(uci, null);
         board.lastMove(uci);
+        at = ply + 1;
         long pace = Film.pace(scene, CoachSettings.voiceSpeed());
         if (ply + 1 < scene.to) {
             handler.postDelayed(() -> move(mine, ply + 1), pace);
@@ -187,7 +192,7 @@ final class FilmScreen extends CoachUi {
         verdict.setTextColor(TEXT);
         verdict.setText("Stopp! Was spielst du hier?");
         words.setText("Zug " + (ply.index / 2 + 1) + ". Manchmal reicht ein ruhiger Zug.");
-        next.setText("Zeig es mir");
+        next.setText("Lösung zeigen");
         if (CoachSettings.voice()) CoachVoice.say(getContext(), "Stopp! Was spielst du hier?");
     }
 
@@ -263,8 +268,20 @@ final class FilmScreen extends CoachUi {
             halt();
             pause.setText("Weiter");
         } else {
-            scene(index);
+            resume();
         }
+    }
+
+    /** On from the move it stopped at; words that were cut off are said again. */
+    private void resume() {
+        playing = true;
+        pause.setText("Pause");
+        int mine = run;
+        Film.Scene scene = scenes.get(index);
+        moving = at < scene.to;
+        if (moving) handler.postDelayed(() -> move(mine, at), 300);
+        if (talking) talk(mine, scene.text);
+        end(mine);
     }
 
     private void next() {

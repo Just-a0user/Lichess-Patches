@@ -189,7 +189,11 @@ public final class Backup {
     }
 
     public static void importTo(Activity activity) {
-        start(activity, false);
+        CoachDialog dialog = CoachDialog.of(activity, "Sicherung importieren?");
+        if (dialog == null) return;
+        dialog.message("Deine Coach-Einstellungen und dein Übungsstand werden durch die aus der Datei ersetzt. Analysierte Partien, "
+            + "Notizen und gemerkte Stellungen bleiben und werden ergänzt.")
+            .main("Datei wählen", () -> start(activity, false)).other("Abbrechen", null).open();
     }
 
     @SuppressWarnings("deprecation")

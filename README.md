@@ -54,10 +54,10 @@ Seven patches, all for chess.com:
 - **Great and Brilliant moves analysis** - marks chess.com's “!” and “!!” in a review by Local Stockfish or by
   Stockfish on your computer. Great is the engine's own best move when it was also the only one that kept the
   game good (PrathxmOp's `greatFind` rule, on the second-best line's expected points); Brilliant is a best or
-  nearly best move that offers material for good (the sacrifice is read by static exchange on the position
-  after the move - in the engine's line an ordinary trade is briefly down a piece too, which used to mark
-  quiet moves). Great needs two lines from the engine, so it has a switch in the settings; Lichess's own
-  reviews stay as Lichess sends them. The settings list the brilliant moves the saved reviews found -
+  nearly best move that offers material for good: Stockfish plays the capture out, and the mark is only given
+  when the material stays gone or it ends in mate. Tricky is a move that is not the best but leaves a single
+  good reply (this fork's own rule; chess.com's is not public). Great and Tricky need two lines from the
+  engine, so they have a switch in the settings; Lichess's own reviews stay as Lichess sends them. The settings list the brilliant moves the saved reviews found -
   chess.com counts its own Insights on its servers, and only for Diamond.
 
 - **Unlimited Game Review** - the base. Game Review asks who reviews the game: chess.com, Lichess's servers

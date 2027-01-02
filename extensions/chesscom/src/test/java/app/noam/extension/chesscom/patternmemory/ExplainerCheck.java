@@ -530,8 +530,21 @@ public final class ExplainerCheck {
             check(ply.fenBefore + " " + ply.uci, game[1], Explainer.comment(ply, true));
             check(ply.fenBefore + " " + ply.uci + " of the opponent", game[2], Explainer.comment(ply, false));
         }
+        tricky();
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
+    }
+
+    /** A tricky move names the one right reply, for both sides, also in the short form. */
+    private static void tricky() {
+        CoachPly ply = ply(GAMES[1]);
+        ply.judgment = null;
+        ply.tricky = true;
+        for (boolean mine : new boolean[]{true, false}) {
+            String text = Explainer.comment(ply, mine);
+            check("tricky, mine " + mine, "true", String.valueOf(text.contains("trickreicher Zug")
+                && text.contains("ist nur Bauer e4.") && Explainer.bubble(ply, mine).contains("ist nur Bauer e4.")));
+        }
     }
 
     /** One of the games' moves, with the one before it. */

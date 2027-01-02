@@ -1,3 +1,21 @@
+# [1.30.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.29.0...v1.30.0) (2027-01-02)
+
+### Features
+
+* **Pattern Memory Coach:** the coach opens at once; new games are counted on top and analysed when you tap "Analysieren", older ones only when you ask for them
+* **Pattern Memory Coach:** a tidier "Üben" tab: last game, learning plan and a quick round of 3 puzzles, everything else behind "Mehr Übungen"
+* **Pattern Memory Coach:** the recap says how the game did for your stage of the learning plan
+* **Pattern Memory Coach:** the overnight analysis, importing a backup, removing a position with a note and analysing a chess.com review again wait for your OK
+* **Local Stockfish:** Tricky moves: not the best move, but one with a single good reply; the coach names that reply
+
+### Bug Fixes
+
+* **Local Stockfish:** Brilliant is only given when the material stays gone against the best defence, or it is mate; sham sacrifices that win the piece back no longer count
+* **Pattern Memory Coach:** "Abbrechen" no longer opens the coach anyway
+* **Pattern Memory Coach:** a tip asked for while the coach checked a move could leave the board stuck
+* **Pattern Memory Coach:** puzzle rounds have 10 puzzles instead of 50 unless you chose a number
+* **Pattern Memory Coach:** the day reminder opens today's plan, "Weiter" goes on in a paused film, and buttons are named after what they do
+
 # [1.29.0](https://github.com/Just-a0user/Lichess-Patches/compare/v1.28.0...v1.29.0) (2026-12-30)
 
 ### Features

@@ -74,10 +74,12 @@ public final class DayReminder extends BroadcastReceiver {
             } else {
                 builder = new Notification.Builder(context);
             }
-            Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-            if (open != null) {
-                builder.setContentIntent(PendingIntent.getActivity(context, ID, open, PendingIntent.FLAG_IMMUTABLE));
-            }
+            Intent open = new Intent(context, app.noam.extension.chesscom.settings.MorpheSettingsActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(app.noam.extension.chesscom.settings.MorpheSettingsActivity.EXTRA_PAGE, Features.PAGE_PATTERN_MEMORY)
+                .putExtra(app.noam.extension.chesscom.settings.MorpheSettingsActivity.EXTRA_DAY, true);
+            builder.setContentIntent(PendingIntent.getActivity(context, ID, open,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             int streak = plan.streak();
             manager.notify(ID, builder.setContentTitle("Dein Tagesplan wartet")
                 .setContentText(streak > 1 ? "Etwa 10 Minuten, dann sind es " + (streak + 1) + " Tage in Folge."
